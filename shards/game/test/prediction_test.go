@@ -275,8 +275,8 @@ func see(t *testing.T, p *predict.Predictor, targets history.TargetSync) {
 	var sights []predict.Sight
 	for s := range overWire(t, targets).Targets.Values() {
 		sights = append(sights, predict.Sight{ID: s.EntityID, Serial: s.Serial, Row: past.Row{
-			Kind: uint64(s.Kind), Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
-			Radius: s.Radius, Tags: uint64(s.Tags), Until: s.Until,
+			Kind: s.Kind, Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
+			Radius: s.Radius, Tags: s.Tags, Until: s.Until,
 		}})
 	}
 	p.See(targets.Tick, sights)

@@ -436,6 +436,7 @@ func TestBadContentFailsTheBoot(t *testing.T) {
 			`unknown shot "blot"`},
 		{"unknown dev champion", "player/tuning.json", `{"dev_champion": "rook"}`, `dev_champion "rook"`},
 		{"window that favors no ping", "history/tuning.json", `{"window": {"ping_seconds": 0}}`, "ping_seconds"},
+		{"window with a negative ping", "history/tuning.json", `{"window": {"ping_seconds": -1}}`, "every part >= 0"},
 		{"payload with no relations", "projectile/tuning.json",
 			`{"shots": {"bolt": {"meets": [{"kinds": ["echo"], "do": "stop", "payload": true}]}}}`, "names no relations"},
 		{"rule for shots meeting shots", "projectile/tuning.json",

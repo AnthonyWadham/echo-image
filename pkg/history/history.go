@@ -19,23 +19,24 @@ func (History) Name() string { return "history" }
 // At is the row of tick, if it is kept.
 func (t History) At(tick uint64) (past.Row, bool) { return past.RowAt(t.Rows, tick) }
 
-// Record is t with r in its tick's slot of keep, in place: Set it after. A new keep (its first row, or a
-// window change) sizes the ring once and keeps the rows it still spans. An empty slot holds r, whose
-// tick isn't its own, so At never takes it for a row.
+// Record is t with r in its tick's slot of keep (>= 1: a validated window's KeptRows), in place: Set
+// it after. A new keep (its first row, or a window change) sizes the ring once and keeps the rows it
+// still spans. An empty slot holds r, whose tick isn't its own, so At never takes it for a row.
 func (t History) Record(r past.Row, keep int) History {
 	if t.Rows.Len() != keep {
 		rows := cardinal.SliceOf(r).Repeat(keep)
-		//nolint:gosec // G115: keep is a positive row count.
+		//nolint:gosec // G115: keep >= 1, KeptRows of a window Validate passed.
 		for tick := r.Tick - min(r.Tick, uint64(keep-1)); tick < r.Tick; tick++ {
 			if old, ok := t.At(tick); ok {
-				rows = rows.With(int(tick%uint64(keep)), old) //nolint:gosec // G115: keep is a positive row count.
+				//nolint:gosec // G115: keep >= 1, KeptRows of a window Validate passed.
+				rows = rows.With(int(tick%uint64(keep)), old)
 			}
 		}
 
 		t.Rows = rows
 	}
 
-	//nolint:gosec // G115: keep is a positive row count.
+	//nolint:gosec // G115: keep >= 1, KeptRows of a window Validate passed.
 	t.Rows = t.Rows.With(int(r.Tick%uint64(keep)), r)
 
 	return t

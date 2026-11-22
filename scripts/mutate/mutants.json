@@ -4252,7 +4252,7 @@
    "edits": [
     {
      "file": "shards/game/internal/physics/mover/land.go",
-     "old": "\t\tif fits(p) && !crosses(",
+     "old": "\t\tif clear(p) && !crosses(",
      "new": "\t\tif true && !crosses("
     }
    ]

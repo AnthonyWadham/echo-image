@@ -23,7 +23,7 @@ type Row struct {
 	Center box2d.Vec2
 	Radius float64
 	Tags   uint64
-	Until  float64 // the part of the tick it lived: 1, or when it died in it
+	Until  float64 // the part of the tick it lived: 1, or when it ended in it
 }
 
 // Ring is a thing's rows in a ring: tick t's row at t % Len, kept if its Tick is t.
@@ -70,7 +70,7 @@ func RowTicks(view float64) (uint64, uint64) {
 // AtView is a target where view v showed it, from its rows at RowTicks(v), or false if it showed none.
 // It is newer, its row at b, drawn partway from older, its row at b - 1: t / newer.Until of the way, and
 // gone past newer.Until. With no row at b - 1 (it is new at b), it is newer as it is. A game's client
-// must draw by the same rule, or its shots miss what its screen showed.
+// must draw by the same rule, or its actions miss what its screen showed.
 func AtView(older Row, hasOlder bool, newer Row, view float64) (Row, bool) {
 	t := view - (math.Ceil(view) - 1)
 	if t > newer.Until {
@@ -97,7 +97,7 @@ func lerp(a, b box2d.Vec2, k float64) box2d.Vec2 {
 	return box2d.Vec2{X: a.X + float64((b.X-a.X)*k), Y: a.Y + float64((b.Y-a.Y)*k)}
 }
 
-// Span is part of a shot's tick, Start to End (0 to 1), in which a target shows as Row, moving from
+// Span is part of an action's tick, Start to End (0 to 1), in which a target shows as Row, moving from
 // Row.Center to To at its own pace. One with End at most Start is empty.
 type Span struct {
 	Row
@@ -107,7 +107,7 @@ type Span struct {
 }
 
 // Across is a target as views v to v + 1 show it, from row, its row at each tick: those views are what
-// a shot's tick judged at view v is drawn across, since a frame's shots fly a tick while the view moves
+// an action's tick judged at view v is drawn across, since a frame's actions span a tick while the view moves
 // a tick. It has a span for each pair of rows those views are drawn from that shows it, from where
 // AtView places it as the span starts to where as it ends.
 func Across(v float64, row func(tick uint64) (Row, bool)) [2]Span {
@@ -123,7 +123,7 @@ func Across(v float64, row func(tick uint64) (Row, bool)) [2]Span {
 		}
 
 		older, hasOlder := row(b - 1)
-		d := float64(b-1) - v // when in the shot's tick b's views begin
+		d := float64(b-1) - v // when in the action's tick b's views begin
 
 		start, end := max(d, 0), min(d+newer.Until, 1)
 		if !(end > start) {

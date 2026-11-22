@@ -9,7 +9,7 @@ export const BodyKind = 2n
 export const EchoKind = 4n
 
 /**
- * history.TargetSync: shards/game/internal/history/target_sync_event.go. Screens draw every Body and
+ * history.TargetSync: pkg/history/target_sync_event.go. Screens draw every Body and
  * Echo from its rows, and your predictor places them by it.
  */
 export interface TargetSync {

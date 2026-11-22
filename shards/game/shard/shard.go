@@ -46,7 +46,7 @@ func RegisterWith(world *cardinal.World, fsys fs.FS, meters metric.MeterProvider
 	echo.RegisterTypes(world)
 	ability.RegisterTypes(world)
 	projectile.RegisterTypes(world)
-	history.RegisterTypes(world)
+	historyplugin.RegisterTypes(world)
 	combat.RegisterTypes(world)
 	effect.RegisterTypes(world)
 	area.RegisterTypes(world)

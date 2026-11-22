@@ -112,12 +112,12 @@ package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**,
   player/component}`
 - `effect → {pkg/queue, effect/component, effect/status}`
 
-`viewer` imports only `pkg/netsync`, `pkg/team` and `player/component`, so any feature can sync through it. Every
-`component` leaf and `team` import only cardinal (and the physics2d component types; effect's leaf
-also imports `effect/status`, ability's imports `ability/cast` for `Cooldown`, team imports `pkg/interact`,
-combat's and projectile's leaves import ability's leaf for `Cause`, projectile's imports
-`projectile/flight` for `End`), so they're dependency *sinks*
-— a feature can read another's components without ever closing a cycle.
+`viewer` imports only `pkg/netsync`, `pkg/team` and `player/component`, so any feature can sync
+through it. Every `component` leaf imports only cardinal (and the physics2d component types; effect's
+leaf also imports `effect/status` and `interact`, ability's imports `ability/cast` for `Cooldown`,
+player's imports `player/motion`, combat's and projectile's leaves import ability's leaf for `Cause`,
+projectile's imports `projectile/flight` for `End`), so they're dependency *sinks* — a feature can read another's components without ever closing
+a cycle.
 The shared sim code imports no Cardinal: `pkg/timestep` imports only math, `physics/mover` only box2d;
 `interact` only `pkg/interact`; `effect/status` and `ability/hooks` only the standard library (and `interact`, and
 `pkg/timestep` and `effect/status` for hooks); and

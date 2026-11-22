@@ -198,7 +198,7 @@ Step 2 (2026-11-21) moved `ref`, `timestep` and `mover` to `pkg/`, and cut `inte
 | `pkg/level`, `level/bake` | none | none |
 | `pkg/levelstate` | none (`pkg/level`) | none |
 | `ref` | none | none |
-| `physics/timestep` | none | none. A game picks 20 or 60 Hz only, by the `rate60` tag |
+| `timestep` | none | none. A game picks 20 or 60 Hz only, by the `rate60` tag |
 
 ### Plugins after a cut
 

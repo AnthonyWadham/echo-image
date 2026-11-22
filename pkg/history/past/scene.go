@@ -187,10 +187,7 @@ func (s *Scene) Cast(a Actor, q Query, meet Meet, out []Contact) []Contact {
 
 // collect keeps a tree query's candidate in the scene ctx.
 func collect(_ int, i uint64, ctx any) bool {
-	s, ok := ctx.(*Scene)
-	if !ok {
-		return false
-	}
+	s := ctx.(*Scene) //nolint:errcheck,forcetypeassert // Cast, its only caller, passes the Scene.
 
 	s.found = append(s.found, int(i)) //nolint:gosec // G115: i is an index into things.
 

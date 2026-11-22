@@ -1,7 +1,7 @@
 // Package team holds allegiance: an entity's Team, and its Owner, the entity it acts for. Together they
 // make its interact.Side, which interact rules read as own, ally or enemy.
 //
-// Team is never in Box2D category bits. Enemy is relational and teams are set at match start, so
+// Team is never in Box2D category bits. Enemy is relational and the game can change teams, so
 // friend or foe is read from these components when two things meet.
 package team
 

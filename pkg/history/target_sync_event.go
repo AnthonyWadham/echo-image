@@ -3,8 +3,8 @@ package history
 import "github.com/argus-labs/world-engine/pkg/cardinal"
 
 // TargetSync is one player's view of the recorded things this tick, each as its row: what screens draw
-// and shots meet. Sent every tick and complete: a target missing from it is gone or hidden. One that
-// died in the tick is in it once more, with when. The client's predictor places targets from it alone.
+// and actions meet. Sent every tick and complete: a target missing from it is gone or hidden. One that
+// ended in the tick is in it once more, with when. The client's predictor places targets from it alone.
 type TargetSync struct {
 	Tick    uint64
 	Targets cardinal.Slice[TargetState]
@@ -23,5 +23,5 @@ type TargetState struct {
 	X, Y     float64
 	Radius   float64
 	Tags     uint64  // the game's tag bits from the next tick on, as that tick's rules read them
-	Until    float64 // the part of the tick it lived: 1, or when it died in it
+	Until    float64 // the part of the tick it lived: 1, or when it ended in it
 }

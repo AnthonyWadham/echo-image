@@ -26,26 +26,21 @@ const (
 // solved in geometric order, since CollideMover reports them in the order the world built its tree.
 func Move(world *box2d.World, circle box2d.Circle, velocity box2d.Vec2, dt float64,
 	filter box2d.QueryFilter,
-) (box2d.Vec2, box2d.Vec2) {
-	center := circle.Center
+) (center, clipped box2d.Vec2) {
+	center = circle.Center
 	target := box2d.MulAdd(center, dt, velocity)
-
 	var planes []box2d.CollisionPlane
-
 	collect := func(shape box2d.ShapeID, hit *box2d.PlaneResult, _ any) bool {
 		if world.ShapeType(shape) == box2d.ChainSegmentShape && !chainPlane(world, shape, center, circle.Radius) {
 			return true
 		}
 		// Rigid, like upstream's FLT_MAX push limit.
 		planes = append(planes, box2d.CollisionPlane{Plane: hit.Plane, PushLimit: math.MaxFloat64, ClipVelocity: true})
-
 		return true
 	}
-
 	for range passes {
 		capsule := box2d.Capsule{Center1: center, Center2: center, Radius: circle.Radius}
 		planes = planes[:0]
-
 		world.CollideMover(&capsule, filter, collect, nil)
 		slices.SortFunc(planes, byGeometry)
 		solved := box2d.SolvePlanes(box2d.Sub(target, center), planes)
@@ -57,7 +52,6 @@ func Move(world *box2d.World, circle box2d.Circle, velocity box2d.Vec2, dt float
 			break
 		}
 	}
-
 	return center, box2d.ClipVector(velocity, planes)
 }
 
@@ -66,7 +60,6 @@ func Move(world *box2d.World, circle box2d.Circle, velocity box2d.Vec2, dt float
 func chainPlane(world *box2d.World, shape box2d.ShapeID, center box2d.Vec2, radius float64) bool {
 	seg := world.ShapeChainSegment(shape)
 	circle := box2d.Circle{Center: center, Radius: radius}
-
 	return box2d.CollideChainSegmentAndCircle(&seg, world.BodyTransform(world.ShapeBody(shape)), &circle,
 		box2d.TransformIdentity).PointCount > 0
 }

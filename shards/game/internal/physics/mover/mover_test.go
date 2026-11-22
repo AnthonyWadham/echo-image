@@ -1,4 +1,4 @@
-package mover_test
+package mover
 
 import (
 	"fmt"
@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-
-	"echo_image/shards/game/internal/physics/mover"
 )
 
 // wall is every shape's category here; blocked is the filter the circle moves with.
@@ -29,7 +27,6 @@ func newWorld(position box2d.Vec2) (*box2d.World, box2d.BodyID) {
 	world := box2d.NewWorld(&worldDef)
 	bodyDef := box2d.DefaultBodyDef()
 	bodyDef.Position = position
-
 	return world, world.CreateBody(&bodyDef)
 }
 
@@ -75,94 +72,27 @@ func outlines() []outline {
 	arms := [][]box2d.Vec2{box(0, 0, 6, 2), box(0, 0, 2, 6)}
 	tee := [][]box2d.Vec2{box(-6, 4, 6, 6), box(-1, 0, 1, 5)}
 	all := []outline{
-		{
-			"L",
-			[]box2d.Vec2{v(0, 0), v(6, 0), v(6, 2), v(2, 2), v(2, 6), v(0, 6)},
-			[]slide{
-				{"bottom, round a corner", at(v(0.2, 0)), nx, ny, 0.4, square, false, 0},
-				{"left, round a corner", at(v(0, 0.2)), ny, nx, 0.4, square, false, 0},
-				{
-					"arm, into the inner corner",
-					func(r float64) box2d.Vec2 { return v(2+r+0.3, 2) },
-					nx,
-					y,
-					0.3,
-					arms,
-					false,
-					0,
-				},
-				{
-					"stem, into the inner corner",
-					func(r float64) box2d.Vec2 { return v(2, 2+r+0.3) },
-					ny,
-					x,
-					0.3,
-					arms,
-					false,
-					0,
-				},
-				{
-					"arm, out of the inner corner",
-					func(r float64) box2d.Vec2 { return v(2+r, 2) },
-					x,
-					y,
-					0.4,
-					arms,
-					true,
-					0,
-				},
-				{"top, round a corner", at(v(1.8, 6)), x, y, 0.4, [][]box2d.Vec2{box(0, 0, 2, 6)}, false, 0},
-			},
-		},
-		{
-			"T",
-			[]box2d.Vec2{v(-1, 0), v(1, 0), v(1, 4), v(6, 4), v(6, 6), v(-6, 6), v(-6, 4), v(-1, 4)},
-			[]slide{
-				{"top, over the stem", at(v(-1.2, 6)), x, y, 0.4, tee, false, 0},
-				{
-					"under the bar, into a corner",
-					func(r float64) box2d.Vec2 { return v(-1-r-0.3, 4) },
-					x,
-					ny,
-					0.3,
-					tee,
-					false,
-					0,
-				},
-				{
-					"stem, into a corner",
-					func(r float64) box2d.Vec2 { return v(-1, 4-r-0.3) },
-					y,
-					nx,
-					0.3,
-					tee,
-					false,
-					0,
-				},
-				{
-					"under the bar, out of a corner",
-					func(r float64) box2d.Vec2 { return v(-1-r, 4) },
-					nx,
-					ny,
-					0.4,
-					tee,
-					true,
-					0,
-				},
-				{"stem, out of a corner", func(r float64) box2d.Vec2 { return v(1, 4-r) }, ny, x, 0.4, tee, true, 0},
-				{"top, round the bar's end", at(v(-5.8, 6)), nx, y, 0.4, tee, false, 0},
-			},
-		},
-		{
-			"straight wall in three segments",
-			[]box2d.Vec2{v(-6, -2), v(6, -2), v(6, 0), v(0.5, 0), v(-0.5, 0), v(-6, 0)},
-			[]slide{
-				{"+x over both joints", at(v(-0.7, 0)), x, y, 1.4, [][]box2d.Vec2{box(-6, -2, 6, 0)}, false, 0},
-				{"-x over both joints", at(v(0.7, 0)), nx, y, 1.4, [][]box2d.Vec2{box(-6, -2, 6, 0)}, false, 0},
-			},
-		},
+		{"L", []box2d.Vec2{v(0, 0), v(6, 0), v(6, 2), v(2, 2), v(2, 6), v(0, 6)}, []slide{
+			{"bottom, round a corner", at(v(0.2, 0)), nx, ny, 0.4, square, false, 0},
+			{"left, round a corner", at(v(0, 0.2)), ny, nx, 0.4, square, false, 0},
+			{"arm, into the inner corner", func(r float64) box2d.Vec2 { return v(2+r+0.3, 2) }, nx, y, 0.3, arms, false, 0},
+			{"stem, into the inner corner", func(r float64) box2d.Vec2 { return v(2, 2+r+0.3) }, ny, x, 0.3, arms, false, 0},
+			{"arm, out of the inner corner", func(r float64) box2d.Vec2 { return v(2+r, 2) }, x, y, 0.4, arms, true, 0},
+			{"top, round a corner", at(v(1.8, 6)), x, y, 0.4, [][]box2d.Vec2{box(0, 0, 2, 6)}, false, 0},
+		}},
+		{"T", []box2d.Vec2{v(-1, 0), v(1, 0), v(1, 4), v(6, 4), v(6, 6), v(-6, 6), v(-6, 4), v(-1, 4)}, []slide{
+			{"top, over the stem", at(v(-1.2, 6)), x, y, 0.4, tee, false, 0},
+			{"under the bar, into a corner", func(r float64) box2d.Vec2 { return v(-1-r-0.3, 4) }, x, ny, 0.3, tee, false, 0},
+			{"stem, into a corner", func(r float64) box2d.Vec2 { return v(-1, 4-r-0.3) }, y, nx, 0.3, tee, false, 0},
+			{"under the bar, out of a corner", func(r float64) box2d.Vec2 { return v(-1-r, 4) }, nx, ny, 0.4, tee, true, 0},
+			{"stem, out of a corner", func(r float64) box2d.Vec2 { return v(1, 4-r) }, ny, x, 0.4, tee, true, 0},
+			{"top, round the bar's end", at(v(-5.8, 6)), nx, y, 0.4, tee, false, 0},
+		}},
+		{"straight wall in three segments", []box2d.Vec2{v(-6, -2), v(6, -2), v(6, 0), v(0.5, 0), v(-0.5, 0), v(-6, 0)}, []slide{
+			{"+x over both joints", at(v(-0.7, 0)), x, y, 1.4, [][]box2d.Vec2{box(-6, -2, 6, 0)}, false, 0},
+			{"-x over both joints", at(v(0.7, 0)), nx, y, 1.4, [][]box2d.Vec2{box(-6, -2, 6, 0)}, false, 0},
+		}},
 	}
-
 	for _, deg := range []float64{2, 5, 10, 20, 45, 70} {
 		c, s := math.Cos(deg*math.Pi/180), math.Sin(deg*math.Pi/180)
 		e := v(-3*c, -3*s) // a slope down and left from a ridge at the origin
@@ -173,15 +103,11 @@ func outlines() []outline {
 		}})
 		u := v(3*c, 3*s) // a slope up and right from a valley at the origin
 		valley := [][]box2d.Vec2{box(-3, -6, 0, 0), {v(0, -6), v(u.X, -6), u, v(0, 0)}}
-		all = append(
-			all,
-			outline{fmt.Sprintf("%g° valley", deg), []box2d.Vec2{v(-3, -6), v(u.X, -6), u, v(0, 0), v(-3, 0)}, []slide{
-				{"flat, into the valley", at(v(-1, 0)), x, y, 2, valley, false, 90 - deg},
-				{"slope, into the valley", at(box2d.MulSV(0.5, u)), v(-c, -s), v(-s, c), 2.5, valley, false, 90 - deg},
-			}},
-		)
+		all = append(all, outline{fmt.Sprintf("%g° valley", deg), []box2d.Vec2{v(-3, -6), v(u.X, -6), u, v(0, 0), v(-3, 0)}, []slide{
+			{"flat, into the valley", at(v(-1, 0)), x, y, 2, valley, false, 90 - deg},
+			{"slope, into the valley", at(box2d.MulSV(0.5, u)), v(-c, -s), v(-s, c), 2.5, valley, false, 90 - deg},
+		}})
 	}
-
 	return all
 }
 
@@ -192,18 +118,15 @@ func TestChainSlidesLikeTheSolidItOutlines(t *testing.T) {
 	for _, o := range outlines() {
 		chain, body := newWorld(box2d.Vec2{})
 		addLoop(chain, body, o.points...)
-
 		for _, s := range o.slides {
-			solid, solidBody := newWorld(box2d.Vec2{})
+			solid, body := newWorld(box2d.Vec2{})
 			for _, piece := range s.solid {
-				addPolygon(solid, solidBody, piece...)
+				addPolygon(solid, body, piece...)
 			}
-
 			for _, angle := range []float64{0, 15, 30, 45, 60, 75, 80, 84, 86, 88, 89, 89.9} {
 				if s.wedged > 0 && angle >= s.wedged {
 					continue
 				}
-
 				for _, radius := range []float64{0.3, 0.5, 1} {
 					for _, speed := range []float64{5, 12.5} {
 						for _, hz := range []float64{20, 60} {
@@ -223,39 +146,33 @@ func TestChainSlidesLikeTheSolidItOutlines(t *testing.T) {
 // the chain, it returns where the chain's circle was and false.
 func slideBoth(chain, solid *box2d.World, s slide, angle, radius, speed, dt float64) (box2d.Vec2, bool) {
 	move := func(world *box2d.World, center, velocity box2d.Vec2) box2d.Vec2 {
-		center, _ = mover.Move(world, box2d.Circle{Center: center, Radius: radius}, velocity, dt, blocked)
+		center, _ = Move(world, box2d.Circle{Center: center, Radius: radius}, velocity, dt, blocked)
 		return center
 	}
 	c := box2d.MulAdd(s.from(radius), radius, s.n)
-
 	b := c
 	if s.corner {
 		// From half a meter out, as play would come in.
 		c = box2d.Add(c, box2d.MulSV(0.5, box2d.Add(s.t, s.n)))
 		b = c
-
 		in := box2d.MulSV(-5, box2d.Normalize(box2d.Add(s.t, s.n)))
 		for range 30 {
 			c, b = move(chain, c, in), move(solid, b, in)
 		}
 	}
-
 	start := b
 	cos, sin := math.Cos(angle*math.Pi/180), math.Sin(angle*math.Pi/180)
-
 	velocity := box2d.MulSV(speed, box2d.Sub(box2d.MulSV(cos, s.t), box2d.MulSV(sin, s.n)))
 	for range int(math.Ceil(s.length/(speed*cos*dt))) + 40 {
 		nc, nb := move(chain, c, velocity), move(solid, b, velocity)
 		if box2d.Dot(box2d.Sub(nb, b), s.t) > 1e-9 && box2d.Dot(box2d.Sub(nc, c), s.t) <= 1e-12 {
 			return c, false
 		}
-
 		c, b = nc, nb
 		if box2d.Dot(box2d.Sub(b, start), s.t) >= s.length {
 			break
 		}
 	}
-
 	return c, true
 }
 
@@ -265,20 +182,16 @@ func slideBoth(chain, solid *box2d.World, s slide, angle, radius, speed, dt floa
 func TestChainBlocksFromTheFrontOnly(t *testing.T) {
 	world, body := newWorld(v(10, 0))
 	addLoop(world, body, v(0, 0), v(4, 0), v(4, 4), v(0, 4)) // x from 10 to 14
-
 	const radius = 0.5
-
 	walk := func(world *box2d.World, center, velocity box2d.Vec2) box2d.Vec2 {
 		for range 20 {
-			center, _ = mover.Move(world, box2d.Circle{Center: center, Radius: radius}, velocity, 1.0/20, blocked)
+			center, _ = Move(world, box2d.Circle{Center: center, Radius: radius}, velocity, 1.0/20, blocked)
 		}
-
 		return center
 	}
 	if c := walk(world, v(8, 2), v(5, 0)); math.Abs(c.X+radius-10) > 2*box2d.LinearSlop {
 		t.Errorf("from outside, it stopped at %v, want its edge at the face, x 10", c)
 	}
-
 	if c := walk(world, v(12, 2), v(5, 0)); c.X-radius <= 14 {
 		t.Errorf("from inside, it stopped at %v, want it past the face at x 14", c)
 	}
@@ -287,7 +200,6 @@ func TestChainBlocksFromTheFrontOnly(t *testing.T) {
 	// Box2D gives no plane there and the cast lets it creep, so it gets out late, not never.
 	ell, body := newWorld(v(0, 0))
 	addLoop(ell, body, v(0, 0), v(6, 0), v(6, 2), v(2, 2), v(2, 6), v(0, 6))
-
 	if c := walk(ell, v(1.9, 2.3), v(0, -5)); c.Y+radius >= 0 {
 		t.Errorf("from inside the L, it stopped at %v, want it out below the bottom at y 0", c)
 	}

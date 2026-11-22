@@ -33,7 +33,7 @@ type item[S any] struct {
 }
 
 // Add queues e's state for the viewers a allows. The team comes from e's Team component. reveals are the
-// other entities the state gives away, like a shot's caster.
+// other entities the state gives away, like the entity that caused it.
 func (it *Items[S]) Add(e cardinal.Entity, a Audience, state S, reveals ...cardinal.Entity) {
 	i := item[S]{entity: e, audience: a, reveals: reveals, state: state}
 	if e.Has[team.Team]() {

@@ -65,8 +65,8 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 			}
 			stunned = stunned || interact.Kind(s.Kind) == interact.Body && interact.Tags(s.Tags)&interact.Stunned != 0
 			check(fmt.Sprintf("target %d", s.EntityID), e.Get[historycomp.History](), past.Row{Tick: targets.Tick,
-				Kind: uint64(s.Kind), Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
-				Radius: s.Radius, Tags: uint64(s.Tags), Until: s.Until}, i >= keep)
+				Kind: s.Kind, Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
+				Radius: s.Radius, Tags: s.Tags, Until: s.Until}, i >= keep)
 			if s.Serial != e.Get[ref.Spawn]().Serial || s.Owner != uint32(e.Get[team.Owner]().Entity) {
 				t.Fatalf("target_sync sent %+v, want its serial and owner", s)
 			}
