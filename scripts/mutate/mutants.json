@@ -1997,7 +1997,7 @@
     {
      "file": "shards/game/internal/ability/cast/tuning.go",
      "old": "timestep.Ticks(d.CooldownSeconds)",
-     "new": "timestep.TicksAt(d.CooldownSeconds, 20)"
+     "new": "timestep.Ticks(d.CooldownSeconds * 20 / timestep.Rate)"
     }
    ]
   },
@@ -2009,7 +2009,7 @@
     {
      "file": "shards/game/internal/echo/tuning.go",
      "old": "timestep.Ticks(d.DelaySeconds)",
-     "new": "timestep.TicksAt(d.DelaySeconds, 20)"
+     "new": "timestep.Ticks(d.DelaySeconds * 20 / timestep.Rate)"
     }
    ]
   },
@@ -2021,7 +2021,7 @@
     {
      "file": "shards/game/internal/player/tuning.go",
      "old": "timestep.Ticks(t.InputBufferSeconds)",
-     "new": "timestep.TicksAt(t.InputBufferSeconds, 20)"
+     "new": "timestep.Ticks(t.InputBufferSeconds * 20 / timestep.Rate)"
     }
    ]
   },
@@ -2033,7 +2033,7 @@
     {
      "file": "shards/game/internal/player/tuning.go",
      "old": "timestep.Ticks(t.EchoPathSeconds)",
-     "new": "timestep.TicksAt(t.EchoPathSeconds, 20)"
+     "new": "timestep.Ticks(t.EchoPathSeconds * 20 / timestep.Rate)"
     }
    ]
   },
@@ -2045,7 +2045,7 @@
     {
      "file": "shards/game/internal/player/tuning.go",
      "old": "uint64(timestep.Ticks(t.InputTimeoutSeconds))",
-     "new": "uint64(timestep.TicksAt(t.InputTimeoutSeconds, 20))"
+     "new": "uint64(timestep.Ticks(t.InputTimeoutSeconds * 20 / timestep.Rate))"
     }
    ]
   },
