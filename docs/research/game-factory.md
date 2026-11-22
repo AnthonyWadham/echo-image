@@ -293,6 +293,68 @@ Step 7 builds the plain base and puts the follower on top of it:
 - **The skill's example of expanding horizontally:** one feature that changes who takes hits, without touching the base.
 - The hit rule is content data, so moving it is mostly a content change.
 - Needs world purge and client changes (the client draws and predicts the Echo).
+- Plan: section 8.
+
+## 8. Step 7 plan: the starter (2026-11-22)
+
+**Summary.** Make Echo's follower a feature you can remove, then cut the starter from Echo with a script. Echo's base code is the starter, so there is one copy and nothing drifts. Four slices, each its own commit and review.
+
+### What assumes the Echo today
+
+Checked by grep, reading each hit, 2026-11-22.
+
+Health and hits:
+
+| Where | What it does today |
+|---|---|
+| Echo spawn | The Echo gets `Health` (`max_hp` in echo tuning). |
+| Body spawn | No `Health`: "the Body is invincible". |
+| Shot rules (content) | A shot stops on a Body with no payload. Only an enemy Echo takes the payload, the damage. |
+| `DamageSystem` | Hurts anything with `Health`; emits `Died` at 0 HP. |
+| `DeathSystem` | Destroys anything that died. |
+| Echo's `EliminationSystem` | An Echo's death puts its owner's Body "out" (`death_effect`): no casts, shots pass. |
+| Sync and client | HP is sent only in `echo_sync`. The HUD and the HP bar read it there. |
+| GDD | The Echo is the only damage target. Still true for Echo the game. |
+
+Follower code inside base files:
+
+| Where | What |
+|---|---|
+| `player`: `YouState` in body_sync | `EchoDelay`, `EchoSerial`, `EchoPath` |
+| `player` tuning | `echo_path_seconds` |
+| Echo's predictor (`internal/predict`, wasm main, client `local_player` and `prediction`) | Predicts your Echo's path. |
+
+The other "Echo" hits in base packages (history, viewer, effect, flight, area) are comments that use the game's name.
+
+### Slices
+
+| Slice | What | Purge | Client |
+|---|---|---|---|
+| 7a. Health layer | Base: the Body has `Health`, enemy shots hit it, and its death puts it out. The echo feature moves `Health` and the hit rule to the Echo; elimination stays in the feature. | Yes | The HUD shows your Body's HP. |
+| 7b. Follower out of base files | The `YouState` Echo fields and `echo_path_seconds` move into the echo feature. The predictor predicts the Echo through a part the feature adds. | Yes | Echo prediction moves to the client's echo dir. |
+| 7c. Cut the starter | A script copies Echo without the echo feature (server, content, client). `check.sh` builds the cut and runs its tests at 20 and 60 Hz. Tests that need an Echo move to `echo_test.go`. | No | The cut has its own client. |
+| 7d. Proof run | An agent builds a small game from the cut. Examples (step 6) and skill text are added only where it goes wrong. | | |
+
+### Decisions, one per slice
+
+1. **7a: what a dying base Body does.**
+   - a. It goes out, as today's elimination: it stays, can't cast, and shots pass. `DeathSystem` keeps it. Rounds and the client work as now; the echo feature only changes who dies. **Recommended.**
+   - b. It is destroyed, like everything else that dies. The client loses its player, so respawn or spectate comes first.
+   - c. It respawns after a delay. A new rule no game has asked for yet.
+2. **7b: how the follower leaves the predictor.**
+   - a. A part the feature adds: the base predictor steps its parts, and the echo feature adds the Echo's state and step. The cut in 7c needs this. **Recommended.**
+   - b. The starter gets a hand copy of the predictor without the Echo. Two copies drift.
+3. **7c: where the starter lives.**
+   - a. Cut by a script and checked by `check.sh`, not committed. One source. It moves to world-engine's templates with the plugins after the proof run. **Recommended.**
+   - b. A committed `starter/` beside Echo. Easy to read, but a second copy that drifts.
+   - c. World-engine's `pkg/template/starter` now. That is its final home, but it is another repo before the proof run.
+
+### Checks for each slice
+
+- `check.sh` at 20 and 60 Hz.
+- A mutant for each new rule: the base Body takes hits; a base death puts the Body out; the feature moves `Health`; the cut has no echo code.
+- An independent audit before handover.
+- 7d needs a small game to build. Only "games like Echo" are proven, so it should be one of those.
 
 ## Appendix A. Findings by question
 
