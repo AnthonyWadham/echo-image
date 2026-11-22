@@ -25,8 +25,9 @@ paths:
 - **A game binds `input` to its own frames.** Its frame type has `Name()`, `Sequence()` and
   `RenderTick()`, and `input.Queue[F]` is its component, `<name>_queue` (Echo's `InputQueue`,
   `input_queue`). The game keeps its command, which entity a client plays, its metrics (from `Advance`'s
-  `Advanced`) and the timeout. It drops an input of more than `Pacing.Limit` frames whole, counted in
-  `Health.OversizedInputs`, before `Enqueue`. `Pacing` comes from its content; it calls `Validate` at load.
+  `Advanced` and from `Health`) and the timeout. It drops an input of more than `Pacing.Limit` frames
+  whole, counted in `Health.OversizedInputs`, before `Enqueue`. `Pacing` comes from its content; it calls
+  `Validate` at load.
 - **A game's predictor keeps its own state.** `predict.Steps[S]` records each step's state for
   `Stepped`; the game says what "the same" is. `past.Seen` keeps the target syncs and builds the scene its
   actions meet; the game names what it predicts.

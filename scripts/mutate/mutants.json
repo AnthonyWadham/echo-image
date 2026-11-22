@@ -2044,8 +2044,8 @@
    "edits": [
     {
      "file": "shards/game/internal/player/tuning.go",
-     "old": "timestep.Ticks(t.InputTimeoutSeconds)",
-     "new": "timestep.TicksAt(t.InputTimeoutSeconds, 20)"
+     "old": "uint64(timestep.Ticks(t.InputTimeoutSeconds))",
+     "new": "uint64(timestep.TicksAt(t.InputTimeoutSeconds, 20))"
     }
    ]
   },
@@ -2594,7 +2594,7 @@
    "edits": [
     {
      "file": "pkg/input/queue.go",
-     "old": "\t\t\t//nolint:gosec // G115: 1 to p.Limit, a count of frames that Validate holds >= 1.\n\t\t\tq.Target, q.Coasted = uint32(min(q.TargetAt(tick, p)+p.Step, p.Limit)), tick\n",
+     "old": "\t\t\tq.Target, q.Coasted = min(q.TargetAt(tick, p)+p.Step, p.Limit), tick\n",
      "new": ""
     }
    ]
@@ -2618,8 +2618,8 @@
    "edits": [
     {
      "file": "pkg/input/queue.go",
-     "old": "int(q.Target)-p.Step*int((tick-q.Coasted)/p.Calm)",
-     "new": "int(q.Target)"
+     "old": "q.Target-p.Step*(int(tick-q.Coasted)/p.Calm)",
+     "new": "q.Target"
     }
    ]
   },
@@ -2630,8 +2630,8 @@
    "edits": [
     {
      "file": "pkg/input/queue.go",
-     "old": "q.Target, q.Coasted = uint32(min(q.TargetAt(tick, p)+p.Step, p.Limit)), tick",
-     "new": "q.Target, q.Coasted = uint32(q.TargetAt(tick, p)+p.Step), tick"
+     "old": "q.Target, q.Coasted = min(q.TargetAt(tick, p)+p.Step, p.Limit), tick",
+     "new": "q.Target, q.Coasted = q.TargetAt(tick, p)+p.Step, tick"
     }
    ]
   },
@@ -2690,7 +2690,7 @@
    "edits": [
     {
      "file": "pkg/input/queue.go",
-     "old": "\t\t//nolint:gosec // G115: Pending's frames and one input's, which the game caps at p.Limit.\n\t\tq.Health.DroppedFrames += uint32(len(pending) - p.Limit)\n",
+     "old": "\t\t//nolint:gosec // G115: pending's Sequences are distinct uint32s, so it holds fewer than 2^32.\n\t\tq.Health.DroppedFrames += uint32(len(pending) - p.Limit)\n",
      "new": ""
     }
    ]
@@ -5186,7 +5186,7 @@
   },
   {
    "id": "IN-V1",
-   "breaks": "a zero Calm passes, so the first coast divides by zero",
+   "breaks": "a Calm below 1 passes, so TargetAt divides by it",
    "check": "go",
    "edits": [
     {
@@ -5217,6 +5217,18 @@
      "file": "shards/game/internal/player/tuning.go",
      "old": "if err := t.Pacing().Validate(); err != nil {",
      "new": "if err := error(nil); err != nil {"
+    }
+   ]
+  },
+  {
+   "id": "IN-B2",
+   "breaks": "a negative input timeout passes the boot",
+   "check": "boot",
+   "edits": [
+    {
+     "file": "shards/game/internal/player/tuning.go",
+     "old": "timestep.Ticks(t.InputTimeoutSeconds) < 1",
+     "new": "t.TimeoutTicks() < 1"
     }
    ]
   }

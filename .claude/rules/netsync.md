@@ -144,7 +144,7 @@ paths:
   - **The predictor embeds `content.FS`** and loads it with `predict.Load`, through the shard's own
     `content.Load`.
   - **A client predicts only for a shard of its own build.** `echoimage.SimVersion` is
-    `pkg/predict`'s `Version`: the Go release, the build tags (`predictplugin.BuildTags`, from the binary's
+    `pkg/predict`'s `Version`: the Go release, the build tags (`pkg/predict`'s `BuildTags`, from the binary's
     build info; `rate60` picks 60 Hz) and a hash of what the shard and the predictor build from:
     `go.mod`, `go.sum`, `shards/game`'s code, content and predictor, and the plugins in `pkg/`, without
     tests. The shard hashes the copy it embeds (its Docker build has no `.git`) and sends it as

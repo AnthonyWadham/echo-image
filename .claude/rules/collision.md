@@ -70,8 +70,8 @@ paths:
   - The view is the applied frame's `ViewTick`, raised to the largest so far (`InputQueue.ViewFloor`)
     and moved on by the ticks since on a tick with no new frame (`InputQueue.View`), then held to those
     whose tick's views are drawn from the rows kept (`past.Window.Clamp`): no older than the window, no
-    newer than two ticks before, whose views run to the newest row. An older view (a high ping) is judged at the oldest, so it must lead its shots
-    but still hits.
+    newer than two ticks before, whose views run to the newest row. An older view (a high ping) is
+    judged at the oldest, so it must lead its shots but still hits.
   - **The window is a budget, not a round number:** what an honest view lags, added up, in
     `content/history/tuning.json` (`window`): `interpolation_seconds` (how far behind the newest tick the client
     draws, which its render clock reads through the predictor, so both read one value), `queue_seconds`

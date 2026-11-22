@@ -77,7 +77,7 @@ func (t MovementTuning) EchoPathTicks() int {
 func (t MovementTuning) QueueStepFrames() int { return timestep.Ticks(t.QueueStepSeconds) }
 
 // QueueCalmTicks converts QueueCalmSeconds to ticks.
-func (t MovementTuning) QueueCalmTicks() uint64 { return uint64(timestep.Ticks(t.QueueCalmSeconds)) }
+func (t MovementTuning) QueueCalmTicks() int { return timestep.Ticks(t.QueueCalmSeconds) }
 
 // Pacing is the input queue's pacing, in frames and ticks.
 func (t MovementTuning) Pacing() input.Pacing {
@@ -92,10 +92,10 @@ func (t MovementTuning) TimeoutTicks() uint64 {
 // Validate runs at load time; a returned error panics the boot — fail loud on bad content.
 func (t MovementTuning) Validate() error {
 	if err := t.Pacing().Validate(); err != nil {
-		return fmt.Errorf("movement_tuning: input_buffer_seconds, queue_step_seconds and queue_calm_seconds "+
-			"must each be >= 1 tick at %d Hz: %w", physics.ServerTickRateHz, err)
+		return fmt.Errorf("movement_tuning: input_buffer_seconds, queue_step_seconds and queue_calm_seconds, "+
+			"in ticks at %d Hz: %w", physics.ServerTickRateHz, err)
 	}
-	if t.TimeoutTicks() < 1 || t.EchoPathTicks() < 0 {
+	if timestep.Ticks(t.InputTimeoutSeconds) < 1 || t.EchoPathTicks() < 0 {
 		return fmt.Errorf("movement_tuning: input_timeout_seconds must be >= 1 tick at %d Hz, and "+
 			"echo_path_seconds >= 0, got %+v", physics.ServerTickRateHz, t)
 	}

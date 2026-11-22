@@ -31,7 +31,7 @@ type Queue[F Frame] struct {
 	Last      F
 	LastTick  uint64
 	ViewFloor float64
-	Target    uint32
+	Target    int
 	Coasted   uint64
 	Health    Health
 }
@@ -50,7 +50,7 @@ type Health struct {
 type Pacing struct {
 	Limit int
 	Step  int
-	Calm  uint64
+	Calm  int
 }
 
 // Advanced is what one Advance did. The queue is unchanged when it is the zero Advanced.
@@ -93,8 +93,8 @@ func (q Queue[F]) View(tick uint64) (float64, bool) {
 // TargetAt is how many frames q's client should keep queued at tick: Target, less p.Step for each
 // p.Calm ticks since the queue last ran dry, from 1 up to p.Limit.
 func (q Queue[F]) TargetAt(tick uint64, p Pacing) int {
-	//nolint:gosec // G115: calm spans since the last coast, far below 2^63 at any tick rate.
-	return min(max(int(q.Target)-p.Step*int((tick-q.Coasted)/p.Calm), 1), p.Limit)
+	//nolint:gosec // G115: the ticks since the last coast, far below 2^63 at any tick rate.
+	return min(max(q.Target-p.Step*(int(tick-q.Coasted)/p.Calm), 1), p.Limit)
 }
 
 // Enqueue merges frames into Pending in Sequence order, skipping applied and duplicate frames, and
@@ -122,7 +122,7 @@ func (q Queue[F]) Enqueue(session uint32, frames iter.Seq[F], p Pacing) Queue[F]
 	}
 
 	if len(pending) > p.Limit {
-		//nolint:gosec // G115: Pending's frames and one input's, which the game caps at p.Limit.
+		//nolint:gosec // G115: pending's Sequences are distinct uint32s, so it holds fewer than 2^32.
 		q.Health.DroppedFrames += uint32(len(pending) - p.Limit)
 		pending = pending[len(pending)-p.Limit:]
 	}
@@ -137,8 +137,7 @@ func (q Queue[F]) Enqueue(session uint32, frames iter.Seq[F], p Pacing) Queue[F]
 func (q Queue[F]) Advance(tick uint64, p Pacing) (Queue[F], Advanced) {
 	if q.Pending.Len() == 0 {
 		if q.Last.Sequence() != 0 && q.LastTick == tick-1 { // it just ran dry
-			//nolint:gosec // G115: 1 to p.Limit, a count of frames that Validate holds >= 1.
-			q.Target, q.Coasted = uint32(min(q.TargetAt(tick, p)+p.Step, p.Limit)), tick
+			q.Target, q.Coasted = min(q.TargetAt(tick, p)+p.Step, p.Limit), tick
 			q.Health.Coasts++
 
 			return q, Advanced{Coasted: true}

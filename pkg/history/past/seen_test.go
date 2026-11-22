@@ -37,7 +37,7 @@ func TestSeenLooksAsTheServerJudges(t *testing.T) {
 		}
 
 		first := enemy
-		if tick < now-1 {
+		if tick < now-2 { // Clamp holds the view at now-2
 			first = before
 		}
 

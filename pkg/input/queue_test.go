@@ -178,18 +178,22 @@ func TestCoastsHoldTheTargetToTheLimit(t *testing.T) {
 	q, _ = q.Advance(3, pacing)
 	q, _ = q.Advance(4, pacing)
 
-	if got := q.TargetAt(4+pacing.Calm, pacing); got != 2 {
+	if got := q.TargetAt(4+uint64(pacing.Calm), pacing); got != 2 {
 		t.Fatalf("target %d a Calm after, want the limit less a step, 2", got)
 	}
 }
 
-// Validate refuses a Pacing with a field below 1: a zero Calm would divide by zero at the first coast.
+// Validate refuses a Pacing with a field below 1: TargetAt divides by Calm, and Enqueue keeps the newest
+// Limit frames.
 func TestValidateRefusesAPacingBelowOne(t *testing.T) {
 	if err := pacing.Validate(); err != nil {
 		t.Fatalf("%+v refused: %v", pacing, err)
 	}
 
-	for _, p := range []input.Pacing{{Step: 2, Calm: 10}, {Limit: 4, Calm: 10}, {Limit: 4, Step: 2}} {
+	for _, p := range []input.Pacing{
+		{Step: 2, Calm: 10}, {Limit: 4, Calm: 10}, {Limit: 4, Step: 2}, {Limit: -1, Step: 2, Calm: 10},
+		{Limit: 4, Step: 2, Calm: -1},
+	} {
 		if p.Validate() == nil {
 			t.Errorf("%+v passed", p)
 		}
