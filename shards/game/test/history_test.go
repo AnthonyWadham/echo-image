@@ -7,8 +7,9 @@ import (
 	"github.com/argus-labs/world-engine/pkg/box2d"
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
-	historycomp "echo_image/pkg/history"
+	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/history/past"
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/echo"
@@ -26,7 +27,7 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 	fx.effect(yourBody(t, bodiesFor(t, w, "bob")), effectcomp.EffectIntent{Kind: "stun", Ticks: 3})
 	keep := int(tuningOf[history.HistoryTuning](t).Window.KeptRows())
 	stunned := false
-	check := func(what string, tr historycomp.History, want past.Row, full bool) {
+	check := func(what string, tr historyplugin.History, want past.Row, full bool) {
 		t.Helper()
 		rows := tr.AppendRows(nil, want.Tick+1)
 		if tr.Rows.Len() != keep || len(rows) == 0 || full && len(rows) != keep || rows[len(rows)-1] != want {
@@ -42,17 +43,17 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 	predicted := func(what string, serial uint64) {
 		t.Helper()
 		r := rowOf(t, w, "alice", serial)
-		if !w.Entity(cardinal.EntityID(r.EntityID)).Get[historycomp.History]().Predicted {
+		if !w.Entity(cardinal.EntityID(r.EntityID)).Get[historyplugin.History]().Predicted {
 			t.Fatalf("%s %d isn't predicted", what, r.EntityID)
 		}
 	}
-	type hasHistory struct{ History historycomp.History }
+	type hasHistory struct{ History historyplugin.History }
 	for i := range keep + 4 {
 		bob.move(0, 1) // stunned at first, then he walks
 		w.Tick()
 		bodies, echoes := bodiesFor(t, w, "alice"), sentTo[echo.EchoSync](t, w, "alice")
-		targets := sentTo[historycomp.TargetSync](t, w, "alice")
-		sent := map[uint32]historycomp.TargetState{}
+		targets := sentTo[historyplugin.TargetSync](t, w, "alice")
+		sent := map[uint32]historyplugin.TargetState{}
 		for s := range targets.Targets.Values() {
 			sent[s.EntityID] = s
 		}
@@ -64,8 +65,8 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 				t.Fatalf("tick %d: target_sync lacks recorded thing %d", targets.Tick, e.ID())
 			}
 			stunned = stunned || interact.Kind(s.Kind) == interact.Body && interact.Tags(s.Tags)&interact.Stunned != 0
-			check(fmt.Sprintf("target %d", s.EntityID), e.Get[historycomp.History](), past.Row{Tick: targets.Tick,
-				Kind: s.Kind, Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
+			check(fmt.Sprintf("target %d", s.EntityID), e.Get[historyplugin.History](), past.Row{Tick: targets.Tick,
+				Kind: s.Kind, Side: interactplugin.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
 				Radius: s.Radius, Tags: s.Tags, Until: s.Until}, i >= keep)
 			if s.Serial != e.Get[ref.Spawn]().Serial || s.Owner != uint32(e.Get[team.Owner]().Entity) {
 				t.Fatalf("target_sync sent %+v, want its serial and owner", s)

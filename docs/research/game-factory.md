@@ -204,7 +204,7 @@ Step 2 (2026-11-21) moved `ref`, `timestep` and `mover` to `pkg/`, and cut `inte
 
 | Package | Game imports | What the cut takes |
 |---|---|---|
-| `interact` | none | Core keeps the bit types and rule engine. Echo's kind and tag constants, and their JSON names, stay in Echo's `internal/interact`, which aliases the core's types. Core types are generic over the game's `Kind` and `Tags` (decided 2026-11-21). |
+| `interact` | none | Core keeps the bit types and rule engine. Echo's kind and tag constants, and their JSON names, stay in Echo's `internal/interact`, which binds `Filter` to them. Core types are generic over the game's `Kind` and `Tags` (decided 2026-11-21). Re-exports of `Side`, `Relation`, `First` and the rest were removed 2026-11-22; Echo imports the plugin as `interactplugin`. |
 | `team` | `interact` | Own plugin beside the core, `pkg/team`. `Owner.Body` became `Owner.Entity` (needs world purge). |
 | `history/past` | `interact`, `physics/timestep` | Step 3 (2026-11-21): now `pkg/history/past`. `Row.Kind` and `Tags` are plain `uint64` (decided 2026-11-21); the game converts them in its `Meet`. |
 | `history/component` | `history/past` | Step 3: now `History` in `pkg/history`. |

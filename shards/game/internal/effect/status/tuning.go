@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/shards/game/internal/interact"
 )
 
@@ -119,9 +120,9 @@ var (
 )
 
 // UnmarshalJSON reads a stat name. An unknown one fails, so bad content fails the boot.
-func (s *Stat) UnmarshalJSON(b []byte) error { return interact.Name(b, "stat", statNames, s) }
+func (s *Stat) UnmarshalJSON(b []byte) error { return interactplugin.Name(b, "stat", statNames, s) }
 
 // UnmarshalJSON reads a stacking name. An unknown one fails, so bad content fails the boot.
 func (s *Stacking) UnmarshalJSON(b []byte) error {
-	return interact.Name(b, "stacking", stackingNames, s)
+	return interactplugin.Name(b, "stacking", stackingNames, s)
 }

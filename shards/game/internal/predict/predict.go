@@ -19,6 +19,7 @@ import (
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
 	"echo_image/pkg/history/past"
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/pkg/level"
 	"echo_image/pkg/timestep"
 	"echo_image/shards/game/content"
@@ -26,7 +27,6 @@ import (
 	"echo_image/shards/game/internal/ability/hooks"
 	"echo_image/shards/game/internal/arena"
 	"echo_image/shards/game/internal/effect/status"
-	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/player/motion"
 	"echo_image/shards/game/internal/projectile/flight"
 )
@@ -227,7 +227,7 @@ func (p *Predictor) Forget() {
 // No scene when a target sync of the view's ticks isn't here: then they meet no thing.
 func (p *Predictor) sceneAt(view float64, prev box2d.Vec2) (past.Actor, *past.Scene) {
 	s := &p.state
-	a := past.Actor{Side: interact.Side{Owner: s.Body, Team: s.Team},
+	a := past.Actor{Side: interactplugin.Side{Owner: s.Body, Team: s.Team},
 		View: p.content.History.Window.Clamp(view, s.Tick), Predicted: true}
 	keep := uint64(len(p.synced))
 	for t := uint64(math.Floor(a.View)); t <= uint64(math.Ceil(a.View))+1; t++ {

@@ -12,6 +12,7 @@ import (
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
 	"echo_image/pkg/history/past"
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/pkg/level"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability/cast"
@@ -159,7 +160,7 @@ func sights(list js.Value) []predict.Sight {
 			Serial: uint64Of(v.Get("Serial")),
 			Row: past.Row{
 				Kind:   uint64Of(v.Get("Kind")),
-				Side:   interact.Side{Owner: uint32(v.Get("Owner").Int()), Team: uint8(v.Get("Team").Int())},
+				Side:   interactplugin.Side{Owner: uint32(v.Get("Owner").Int()), Team: uint8(v.Get("Team").Int())},
 				Center: box2d.Vec2{X: v.Get("X").Float(), Y: v.Get("Y").Float()},
 				Radius: v.Get("Radius").Float(),
 				Tags:   uint64Of(v.Get("Tags")),

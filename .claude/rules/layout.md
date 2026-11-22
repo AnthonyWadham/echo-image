@@ -15,9 +15,9 @@ shards/game/
   content/   package content     embedded JSON config (go:embed), namespaced content/<feature>/*.json,
                                   and Load, the one strict loader
   internal/
-    interact/ package interact    Echo's rule words: Kind (the Box2D category bits) and Tags, with
-                                  pkg/interact's Relation, Side, Filter and First bound to them — imports
-                                  only pkg/interact
+    interact/ package interact    Echo's rule words: Kind (the Box2D category bits), Map, Solid, Tags,
+                                  and Filter (pkg/interact's filter bound to them) — imports only
+                                  pkg/interact
     physics/  package physics    plugin config (physics.go) + Match (categories.go)
                                   + NewBody2D, WorldPoint helpers
       mover/  package mover      Box2D's geometric mover (walls stop a circle, it slides along them)
@@ -105,7 +105,8 @@ package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**,
   pkg/team, combat/component, projectile/component, projectile/flight}`
 - `history → {viewer, pkg/history, pkg/history/past, pkg/ref, combat/component, effect/component,
   player/component}`
-- `area → {physics, interact, pkg/queue, pkg/team, area/component, combat/component, effect/component}`
+- `area → {physics, interact, pkg/interact, pkg/queue, pkg/team, area/component, combat/component,
+  effect/component}`
 - `combat → {pkg/queue, combat/component}`
 - `echo → {physics, interact, viewer, pkg/history, pkg/netsync, pkg/queue, pkg/ref, pkg/team,
   pkg/timestep, area/component, combat/component, echo/component, effect/component, effect/status,
@@ -116,12 +117,13 @@ package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**,
 through it. Every `component` leaf imports only cardinal (and the physics2d component types; effect's
 leaf also imports `effect/status` and `interact`, ability's imports `ability/cast` for `Cooldown`,
 player's imports `player/motion`, combat's and projectile's leaves import ability's leaf for `Cause`,
-projectile's imports `projectile/flight` for `End`), so they're dependency *sinks* — a feature can read another's components without ever closing
-a cycle.
+projectile's imports `projectile/flight` for `End`), so they're dependency *sinks* — a feature can read
+another's components without ever closing a cycle.
 The shared sim code imports no Cardinal: `pkg/timestep` imports only math, `physics/mover` only box2d;
-`interact` only `pkg/interact`; `effect/status` and `ability/hooks` only the standard library (and `interact`, and
-`pkg/timestep` and `effect/status` for hooks); and
-`pkg/history/past`, `ability/cast`, `projectile/flight`, `player/motion` and `predict` only those and box2d. So the client
+`interact` only `pkg/interact`; `effect/status` and `ability/hooks` only the standard library (and
+`interact` and `pkg/interact` for status, `pkg/timestep` and `effect/status` for hooks); and
+`pkg/history/past`, `ability/cast`, `projectile/flight`, `player/motion` and `predict` only those, box2d and
+`pkg/interact` (`predict` also `pkg/level` and `content`). So the client
 predictor builds them for wasm, and any feature may import them like a leaf. Player's leaf imports
 `player/motion` for `InputFrame.Move`. `content` is a leaf too, standard library only (imported by
 package main, `predict` and the predictor for `FS` and `Load`); feature packages never import it — they
@@ -140,9 +142,9 @@ name their JSON file by path string in `JSONFile()`.
    sub-packages only when a package genuinely gets large (~10+ files), and split **by sub-feature**
    (`combat/status`), **never by layer** (no `components/` `systems/` `events/` trio upfront).
 3. **Descriptive package names, no stutter.** `physics.NewPlugin` not `physics.NewPhysicsPlugin`;
-   `physics.NewBody2D` not `physics.NewPhysicsBody2D`. This keeps `shard.go` import-alias-free. The
-   rule targets verb/function stutter; an eponymous type in a single-concept package (`team.Team`,
-   like stdlib `list.List`) is fine.
+   `physics.NewBody2D` not `physics.NewPhysicsBody2D`. This keeps `shard.go` free of import aliases
+   except a plugin's `<name>plugin`. The rule targets verb/function stutter; an eponymous type in a
+   single-concept package (`team.Team`, like stdlib `list.List`) is fine.
 4. **A component/event lives in the package that owns it.** Promote to a *cross-cutting* `shared`/`core`
    package only when ownership is genuinely ambiguous — not preemptively. (This is about ambiguous
    *ownership*; a feature's OWN `component/` leaf is a different, deliberately-early split — see File
@@ -177,11 +179,17 @@ can read another's data without risking an import cycle.
      *behavior* is a real dependency boundary; splitting *behavior* into `systems/`/`events/` dirs is
      the cosmetic layering we still reject (directory rule 2).
    - **A component-only feature skips the sub-package** — the feature package *is* the leaf
-     (`team.Team`; `interact.Kind`, the category bits). Components graduate into `component/` only
+     (`interact.Kind`, the category bits). Components graduate into `component/` only
      once the feature also owns systems a cross-feature importer would otherwise drag in.
    - **Cross-importing two features' components** takes a one-word import alias (both are `package
      component`): `import playercomp "…/player/component"`. That alias lives in the importing *system*
-     file — `shard.go` imports feature packages, never their component leaves, so it stays alias-free.
+     file — `shard.go` imports feature packages, never their component leaves, so its only aliases are
+     `<name>plugin`.
+   - **Plugins (`pkg/`) are imported directly, never re-exported.** An Echo package declares only its own
+     words and the generic bindings it needs (`interact.Filter`); callers import the plugin for the rest.
+     When a plugin shares a name with an Echo package (`history`, `interact`), Echo code imports it as
+     `<name>plugin` everywhere (`historyplugin`, `interactplugin`), so every line shows what is plugin
+     code.
    - **Yes, the leaf goes in up front, before a second importer exists — deliberately.** This is the one
      place we promote data *preemptively*: in ECS a component being read cross-feature is near-certain,
      and retrofitting the leaf later means touching every importer. The leaf is one file and the

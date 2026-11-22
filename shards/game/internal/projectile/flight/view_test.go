@@ -9,13 +9,14 @@ import (
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
 	"echo_image/pkg/history/past"
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/shards/game/internal/interact"
 )
 
 // A shot meets each Body and Echo as the tick shows it: when the two first touch as both move, wherever
 // the target is now, whatever order the scene holds them in. Its end is from the target's center then.
 func TestFlyMeetsEachTargetAsTheTickShowsIt(t *testing.T) {
-	still := func(kind interact.Kind, side interact.Side, at, now box2d.Vec2) thing {
+	still := func(kind interact.Kind, side interactplugin.Side, at, now box2d.Vec2) thing {
 		return thing{kind, side, at, at, now}
 	}
 	for _, c := range []struct {
@@ -145,10 +146,10 @@ var (
 	}()
 	viewShot    = Shot{Speed: 15, Range: 20, Radius: 0.15}
 	start, dir  = box2d.Vec2{X: 1.25, Y: -0.5}, box2d.Vec2{X: 0.6, Y: 0.8}
-	shooter     = interact.Side{Owner: 1, Team: 1}
+	shooter     = interactplugin.Side{Owner: 1, Team: 1}
 	viewer      = past.Actor{Side: shooter, View: judged, Predicted: true}
 	window      = past.Window{InterpolationSeconds: 0.1, QueueSeconds: 0.05, PingSeconds: 0.1}
-	ally, enemy = interact.Side{Owner: 3, Team: 1}, interact.Side{Owner: 2, Team: 2}
+	ally, enemy = interactplugin.Side{Owner: 3, Team: 1}, interactplugin.Side{Owner: 2, Team: 2}
 )
 
 // onPath is k along the shot's path from start, left of it.
@@ -159,7 +160,7 @@ func onPath(k, left float64) box2d.Vec2 {
 // thing is a Body or Echo moving from from to to across the tick, and where it is now.
 type thing struct {
 	kind          interact.Kind
-	side          interact.Side
+	side          interactplugin.Side
 	from, to, now box2d.Vec2
 }
 

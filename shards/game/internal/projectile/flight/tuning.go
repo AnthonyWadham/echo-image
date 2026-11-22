@@ -3,6 +3,7 @@ package flight
 import (
 	"fmt"
 
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/shards/game/internal/interact"
 )
 
@@ -82,11 +83,11 @@ func validMeets(of string, meets []Meet) error {
 
 // meet returns what a shot of type s does on meeting a thing, and the index of the rule that says so,
 // which breaks ties. A thing no rule matches is passed.
-func (t Tuning) meet(s Shot, k interact.Kind, r interact.Relation, tags interact.Tags) (Meet, int) {
-	if m, i, ok := interact.First(s.Meets, k, r, tags); ok {
+func (t Tuning) meet(s Shot, k interact.Kind, r interactplugin.Relation, tags interact.Tags) (Meet, int) {
+	if m, i, ok := interactplugin.First(s.Meets, k, r, tags); ok {
 		return m, i
 	}
-	if m, i, ok := interact.First(t.Defaults, k, r, tags); ok {
+	if m, i, ok := interactplugin.First(t.Defaults, k, r, tags); ok {
 		return m, len(s.Meets) + i
 	}
 	return Meet{Do: Pass}, -1
@@ -104,5 +105,5 @@ var responseNames = map[string]Response{"pass": Pass, "stop": Stop}
 
 // UnmarshalJSON reads a response name. An unknown one fails, so bad content fails the boot.
 func (r *Response) UnmarshalJSON(b []byte) error {
-	return interact.Name(b, "response", responseNames, r)
+	return interactplugin.Name(b, "response", responseNames, r)
 }

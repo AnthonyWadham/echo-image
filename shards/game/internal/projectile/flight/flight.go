@@ -10,6 +10,7 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/shards/game/internal/interact"
 )
 
@@ -128,7 +129,7 @@ func (t Tuning) firstHit(world *box2d.World, def Shot, start, end box2d.Vec2, ra
 	// The map is neutral and has no tags or Health, so one rule covers the map kinds it stops at.
 	var mask interact.Kind
 	for _, k := range []interact.Kind{interact.Wall, interact.Bounds} {
-		if m, i := t.meet(def, k, interact.Neutral, 0); m.Do != Pass {
+		if m, i := t.meet(def, k, interactplugin.Neutral, 0); m.Do != Pass {
 			mask, c.mapRule = mask|k, min(c.mapRule, i)
 		}
 	}

@@ -21,7 +21,7 @@ paths:
 - **A game finds its own viewers.** `netsync.Viewer` is a player, a team and the entity they control;
   the game builds them (Echo's `internal/viewer.All`). The plugin only filters.
 - **A game binds `interact` to its own words.** Echo's `internal/interact` declares `Kind` and `Tags`
-  and aliases `interact.Filter[Kind, Tags]`. The plugin never lists a game's kinds or tags.
+  and binds `Filter = interactplugin.Filter[Kind, Tags]`. The plugin never lists a game's kinds or tags.
 - JSON is `goccy/go-json`. Tests are external packages (`level_test`). Lint with world-engine's config
   and its pinned linter (v2.15.0, built with this repo's Go): `golangci-lint run --config
   ../world-engine/.golangci.yaml --fix=false ./pkg/...`. `level`, `levelstate` and `queue` still have

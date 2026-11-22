@@ -2,7 +2,7 @@ package test
 
 import (
 	"context"
-	historycomp "echo_image/pkg/history"
+	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/level"
 	"echo_image/pkg/level/bake"
 	"echo_image/pkg/queue"
@@ -365,15 +365,15 @@ func echoOf(t *testing.T, w *cardinal.TestWorld, viewer string, owner body) echo
 }
 
 // rowOf is the row viewer's target_sync shows of the Body or Echo with serial.
-func rowOf(t *testing.T, w *cardinal.TestWorld, viewer string, serial uint64) historycomp.TargetState {
+func rowOf(t *testing.T, w *cardinal.TestWorld, viewer string, serial uint64) historyplugin.TargetState {
 	t.Helper()
-	for r := range sentTo[historycomp.TargetSync](t, w, viewer).Targets.Values() {
+	for r := range sentTo[historyplugin.TargetSync](t, w, viewer).Targets.Values() {
 		if r.Serial == serial {
 			return r
 		}
 	}
 	t.Fatalf("%s's target_sync has no row of serial %d", viewer, serial)
-	return historycomp.TargetState{}
+	return historyplugin.TargetState{}
 }
 
 // echoSeen is an Echo as a viewer's syncs show it: what its row lacks, and its row.

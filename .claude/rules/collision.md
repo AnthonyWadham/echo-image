@@ -146,7 +146,7 @@ paths:
 - **Team allegiance is NOT a category bit.** "Enemy" is relational (team A's enemies are teams B and
   C, who aren't allies of each other) and teams are assigned dynamically at match start — you can't
   bake that into a fixed bit. Friend/foe is decided **in gameplay code** from `Team`/owner components
-  at collision time: `team.SideOf` reads a thing's side, and a rule matches the `interact.Relation`
+  at collision time: `team.SideOf` reads a thing's side, and a rule matches the `interactplugin.Relation`
   between two sides (own, ally, enemy, neutral), so teamless neutral geometry is never an ally or an
   enemy. This is *not* the "reverse type lookup" the classification
   rule forbids — that
@@ -154,7 +154,7 @@ paths:
 - **Owner vs team.** Anti-camp self-damage (Echo overlapping its OWN Body) is an **owner** match
   (relation `own`); friendly fire (a shot passing through everything on its own team) is a **team**
   match (`own` or `ally`). Bodies (themselves), Echoes and shots carry `team.Owner` and the owner's
-  `Team`, and `team.SideOf` turns them into an `interact.Side` for `Relation`. A "same-team = don't
+  `Team`, and `team.SideOf` turns them into an `interactplugin.Side` for `Relation`. A "same-team = don't
   collide" bit/`groupIndex` scheme is therefore wrong for damage — it would suppress the owner-match
   self-collision.
 - `groupIndex` can't express same-team pass-through for movement: the mover uses Box2D queries, and

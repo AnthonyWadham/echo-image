@@ -8,6 +8,7 @@ import (
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
 	"echo_image/pkg/history/past"
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/shards/game/internal/interact"
 )
 
@@ -35,10 +36,10 @@ func TestFlyEndsWhereAndWhenTheSweepSays(t *testing.T) {
 		var things []thing
 		if c.echo != 0 {
 			at := box2d.Vec2{X: c.echo}
-			things = append(things, thing{interact.Echo, interact.Side{Owner: 7, Team: 1}, at, at, at})
+			things = append(things, thing{interact.Echo, interactplugin.Side{Owner: 7, Team: 1}, at, at, at})
 		}
 		f := Flight{Velocity: box2d.Vec2{X: def.Speed}, Radius: def.Radius, Remaining: c.remaining}
-		a := past.Actor{Side: interact.Side{Owner: 1}, View: judged}
+		a := past.Actor{Side: interactplugin.Side{Owner: 1}, View: judged}
 		_, end, over := tuning.Fly(box2d.NewWorld(&worldDef), def, f, a, sceneOf(false, things...), dt)
 		// Box2D stops a cast a slop short of touching.
 		if !over || end.Hit.Target != c.hit || math.Abs(end.At.X-c.at) > 2*box2d.LinearSlop || end.At.Y != 0 ||
@@ -70,7 +71,7 @@ func TestFlyMeetsAnOutlinedWallAndItsFill(t *testing.T) {
 	world.CreatePolygonShape(body, &shape, &fill)
 
 	def := Shot{Speed: 15, Range: 20, Radius: 0.15}
-	a := past.Actor{Side: interact.Side{Owner: 1}, View: judged}
+	a := past.Actor{Side: interactplugin.Side{Owner: 1}, View: judged}
 	for _, c := range []struct {
 		name      string
 		from, end float64

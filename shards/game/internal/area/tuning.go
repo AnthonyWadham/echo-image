@@ -3,6 +3,7 @@ package area
 import (
 	"fmt"
 
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/shards/game/internal/interact"
 )
 
@@ -69,4 +70,4 @@ func (k KindDef) meets() interact.Kind {
 var toNames = map[string]To{"self": Self}
 
 // UnmarshalJSON reads who a rule acts on. An unknown name fails, so bad content fails the boot.
-func (t *To) UnmarshalJSON(b []byte) error { return interact.Name(b, "to", toNames, t) }
+func (t *To) UnmarshalJSON(b []byte) error { return interactplugin.Name(b, "to", toNames, t) }

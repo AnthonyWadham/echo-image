@@ -1,9 +1,10 @@
-// Package interact is Echo's words for the interact plugin (pkg/interact): what a thing is (Kind) and
-// what state it is in (Tags), with the plugin's rule types bound to them. Features import this package,
-// not the plugin. It imports only the plugin, so a client predictor can run it.
+// Package interact is Echo's words for the interact plugin (pkg/interact): what a thing is (Kind, Map,
+// Solid), what state it is in (Tags), and Filter, the plugin's filter bound to them. Side, Relation,
+// First and Name are imported from the plugin. It imports only the plugin, so a client predictor can
+// run it.
 package interact
 
-import core "echo_image/pkg/interact"
+import interactplugin "echo_image/pkg/interact"
 
 // Kind is what a thing is. The kinds are the Box2D category bits, and snapshots keep each shape's bits,
 // so never renumber one.
@@ -44,19 +45,8 @@ const (
 	Out         Tags = 1 << 4 // out of the round, its Echo dead: no casts, and shots pass its Body
 )
 
-// The plugin's types, bound to Echo's Kind and Tags.
-type (
-	Relation = core.Relation
-	Side     = core.Side
-	Filter   = core.Filter[Kind, Tags]
-)
-
-const (
-	Own     = core.Own
-	Ally    = core.Ally
-	Enemy   = core.Enemy
-	Neutral = core.Neutral
-)
+// Filter is the plugin's filter, bound to Echo's Kind and Tags.
+type Filter = interactplugin.Filter[Kind, Tags]
 
 var (
 	kindNames = map[string]Kind{"wall": Wall, "body": Body, "echo": Echo, "shot": Shot, "bounds": Bounds, "area": Area}
@@ -64,17 +54,7 @@ var (
 )
 
 // UnmarshalJSON reads a list of kind names. An unknown name fails, so bad content fails the boot.
-func (k *Kind) UnmarshalJSON(b []byte) error { return core.Flags(b, "kind", kindNames, k) }
+func (k *Kind) UnmarshalJSON(b []byte) error { return interactplugin.Flags(b, "kind", kindNames, k) }
 
 // UnmarshalJSON reads a list of tag names. An unknown name fails, so bad content fails the boot.
-func (t *Tags) UnmarshalJSON(b []byte) error { return core.Flags(b, "tag", tagNames, t) }
-
-// First is core.First for Echo's Kind and Tags.
-func First[R core.Rule[Kind, Tags]](rules []R, k Kind, r Relation, t Tags) (R, int, bool) {
-	return core.First(rules, k, r, t)
-}
-
-// Name is core.Name.
-func Name[T any](b []byte, what string, names map[string]T, out *T) error {
-	return core.Name(b, what, names, out)
-}
+func (t *Tags) UnmarshalJSON(b []byte) error { return interactplugin.Flags(b, "tag", tagNames, t) }

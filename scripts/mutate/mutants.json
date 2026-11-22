@@ -230,8 +230,8 @@
    "edits": [
     {
      "file": "shards/game/internal/echo/spawn_system.go",
-     "old": "\te.Set(history.History{Predicted: true})\n",
-     "new": "\te.Set(history.History{})\n"
+     "old": "\te.Set(historyplugin.History{Predicted: true})\n",
+     "new": "\te.Set(historyplugin.History{})\n"
     }
    ]
   },

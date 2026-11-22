@@ -5,6 +5,7 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	interactplugin "echo_image/pkg/interact"
 	"echo_image/pkg/queue"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/area/component"
@@ -71,7 +72,7 @@ func (s *AreaSystem) act(w *cardinal.World, world *box2d.World, e cardinal.Entit
 			return true
 		}
 		kind := interact.Kind(world.ShapeFilter(id).CategoryBits)
-		if rule, _, ok := interact.First(def.Rules, kind, relation(side, thing), effectcomp.TagsOf(thing, tick)); ok {
+		if rule, _, ok := interactplugin.First(def.Rules, kind, relation(side, thing), effectcomp.TagsOf(thing, tick)); ok {
 			// Self is the only To so far.
 			queue.Send(w, combatcomp.DamageIntent{
 				Target: e.ID(), Credit: cardinal.EntityID(side.Owner), Amount: rule.DamagePerSecond * physics.SecondsPerTick,
@@ -83,9 +84,9 @@ func (s *AreaSystem) act(w *cardinal.World, world *box2d.World, e cardinal.Entit
 }
 
 // relation returns how thing relates to side. A thing that acts for no player is neutral.
-func relation(side interact.Side, thing cardinal.Entity) interact.Relation {
+func relation(side interactplugin.Side, thing cardinal.Entity) interactplugin.Relation {
 	if !thing.Has[team.Owner]() || !thing.Has[team.Team]() {
-		return interact.Neutral
+		return interactplugin.Neutral
 	}
 	return side.Relation(team.SideOf(thing))
 }

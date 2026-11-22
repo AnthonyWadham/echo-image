@@ -3,6 +3,8 @@ package interact
 import (
 	"encoding/json"
 	"testing"
+
+	interactplugin "echo_image/pkg/interact"
 )
 
 // Content names kinds, relations and tags. They load as bits, and an unknown name fails the load.
@@ -12,7 +14,10 @@ func TestNamesLoadAsBits(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &f); err != nil {
 		t.Fatal(err)
 	}
-	if want := (Filter{Kinds: Wall | Bounds, Relations: Own | Ally, Require: Stunned, Forbid: Unstoppable}); f != want {
+	want := Filter{
+		Kinds: Wall | Bounds, Relations: interactplugin.Own | interactplugin.Ally, Require: Stunned, Forbid: Unstoppable,
+	}
+	if f != want {
 		t.Fatalf("got %+v, want %+v", f, want)
 	}
 	for _, bad := range []string{`{"kinds": ["wal"]}`, `{"relations": ["foe"]}`, `{"forbid": ["stun"]}`, `{"kinds": "wall"}`} {

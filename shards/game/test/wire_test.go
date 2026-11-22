@@ -2,7 +2,7 @@ package test
 
 import (
 	"bytes"
-	"echo_image/pkg/history"
+	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/history/past"
 	"echo_image/shards/game/internal/ability"
 	"echo_image/shards/game/internal/ability/cast"
@@ -92,11 +92,11 @@ func TestWireFixtures(t *testing.T) {
 				OffsetY: 0.125},
 		)}},
 		{"projectile_sync_empty", projectile.ProjectileSync{Tick: 9}},
-		{"target_sync", history.TargetSync{Tick: 9007199254740993, Targets: cardinal.SliceOf(
-			history.TargetState{EntityID: 0, Serial: 1, Kind: uint64(interact.Body), Owner: 0, Team: 0, X: 1.5, Y: -2, Radius: 0.5,
-				Tags: uint64(interact.Stunned | interact.CC), Until: 1},
-			history.TargetState{EntityID: 4, Serial: 18446744073709551615, Kind: uint64(interact.Echo), Owner: 2, Team: 1, X: 3,
-				Y: -1.25, Radius: 0.5, Until: 0.625},
+		{"target_sync", historyplugin.TargetSync{Tick: 9007199254740993, Targets: cardinal.SliceOf(
+			historyplugin.TargetState{EntityID: 0, Serial: 1, Kind: uint64(interact.Body), Owner: 0, Team: 0, X: 1.5,
+				Y: -2, Radius: 0.5, Tags: uint64(interact.Stunned | interact.CC), Until: 1},
+			historyplugin.TargetState{EntityID: 4, Serial: 18446744073709551615, Kind: uint64(interact.Echo), Owner: 2,
+				Team: 1, X: 3, Y: -1.25, Radius: 0.5, Until: 0.625},
 		)}},
 		{"input", in},
 	}
