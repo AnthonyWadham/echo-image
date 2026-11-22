@@ -2,6 +2,8 @@
 paths:
   - "shards/game/internal/viewer/**"
   - "pkg/netsync/**"
+  - "pkg/input/**"
+  - "pkg/predict/**"
   - "shards/game/internal/predict/**"
   - "shards/game/predictor/**"
   - "shards/game/internal/history/**"
@@ -96,7 +98,7 @@ paths:
   wasm with the server's Go toolchain. Each frame the client sends runs one tick of it at once, in the
   server's order: the cast gate, the move, each cast's hook, your shots, then the effects your casts
   put on you. The predictor keeps its state after each frame. A `BodySync` of your session whose state
-  is what your frame `You.InputAck` left (`predict.Agrees`: everything, your Echo up to your newest
+  is what your frame `You.InputAck` left (`predict.Agrees`, over `pkg/predict`'s `Steps`: everything, your Echo up to your newest
   frame, and no frame since stepped without its view's target syncs) changes nothing, but your Echo's
   path takes the server's. Any other restarts it from your Body and `You` (`MoveSpeed`, `Champion`,
   `Cooldowns`, `Effects` with `EffectsNext`, never the folded status, `Shots`, and `EchoDelay` with
@@ -125,7 +127,7 @@ paths:
     (`past.Row`: kind, side, circle, tags and `Until`) is its one record: its `History` keeps its
     rows, and `TargetSync` sends each tick's, which is all your predictor reads to place targets. The
     predictor keeps as many ticks of them as the server keeps rows (`Window.KeptRows`), in a ring per
-    serial (`See`), and builds the same `past.Scene` on a step with a shot, holding only
+    serial (`past.Seen.See`), and builds the same `past.Scene` on a step with a shot (`past.Seen.Look`), holding only
     targets that lived all of the newest sync's tick: one that died in it is gone on the server before
     your next frame. The render clock waits for `TargetSync` like any timeline
     (`LocalPlayer.targets`), and it feeds the predictor only once a body_sync says the shard runs your
@@ -141,10 +143,11 @@ paths:
     Bodies and Echoes, while the server may still hit there.
   - **The predictor embeds `content.FS`** and loads it with `predict.Load`, through the shard's own
     `content.Load`.
-  - **A client predicts only for a shard of its own build.** `echoimage.SimVersion` is the Go release,
-    the build tags (from the binary's build info; `rate60` picks 60 Hz) and a hash of what the shard and
-    the predictor build from: `go.mod`, `go.sum`, `shards/game`'s code, content and predictor, and
-    `pkg/level` and `pkg/levelstate`, without tests. The shard hashes the copy it embeds (its Docker build has no `.git`) and sends it as
+  - **A client predicts only for a shard of its own build.** `echoimage.SimVersion` is
+    `pkg/predict`'s `Version`: the Go release, the build tags (`predictplugin.BuildTags`, from the binary's
+    build info; `rate60` picks 60 Hz) and a hash of what the shard and the predictor build from:
+    `go.mod`, `go.sum`, `shards/game`'s code, content and predictor, and the plugins in `pkg/`, without
+    tests. The shard hashes the copy it embeds (its Docker build has no `.git`) and sends it as
     body_sync's `SimVersion`.
     `predictor.mjs` stamps the same into the wasm (`-X main.simVersion`), which never embeds the
     source, so players don't download it. When they differ, `LocalPlayer` doesn't play and the HUD
@@ -174,7 +177,8 @@ paths:
     ends on) and the edge (her slide over its joints, a bolt on it), on its own map (`recordedMap`).
   - The client aims from where the frame moves its Body, since the server casts from there.
 - **The server queues frames and applies exactly one per Body per tick**, in Seq order
-  (`player.InputSystem`, `player/component.InputQueue`). Duplicates and applied frames are dropped, and
+  (`player.InputSystem`, by `pkg/input`'s `Queue`, which `player/component.InputQueue` binds to
+  Echo's `InputFrame`). Duplicates and applied frames are dropped, and
   a Body with no input for `input_timeout_seconds` stops. One step per tick keeps the Body, and the
   Echo replaying it, smooth when frames arrive late or bunched. A new `Session` (a restarted client)
   starts the stream over.

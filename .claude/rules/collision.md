@@ -67,10 +67,10 @@ paths:
   rewind).** A shot a frame cast is `Projectile.Predicted`: its caster's client flies it in the
   predictor. Each tick `FlightSystem` flies it with `flight.Fly` at its caster's view, with no claim
   from the client:
-  - The view is the applied frame's `ViewTick`, moved on by the ticks since on a tick with no new frame
-    (`InputQueue.View`), then held to those whose tick's views are drawn from the rows kept
-    (`past.Window.Clamp`): no older than the window, no newer than two ticks before, whose views run
-    to the newest row. An older view (a high ping) is judged at the oldest, so it must lead its shots
+  - The view is the applied frame's `ViewTick`, raised to the largest so far (`InputQueue.ViewFloor`)
+    and moved on by the ticks since on a tick with no new frame (`InputQueue.View`), then held to those
+    whose tick's views are drawn from the rows kept (`past.Window.Clamp`): no older than the window, no
+    newer than two ticks before, whose views run to the newest row. An older view (a high ping) is judged at the oldest, so it must lead its shots
     but still hits.
   - **The window is a budget, not a round number:** what an honest view lags, added up, in
     `content/history/tuning.json` (`window`): `interpolation_seconds` (how far behind the newest tick the client

@@ -40,7 +40,7 @@ export interface YouState {
   EchoPath: { X: number; Y: number }[] // your Echo this tick, then its spot on each next tick
 }
 
-/** component.InputHealth: shards/game/internal/player/component/input.go. Each a uint32 count. */
+/** input.Health: pkg/input/queue.go. Each a uint32 count. */
 export interface InputHealth {
   Coasts: number // times your queue ran dry while you played: each a correction
   DroppedFrames: number // frames dropped past the queue's cap

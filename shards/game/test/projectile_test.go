@@ -257,7 +257,7 @@ func TestShotOfAClientWithNoFrameIsJudgedNow(t *testing.T) {
 	w.Tick()
 	k := firstTouch(t, w, alice, math.Hypot(to.X-from.X, to.Y-from.Y), to.Radius)
 	alice.restart()
-	w.Command(alice.id, input(alice.session))
+	w.Command(alice.id, inputOf(alice.session))
 	for i := 1; i <= k; i++ {
 		if i > k-ticks(0.35) {
 			bob.move(0, 1)

@@ -66,7 +66,7 @@ func main() {
 			return map[string]any{"x": at.X, "y": at.Y, "ended": ends}
 		}),
 		"seeTargets": js.FuncOf(func(_ js.Value, args []js.Value) any {
-			p.See(uint64Of(args[0].Get("Tick")), sights(args[0].Get("Targets")))
+			p.Seen.See(uint64Of(args[0].Get("Tick")), sights(args[0].Get("Targets")))
 			return nil
 		}),
 		// useContent plays these content files in place of the embedded ones: a test's. It returns why it
@@ -85,7 +85,7 @@ func main() {
 			return nil
 		}),
 		"forget": js.FuncOf(func(js.Value, []js.Value) any {
-			p.Forget()
+			p.Seen.Forget()
 			return nil
 		}),
 		"shots": js.FuncOf(func(js.Value, []js.Value) any {
@@ -151,11 +151,11 @@ func frame(f js.Value) predict.Frame {
 }
 
 // sights reads a target_sync's Targets, as predictor.ts sends them.
-func sights(list js.Value) []predict.Sight {
-	var out []predict.Sight
+func sights(list js.Value) []past.Sight {
+	var out []past.Sight
 	for i := range list.Length() {
 		v := list.Index(i)
-		out = append(out, predict.Sight{
+		out = append(out, past.Sight{
 			ID:     uint32(v.Get("EntityID").Int()),
 			Serial: uint64Of(v.Get("Serial")),
 			Row: past.Row{

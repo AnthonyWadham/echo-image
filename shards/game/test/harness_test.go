@@ -40,7 +40,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
-func input(session uint32, frames ...playercomp.InputFrame) player.Input {
+func inputOf(session uint32, frames ...playercomp.InputFrame) player.Input {
 	return player.Input{Session: session, Frames: cardinal.SliceOf(frames...)}
 }
 
@@ -208,7 +208,7 @@ func (c *client) next(f playercomp.InputFrame) playercomp.InputFrame {
 func (c *client) send(f playercomp.InputFrame) playercomp.InputFrame {
 	f = c.next(f)
 	c.seq = f.Seq
-	c.w.Command(c.id, input(c.session, f))
+	c.w.Command(c.id, inputOf(c.session, f))
 	return f
 }
 
@@ -435,6 +435,7 @@ func TestBadContentFailsTheBoot(t *testing.T) {
 		{"unknown shot", "ability/tuning.json", `{"abilities": {"bolt": {"params": {"shot": "blot"}}}}`,
 			`unknown shot "blot"`},
 		{"unknown dev champion", "player/tuning.json", `{"dev_champion": "rook"}`, `dev_champion "rook"`},
+		{"input queue that never calms", "player/tuning.json", `{"queue_calm_seconds": 0}`, "queue_calm_seconds"},
 		{"window that favors no ping", "history/tuning.json", `{"window": {"ping_seconds": 0}}`, "ping_seconds"},
 		{"window with a negative ping", "history/tuning.json", `{"window": {"ping_seconds": -1}}`, "every part >= 0"},
 		{"payload with no relations", "projectile/tuning.json",

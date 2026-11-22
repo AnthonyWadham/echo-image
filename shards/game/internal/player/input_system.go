@@ -6,6 +6,7 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	"echo_image/pkg/input"
 	"echo_image/shards/game/internal/player/component"
 )
 
@@ -16,11 +17,11 @@ type inputRow struct {
 }
 
 // InputSystem (PreUpdate, the first system) queues each Input command's frames on the sender's Body, then
-// applies exactly one queued frame per Body per tick, in Seq order. One frame per tick keeps the Body,
-// and the Echo replaying it, smooth when frames arrive late or bunched. The client paces its frames by
-// the queue's depth, which YouState sends, so the queue's cap only stops abuse. Systems act on the
-// applied frame through InputQueue.Applied. It is the only writer of InputQueue, and emits BodyClaimed
-// the first tick each Body is claimed.
+// applies exactly one queued frame per Body per tick, in Seq order, by the input plugin's rules. One
+// frame per tick keeps the Body, and the Echo replaying it, smooth when frames arrive late or bunched.
+// The client paces its frames by the queue's depth, which YouState sends, so the queue's cap only stops
+// abuse. Systems act on the applied frame through InputQueue.Applied. It is the only writer of
+// InputQueue, and emits BodyClaimed the first tick each Body is claimed.
 type InputSystem struct {
 	Tuning  MovementTuning
 	Metrics InputMetrics
@@ -35,7 +36,8 @@ func (s *InputSystem) Run(w *cardinal.World) {
 // receive queues every Input this tick on its sender's Body. O(B + C·L²) for C commands and a queue of L
 // frames: Bodies are indexed once.
 func (s *InputSystem) receive(w *cardinal.World, bodies cardinal.Search) {
-	limit := s.Tuning.BufferFrames()
+	pacing := s.Tuning.Pacing()
+	limit := pacing.Limit
 	var index *bodyIndex
 	for cmd := range w.Commands[Input]() {
 		player, ok := cmd.Player()
@@ -64,7 +66,7 @@ func (s *InputSystem) receive(w *cardinal.World, bodies cardinal.Search) {
 			continue
 		}
 		q := body.Get[component.InputQueue]()
-		next := enqueue(q, cmd.Payload, limit)
+		next := q.Enqueue(cmd.Payload.Session, cmd.Payload.Frames.Values(), pacing)
 		if dropped := next.Health.DroppedFrames - q.Health.DroppedFrames; dropped > 0 {
 			s.Metrics.dropped.Add(w.Context(), int64(dropped))
 		}
@@ -72,56 +74,25 @@ func (s *InputSystem) receive(w *cardinal.World, bodies cardinal.Search) {
 	}
 }
 
-// enqueue merges in's frames into q.Pending in Seq order, skipping applied and duplicate frames, and
-// keeps only the newest limit frames. A new Session starts the stream over. O(limit²): receive drops an
-// Input with more frames.
-func enqueue(q component.InputQueue, in Input, limit int) component.InputQueue {
-	if in.Session != q.Session {
-		q.Session, q.Pending, q.Last = in.Session, cardinal.Slice[component.InputFrame]{}, component.InputFrame{}
-	}
-	pending := slices.Collect(q.Pending.Values())
-	for f := range in.Frames.Values() {
-		if f.Seq <= q.Ack() {
-			continue
-		}
-		i, found := slices.BinarySearchFunc(pending, f.Seq, func(p component.InputFrame, seq uint32) int {
-			return cmp.Compare(p.Seq, seq)
-		})
-		if !found {
-			pending = slices.Insert(pending, i, f)
-		}
-	}
-	if len(pending) > limit {
-		q.Health.DroppedFrames += uint32(len(pending) - limit)
-		pending = pending[len(pending)-limit:]
-	}
-	q.Pending = cardinal.SliceOf(pending...)
-	return q
-}
-
 // advance applies each Body's next queued frame, its view no older than the largest so far. A queue
 // that runs dry while its client sends raises the client's target: a coast is a correction. O(B).
 func (s *InputSystem) advance(w *cardinal.World, bodies cardinal.Search) {
-	tick, ctx, t := w.TickHeight(), w.Context(), s.Tuning
+	tick, ctx, pacing := w.TickHeight(), w.Context(), s.Tuning.Pacing()
 	for body := range bodies.Iter() {
-		q := body.Get[component.InputQueue]()
-		if q.Pending.Len() == 0 {
-			if q.Last.Seq != 0 && q.LastTick == tick-1 { // it just ran dry
-				body.Set(q.Coast(tick, t.QueueStepFrames(), t.QueueCalmTicks(), t.BufferFrames()))
-				s.Metrics.coasts.Add(ctx, 1)
-			}
+		q, did := body.Get[component.InputQueue]().Advance(tick, pacing)
+		if did == (input.Advanced{}) {
 			continue
 		}
-		q.Last, q.LastTick = q.Pending.At(0), tick
-		if !(q.Last.ViewTick >= q.ViewFloor) { // NaN too
-			q.Last.ViewTick = q.ViewFloor
-			q.Health.FlooredViews++
+		body.Set(q)
+		if did.Coasted {
+			s.Metrics.coasts.Add(ctx, 1)
+		}
+		if did.Floored {
 			s.Metrics.floored.Add(ctx, 1)
 		}
-		q.ViewFloor = q.Last.ViewTick
-		q.Pending = q.Pending.Sub(1, q.Pending.Len())
-		s.Metrics.queued.Record(ctx, int64(q.Pending.Len()))
-		body.Set(q)
+		if did.Applied {
+			s.Metrics.queued.Record(ctx, int64(q.Pending.Len()))
+		}
 	}
 }
 

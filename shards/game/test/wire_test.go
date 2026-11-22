@@ -4,6 +4,7 @@ import (
 	"bytes"
 	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/history/past"
+	"echo_image/pkg/input"
 	"echo_image/shards/game/internal/ability"
 	"echo_image/shards/game/internal/ability/cast"
 	"echo_image/shards/game/internal/echo"
@@ -49,7 +50,7 @@ func TestWireFixtures(t *testing.T) {
 				Body: 1, Team: 1, X: 1.5, Y: -2, Radius: 0.5,
 				InputSession: 4294967295, InputAck: 42, InputQueued: 3, InputCap: 10, InputTarget: 4,
 				MoveSpeed: 5, SnapSeconds: 0.6, FadeSeconds: 0.125, Champion: "starter",
-				InputHealth: playercomp.InputHealth{Coasts: 7, DroppedFrames: 2, OversizedInputs: 1, FlooredViews: 4294967295},
+				InputHealth: input.Health{Coasts: 7, DroppedFrames: 2, OversizedInputs: 1, FlooredViews: 4294967295},
 				Cooldowns: cardinal.SliceOf(
 					cast.Cooldown{Ability: "bolt", ReadyTick: 9007199254740993},
 					cast.Cooldown{Ability: "dash", ReadyTick: 0},

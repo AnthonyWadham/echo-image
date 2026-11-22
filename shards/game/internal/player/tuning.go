@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"echo_image/pkg/input"
 	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/physics"
 )
@@ -78,6 +79,11 @@ func (t MovementTuning) QueueStepFrames() int { return timestep.Ticks(t.QueueSte
 // QueueCalmTicks converts QueueCalmSeconds to ticks.
 func (t MovementTuning) QueueCalmTicks() uint64 { return uint64(timestep.Ticks(t.QueueCalmSeconds)) }
 
+// Pacing is the input queue's pacing, in frames and ticks.
+func (t MovementTuning) Pacing() input.Pacing {
+	return input.Pacing{Limit: t.BufferFrames(), Step: t.QueueStepFrames(), Calm: t.QueueCalmTicks()}
+}
+
 // TimeoutTicks converts InputTimeoutSeconds to ticks.
 func (t MovementTuning) TimeoutTicks() uint64 {
 	return uint64(timestep.Ticks(t.InputTimeoutSeconds))
@@ -85,11 +91,13 @@ func (t MovementTuning) TimeoutTicks() uint64 {
 
 // Validate runs at load time; a returned error panics the boot — fail loud on bad content.
 func (t MovementTuning) Validate() error {
-	if t.BufferFrames() < 1 || t.TimeoutTicks() < 1 || t.EchoPathTicks() < 0 || t.QueueStepFrames() < 1 ||
-		t.QueueCalmTicks() < 1 {
-		return fmt.Errorf("movement_tuning: input_buffer_seconds, input_timeout_seconds, queue_step_seconds and "+
-			"queue_calm_seconds must be >= 1 tick at %d Hz, and echo_path_seconds >= 0, got %+v",
-			physics.ServerTickRateHz, t)
+	if err := t.Pacing().Validate(); err != nil {
+		return fmt.Errorf("movement_tuning: input_buffer_seconds, queue_step_seconds and queue_calm_seconds "+
+			"must each be >= 1 tick at %d Hz: %w", physics.ServerTickRateHz, err)
+	}
+	if t.TimeoutTicks() < 1 || t.EchoPathTicks() < 0 {
+		return fmt.Errorf("movement_tuning: input_timeout_seconds must be >= 1 tick at %d Hz, and "+
+			"echo_path_seconds >= 0, got %+v", physics.ServerTickRateHz, t)
 	}
 	for id, c := range t.Champions {
 		if c.MoveSpeed < 0 || c.Radius <= 0 || c.SnapSeconds < 0 || c.FadeSeconds < 0 {

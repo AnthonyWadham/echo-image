@@ -107,8 +107,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 	for _, v := range viewers {
 		y := you(v.Entity, shots[v.Entity.ID()])
 		y.InputCap = uint32(tuning.BufferFrames())
-		y.InputTarget = uint32(v.Entity.Get[component.InputQueue]().TargetAt(w.TickHeight(), tuning.QueueStepFrames(),
-			tuning.QueueCalmTicks(), tuning.BufferFrames()))
+		y.InputTarget = uint32(v.Entity.Get[component.InputQueue]().TargetAt(w.TickHeight(), tuning.Pacing()))
 		def := tuning.Champions[y.Champion]
 		y.SnapSeconds, y.FadeSeconds = def.SnapSeconds, def.FadeSeconds
 		if e, ok := echoes[v.Entity.ID()]; ok {

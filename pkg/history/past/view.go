@@ -1,7 +1,7 @@
 // Package past is the Cardinal-free core of lag compensation: a thing's row, the view rule that draws
-// and judges it, the window a view may lag, and the Scene a tick's judges meet. The server and a client
-// predictor run the same code. It imports only box2d, interact, timestep and the standard library, so
-// it builds for wasm.
+// and judges it, the window a view may lag, the Scene a tick's judges meet, and Seen, a client
+// predictor's copy of the rows the server sent. The server and a client predictor run the same code. It
+// imports only box2d, interact, timestep and the standard library, so it builds for wasm.
 package past
 
 import (

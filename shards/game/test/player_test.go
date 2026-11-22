@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"echo_image/pkg/input"
 	"echo_image/pkg/level"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability"
@@ -35,13 +36,13 @@ func requireAck(t *testing.T, s player.BodySync, want uint32) {
 func TestFrameMovesBodySameTickAsAck(t *testing.T) {
 	w := cardinal.NewTestWorld(t, withContent(t))
 
-	w.Command("alice", input(1, frame(1, 1, 0)))
+	w.Command("alice", inputOf(1, frame(1, 1, 0)))
 	w.Tick()
 	first := bodiesFor(t, w, "alice")
 	requireAck(t, first, 1)
 
 	// A new direction must show up in this tick's position, not the next one.
-	w.Command("alice", input(1, frame(2, 0, 1)))
+	w.Command("alice", inputOf(1, frame(2, 0, 1)))
 	w.Tick()
 	second := bodiesFor(t, w, "alice")
 	requireAck(t, second, 2)
@@ -56,14 +57,14 @@ func TestFrameMovesBodySameTickAsAck(t *testing.T) {
 
 func TestFramesApplyOnePerTickInSeqOrder(t *testing.T) {
 	w := cardinal.NewTestWorld(t, withContent(t))
-	w.Command("alice", input(1, frame(1, 0, 0)))
+	w.Command("alice", inputOf(1, frame(1, 0, 0)))
 	w.Tick()
 	start := bodiesFor(t, w, "alice")
 
 	// Frames 2 and 3 arrive bunched and out of order: neither is dropped, and they apply in Seq order.
 	// The client is told one waits, so it can pace its frames.
-	w.Command("alice", input(1, frame(3, 0, 1)))
-	w.Command("alice", input(1, frame(2, 1, 0)))
+	w.Command("alice", inputOf(1, frame(3, 0, 1)))
+	w.Command("alice", inputOf(1, frame(2, 1, 0)))
 	w.Tick()
 	a := bodiesFor(t, w, "alice")
 	requireAck(t, a, 2)
@@ -83,14 +84,14 @@ func TestFramesApplyOnePerTickInSeqOrder(t *testing.T) {
 
 func TestResentAndStaleFramesAreIgnored(t *testing.T) {
 	w := cardinal.NewTestWorld(t, withContent(t))
-	w.Command("alice", input(1, frame(1, 1, 0), frame(2, 1, 0)))
+	w.Command("alice", inputOf(1, frame(1, 1, 0), frame(2, 1, 0)))
 	w.Tick()
 	w.Tick()
 	before := bodiesFor(t, w, "alice")
 	requireAck(t, before, 2)
 
 	// A late message resends frames 1 and 2. Both were applied, so the ack never goes backwards.
-	w.Command("alice", input(1, frame(1, -1, 0), frame(2, -1, 0)))
+	w.Command("alice", inputOf(1, frame(1, -1, 0), frame(2, -1, 0)))
 	w.Tick()
 	after := bodiesFor(t, w, "alice")
 	requireAck(t, after, 2)
@@ -99,12 +100,12 @@ func TestResentAndStaleFramesAreIgnored(t *testing.T) {
 
 func TestNewSessionStartsOver(t *testing.T) {
 	w := cardinal.NewTestWorld(t, withContent(t))
-	w.Command("alice", input(1, frame(5, 1, 0)))
+	w.Command("alice", inputOf(1, frame(5, 1, 0)))
 	w.Tick()
 	before := bodiesFor(t, w, "alice")
 
 	// A restarted client counts from 1 again under a new session.
-	w.Command("alice", input(2, frame(1, -1, 0)))
+	w.Command("alice", inputOf(2, frame(1, -1, 0)))
 	w.Tick()
 	after := bodiesFor(t, w, "alice")
 	if after.You.InputSession != 2 {
@@ -127,7 +128,7 @@ func TestBufferKeepsNewestFrames(t *testing.T) {
 
 	// An Input with more frames than the queue holds is dropped whole, before it claims a Body: YouState
 	// tells clients the cap, so only abuse sends one, and merging it would cost the tick.
-	w.Command("alice", input(1, frames(1, limit+1)...))
+	w.Command("alice", inputOf(1, frames(1, limit+1)...))
 	w.Tick()
 	if n := len(w.Events[player.BodySync]()); n != 0 {
 		t.Fatalf("sent %d body_syncs after an oversized Input, want it dropped before claiming a Body", n)
@@ -136,8 +137,8 @@ func TestBufferKeepsNewestFrames(t *testing.T) {
 	// More frames than the cap arrive in one tick, over two Inputs, which a paced client never sends.
 	// Only the newest `limit` are kept, so latency stays bounded.
 	n := limit + 5
-	w.Command("alice", input(1, frames(1, limit)...))
-	w.Command("alice", input(1, frames(limit+1, n)...))
+	w.Command("alice", inputOf(1, frames(1, limit)...))
+	w.Command("alice", inputOf(1, frames(limit+1, n)...))
 	w.Tick()
 	s := bodiesFor(t, w, "alice")
 	requireAck(t, s, n-limit+1)
@@ -152,7 +153,7 @@ func TestBufferKeepsNewestFrames(t *testing.T) {
 
 func TestSilentClientStops(t *testing.T) {
 	w := cardinal.NewTestWorld(t, withContent(t))
-	w.Command("alice", input(1, frame(1, 1, 0)))
+	w.Command("alice", inputOf(1, frame(1, 1, 0)))
 	w.Tick()
 
 	// The client goes silent while moving (alt-tab, crash). Its Body coasts for input_timeout_seconds,
@@ -171,12 +172,12 @@ func TestSilentClientStops(t *testing.T) {
 func TestBadFrameDoesNotMove(t *testing.T) {
 	w := cardinal.NewTestWorld(t, withContent(t))
 	// Start moving, so a bad frame that was skipped instead would leave the Body coasting.
-	w.Command("alice", input(1, frame(1, 1, 0)))
+	w.Command("alice", inputOf(1, frame(1, 1, 0)))
 	w.Tick()
 	before := bodiesFor(t, w, "alice")
 
 	// A bad frame reads as "no input": the Body stops instead of taking NaN into physics.
-	w.Command("alice", input(1, frame(2, math.NaN(), math.Inf(1))))
+	w.Command("alice", inputOf(1, frame(2, math.NaN(), math.Inf(1))))
 	w.Tick()
 	requireMoved(t, before, bodiesFor(t, w, "alice"), 0, 0)
 }
@@ -190,8 +191,8 @@ func TestStateOnlyGoesToPlayersWithABody(t *testing.T) {
 		t.Fatalf("sent %d sync events before anyone took a Body", n)
 	}
 
-	w.Command("alice", input(1, frame(1, 0, 0)))
-	w.Command("bob", input(1, frame(1, 0, 0)))
+	w.Command("alice", inputOf(1, frame(1, 0, 0)))
+	w.Command("bob", inputOf(1, frame(1, 0, 0)))
 	w.Tick()
 	a, b := bodiesFor(t, w, "alice"), bodiesFor(t, w, "bob")
 	if a.You.Body == b.You.Body {
@@ -300,10 +301,10 @@ func TestInputHealthIsCounted(t *testing.T) {
 	for i := range frames {
 		frames[i] = frame(uint32(1000+i), 1, 0)
 	}
-	w.Command("alice", input(alice.session, frames...))
+	w.Command("alice", inputOf(alice.session, frames...))
 	w.Tick()
 
-	want := playercomp.InputHealth{Coasts: before.Coasts + 1, DroppedFrames: before.DroppedFrames + 1,
+	want := input.Health{Coasts: before.Coasts + 1, DroppedFrames: before.DroppedFrames + 1,
 		OversizedInputs: before.OversizedInputs + 1, FlooredViews: before.FlooredViews + 1}
 	if got := bodiesFor(t, w, "alice").You.InputHealth; got != want {
 		t.Fatalf("her HUD gets %+v, want %+v", got, want)

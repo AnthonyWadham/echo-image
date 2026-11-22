@@ -24,8 +24,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "\t\tif !(q.Last.ViewTick >= q.ViewFloor) { // NaN too\n\t\t\tq.Last.ViewTick = q.ViewFloor\n\t\t\tq.Health.FlooredViews++\n\t\t\ts.Metrics.floored.Add(ctx, 1)\n\t\t}\n",
+     "file": "pkg/input/queue.go",
+     "old": "\tif !(view >= q.ViewFloor) { // NaN too\n\t\tview = q.ViewFloor\n\t\tq.Health.FlooredViews++\n\t\tdid.Floored = true\n\t}\n",
      "new": ""
     }
    ]
@@ -36,9 +36,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "\t\tq.ViewFloor = q.Last.ViewTick\n",
-     "new": ""
+     "file": "pkg/input/queue.go",
+     "old": "if !(view >= q.ViewFloor) { // NaN too",
+     "new": "if !(view >= 0) { // NaN too"
     }
    ]
   },
@@ -48,9 +48,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "q.Session, q.Pending, q.Last = in.Session, cardinal.Slice[component.InputFrame]{}, component.InputFrame{}",
-     "new": "q.Session, q.Pending, q.Last = in.Session, cardinal.Slice[component.InputFrame]{}, component.InputFrame{}\n\t\tq.ViewFloor = 0"
+     "file": "pkg/input/queue.go",
+     "old": "\t\tq.Session, q.Pending, q.Last = session, cardinal.Slice[F]{}, none",
+     "new": "\t\tq.Session, q.Pending, q.Last = session, cardinal.Slice[F]{}, none\n\t\tq.ViewFloor = 0"
     }
    ]
   },
@@ -60,9 +60,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "if !(q.Last.ViewTick >= q.ViewFloor) { // NaN too",
-     "new": "if q.Last.ViewTick < q.ViewFloor {"
+     "file": "pkg/input/queue.go",
+     "old": "if !(view >= q.ViewFloor) { // NaN too",
+     "new": "if view < q.ViewFloor {"
     }
    ]
   },
@@ -72,9 +72,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "\t\tq.Last, q.LastTick = q.Pending.At(0), tick\n",
-     "new": "\t\tif v, ok := q.View(tick); ok && v > q.ViewFloor {\n\t\t\tq.ViewFloor = v\n\t\t}\n\t\tq.Last, q.LastTick = q.Pending.At(0), tick\n"
+     "file": "pkg/input/queue.go",
+     "old": "\tq.Last, q.LastTick = q.Pending.At(0), tick\n",
+     "new": "\tif v, ok := q.View(tick); ok && v > q.ViewFloor {\n\t\tq.ViewFloor = v\n\t}\n\tq.Last, q.LastTick = q.Pending.At(0), tick\n"
     }
    ]
   },
@@ -242,8 +242,8 @@
    "edits": [
     {
      "file": "shards/game/internal/predict/predict.go",
-     "old": "\t\tcase hasEcho && t.serial == s.EchoSerial:",
-     "new": "\t\tcase false && hasEcho:"
+     "old": "\t\t\tcase hasEcho && serial == s.EchoSerial:",
+     "new": "\t\t\tcase false && hasEcho:"
     }
    ]
   },
@@ -253,7 +253,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
+     "file": "pkg/history/past/seen.go",
      "old": "\t\tif !ok || now.Until < 1 {\n",
      "new": "\t\tif !ok {\n"
     }
@@ -265,7 +265,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
+     "file": "pkg/history/past/seen.go",
      "old": "for t := uint64(math.Floor(a.View)); t <= uint64(math.Ceil(a.View))+1; t++ {",
      "new": "for t := uint64(math.Floor(a.View)) + 1; t <= uint64(math.Ceil(a.View))+1; t++ {"
     }
@@ -486,8 +486,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
-     "old": "\tif tick+keep <= p.newest {\n\t\treturn\n\t}\n",
+     "file": "pkg/history/past/seen.go",
+     "old": "\tif tick+keep <= s.newest {\n\t\treturn\n\t}\n",
      "new": ""
     }
    ]
@@ -623,8 +623,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
-     "old": "\tfor i := range p.synced {\n\t\tp.synced[i] = math.MaxUint64\n\t}\n",
+     "file": "pkg/history/past/seen.go",
+     "old": "\tfor i := range s.synced {\n\t\ts.synced[i] = math.MaxUint64\n\t}\n",
      "new": ""
     }
    ]
@@ -635,8 +635,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
-     "old": "\tp.recorded = slices.DeleteFunc(p.recorded, func(t recorded) bool { return t.last+keep <= p.newest })\n",
+     "file": "pkg/history/past/seen.go",
+     "old": "\ts.things = slices.DeleteFunc(s.things, func(t seenThing) bool { return t.last+keep <= s.newest })\n",
      "new": ""
     }
    ],
@@ -1201,9 +1201,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
-     "old": "synced: make([]uint64, content.History.Window.KeptRows())}",
-     "new": "synced: make([]uint64, content.History.Window.KeptRows()-1)}"
+     "file": "pkg/history/past/seen.go",
+     "old": "synced: make([]uint64, w.KeptRows())}",
+     "new": "synced: make([]uint64, w.KeptRows()-1)}"
     }
    ]
   },
@@ -1309,7 +1309,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "sim.go",
+     "file": "pkg/predict/version.go",
      "old": "strings.HasSuffix(path, \"_test.go\")",
      "new": "strings.HasSuffix(path, \"_test.go.x\")"
     }
@@ -1321,7 +1321,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "sim.go",
+     "file": "pkg/predict/version.go",
      "old": "case d.IsDir() && d.Name() == \"testdata\":\n\t\t\treturn fs.SkipDir\n",
      "new": ""
     }
@@ -1333,7 +1333,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "sim.go",
+     "file": "pkg/predict/version.go",
      "old": "fmt.Fprintf(h, \"%s %d\\n\", path, len(b))",
      "new": "fmt.Fprintf(h, \"%d\\n\", len(b))"
     }
@@ -1345,12 +1345,12 @@
    "check": "go",
    "edits": [
     {
-     "file": "sim.go",
+     "file": "pkg/predict/version.go",
      "old": "\tv := runtime.Version()\n",
      "new": "\tv := \"go\"\n"
     },
     {
-     "file": "sim.go",
+     "file": "pkg/predict/version.go",
      "old": "\t\"runtime\"\n",
      "new": ""
     }
@@ -1648,9 +1648,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
-     "old": "i, ok := slices.BinarySearchFunc(p.recorded, s.Serial, func(t recorded, serial uint64) int {\n\t\t\treturn cmp.Compare(t.serial, serial)",
-     "new": "i, ok := slices.BinarySearchFunc(p.recorded, s.ID, func(t recorded, id uint32) int {\n\t\t\treturn cmp.Compare(t.id, id)"
+     "file": "pkg/history/past/seen.go",
+     "old": "i, ok := slices.BinarySearchFunc(s.things, sight.Serial, func(t seenThing, serial uint64) int {\n\t\t\treturn cmp.Compare(t.serial, serial)",
+     "new": "i, ok := slices.BinarySearchFunc(s.things, sight.ID, func(t seenThing, id uint32) int {\n\t\t\treturn cmp.Compare(t.id, id)"
     }
    ]
   },
@@ -1660,9 +1660,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
-     "old": "recorded{id: s.ID, serial: s.Serial,",
-     "new": "recorded{id: s.ID, serial: uint64(s.ID),"
+     "file": "pkg/history/past/seen.go",
+     "old": "seenThing{id: sight.ID, serial: sight.Serial, rows: rows}",
+     "new": "seenThing{id: sight.ID, serial: uint64(sight.ID), rows: rows}"
     }
    ]
   },
@@ -1673,8 +1673,8 @@
    "edits": [
     {
      "file": "shards/game/internal/predict/predict.go",
-     "old": "\t\tcase t.id == s.Body:",
-     "new": "\t\tcase false && t.id == s.Body:"
+     "old": "\t\t\tcase id == s.Body:",
+     "new": "\t\t\tcase false && id == s.Body:"
     }
    ],
    "survives": "own passes every shot by default and no test rule stops one on its caster, so where the predictor puts your own Body can't be seen"
@@ -1870,12 +1870,12 @@
    "check": "prediction",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
+     "file": "pkg/input/queue.go",
      "old": "q.Last, q.LastTick = q.Pending.At(0), tick",
      "new": "q.Last, q.LastTick = q.Pending.At(q.Pending.Len()-1), tick"
     },
     {
-     "file": "shards/game/internal/player/input_system.go",
+     "file": "pkg/input/queue.go",
      "old": "q.Pending = q.Pending.Sub(1, q.Pending.Len())",
      "new": "q.Pending = q.Pending.Sub(0, q.Pending.Len()-1)"
     }
@@ -1888,8 +1888,8 @@
    "edits": [
     {
      "file": "shards/game/internal/predict/predict.go",
-     "old": "View: p.content.History.Window.Clamp(view, s.Tick), Predicted: true}",
-     "new": "View: p.content.History.Window.Clamp(view, p.start+1), Predicted: true}"
+     "old": "return p.Seen.Look(interactplugin.Side{Owner: s.Body, Team: s.Team}, view, s.Tick,",
+     "new": "return p.Seen.Look(interactplugin.Side{Owner: s.Body, Team: s.Team}, view, p.start+1,"
     }
    ]
   },
@@ -1899,9 +1899,9 @@
    "check": "prediction",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "pending = pending[len(pending)-limit:]",
-     "new": "pending = pending[:limit]"
+     "file": "pkg/input/queue.go",
+     "old": "pending = pending[len(pending)-p.Limit:]",
+     "new": "pending = pending[:p.Limit]"
     }
    ]
   },
@@ -2593,9 +2593,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "\tfor body := range bodies.Iter() {\n\t\tq := body.Get[component.InputQueue]()\n\t\tif q.Pending.Len() == 0 {\n\t\t\tif q.Last.Seq != 0 && q.LastTick == tick-1 { // it just ran dry\n\t\t\t\tbody.Set(q.Coast(tick, t.QueueStepFrames(), t.QueueCalmTicks(), t.BufferFrames()))\n",
-     "new": "\tfor body := range bodies.Iter() {\n\t\tq := body.Get[component.InputQueue]()\n\t\tif q.Pending.Len() == 0 {\n\t\t\tif q.Last.Seq != 0 && q.LastTick == tick-1 { // it just ran dry\n\t\t\t\t_ = t\n"
+     "file": "pkg/input/queue.go",
+     "old": "\t\t\t//nolint:gosec // G115: 1 to p.Limit, a count of frames that Validate holds >= 1.\n\t\t\tq.Target, q.Coasted = uint32(min(q.TargetAt(tick, p)+p.Step, p.Limit)), tick\n",
+     "new": ""
     }
    ]
   },
@@ -2605,9 +2605,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "if q.Last.Seq != 0 && q.LastTick == tick-1 {",
-     "new": "if q.Last.Seq != 0 {"
+     "file": "pkg/input/queue.go",
+     "old": "if q.Last.Sequence() != 0 && q.LastTick == tick-1 {",
+     "new": "if q.Last.Sequence() != 0 {"
     }
    ]
   },
@@ -2617,8 +2617,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/component/input.go",
-     "old": "int(q.Target)-step*int((tick-q.Coasted)/calm)",
+     "file": "pkg/input/queue.go",
+     "old": "int(q.Target)-p.Step*int((tick-q.Coasted)/p.Calm)",
      "new": "int(q.Target)"
     }
    ]
@@ -2629,9 +2629,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/component/input.go",
-     "old": "q.Target, q.Coasted = uint32(min(q.TargetAt(tick, step, calm, limit)+step, limit)), tick",
-     "new": "q.Target, q.Coasted = uint32(q.TargetAt(tick, step, calm, limit)+step), tick"
+     "file": "pkg/input/queue.go",
+     "old": "q.Target, q.Coasted = uint32(min(q.TargetAt(tick, p)+p.Step, p.Limit)), tick",
+     "new": "q.Target, q.Coasted = uint32(q.TargetAt(tick, p)+p.Step), tick"
     }
    ]
   },
@@ -2665,8 +2665,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/component/input.go",
-     "old": "\tq.Health.Coasts++\n",
+     "file": "pkg/input/queue.go",
+     "old": "\t\t\tq.Health.Coasts++\n",
      "new": ""
     }
    ]
@@ -2678,7 +2678,7 @@
    "edits": [
     {
      "file": "shards/game/internal/player/input_system.go",
-     "old": "\t\t\t\ts.Metrics.coasts.Add(ctx, 1)\n",
+     "old": "\t\t\ts.Metrics.coasts.Add(ctx, 1)\n",
      "new": ""
     }
    ]
@@ -2689,8 +2689,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "\t\tq.Health.DroppedFrames += uint32(len(pending) - limit)\n",
+     "file": "pkg/input/queue.go",
+     "old": "\t\t//nolint:gosec // G115: Pending's frames and one input's, which the game caps at p.Limit.\n\t\tq.Health.DroppedFrames += uint32(len(pending) - p.Limit)\n",
      "new": ""
     }
    ]
@@ -2737,8 +2737,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/player/input_system.go",
-     "old": "\t\t\tq.Health.FlooredViews++\n",
+     "file": "pkg/input/queue.go",
+     "old": "\t\tq.Health.FlooredViews++\n",
      "new": ""
     }
    ]
@@ -2762,7 +2762,7 @@
    "edits": [
     {
      "file": "shards/game/internal/player/input_system.go",
-     "old": "\t\ts.Metrics.queued.Record(ctx, int64(q.Pending.Len()))\n",
+     "old": "\t\t\ts.Metrics.queued.Record(ctx, int64(q.Pending.Len()))\n",
      "new": ""
     }
    ]
@@ -2834,8 +2834,8 @@
    "edits": [
     {
      "file": "sim.go",
-     "old": "return versionOf(source, buildTags())",
-     "new": "return versionOf(source, \"\")"
+     "old": "return predictplugin.Version(source, predictplugin.BuildTags())",
+     "new": "return predictplugin.Version(source, \"\")"
     }
    ]
   },
@@ -2845,7 +2845,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "sim.go",
+     "file": "pkg/predict/version.go",
      "old": "\tif tags != \"\" {\n\t\tv += \"+\" + tags",
      "new": "\tif false {\n\t\tv += \"+\" + tags"
     }
@@ -2853,13 +2853,13 @@
   },
   {
    "id": "F12-A1",
-   "breaks": "agrees with nothing stepped",
+   "breaks": "Stepped returns a state for a frame it never stepped",
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
-     "old": "\tif i < 0 {\n\t\treturn false\n\t}\n\twas := p.stepped[i].state",
-     "new": "\tif i < 0 {\n\t\treturn true\n\t}\n\twas := p.stepped[i].state"
+     "file": "pkg/predict/steps.go",
+     "old": "\tif i < 0 {\n\t\treturn none, false\n\t}\n",
+     "new": "\tif i < 0 {\n\t\treturn none, true\n\t}\n"
     }
    ]
   },
@@ -2881,8 +2881,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
-     "old": "slices.ContainsFunc(p.stepped, func(st stepped) bool { return st.blind })",
+     "file": "pkg/predict/steps.go",
+     "old": "slices.ContainsFunc(s.list, func(st stepped[S]) bool { return st.blind })",
      "new": "false"
     }
    ]
@@ -3228,8 +3228,8 @@
    "edits": [
     {
      "file": "shards/game/internal/predict/predict.go",
-     "old": "\t\t\tth.Predicted, th.From, th.To = true, echoPrev, echo\n",
-     "new": "\t\t\t_ = echoPrev\n\t\t\tth.Predicted, th.From, th.To = true, echo, echo\n"
+     "old": "\t\t\t\treturn echoPrev, echo, true\n",
+     "new": "\t\t\t\t_ = echoPrev\n\t\t\t\treturn echo, echo, true\n"
     }
    ]
   },
@@ -3239,7 +3239,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/predict/predict.go",
+     "file": "pkg/history/past/seen.go",
      "old": "for t := uint64(math.Floor(a.View)); t <= uint64(math.Ceil(a.View))+1; t++ {",
      "new": "for t := uint64(math.Floor(a.View)); t <= uint64(math.Ceil(a.View)); t++ {"
     }
@@ -5181,6 +5181,42 @@
      "file": "shards/game/shard/shard.go",
      "old": "\t// Combat (Update, after every DamageIntent and HealIntent sender).\n\tworld.RegisterSystem(&combat.DamageResolveSystem{})\n\n\t// Elimination (Update, after damage resolves, before effects).\n\tworld.RegisterSystem(&echo.EliminationSystem{Tuning: c.echoes})\n\n",
      "new": "\t// Elimination (Update, after damage resolves, before effects).\n\tworld.RegisterSystem(&echo.EliminationSystem{Tuning: c.echoes})\n\n\t// Combat (Update, after every DamageIntent and HealIntent sender).\n\tworld.RegisterSystem(&combat.DamageResolveSystem{})\n\n"
+    }
+   ]
+  },
+  {
+   "id": "IN-V1",
+   "breaks": "a zero Calm passes, so the first coast divides by zero",
+   "check": "go",
+   "edits": [
+    {
+     "file": "pkg/input/queue.go",
+     "old": "p.Limit < 1 || p.Step < 1 || p.Calm < 1",
+     "new": "p.Limit < 1 || p.Step < 1"
+    }
+   ]
+  },
+  {
+   "id": "IN-N1",
+   "breaks": "queues of every frame type take one component name",
+   "check": "go",
+   "edits": [
+    {
+     "file": "pkg/input/queue.go",
+     "old": "\tvar f F\n\treturn f.Name() + \"_queue\"\n",
+     "new": "\treturn \"input_queue\"\n"
+    }
+   ]
+  },
+  {
+   "id": "IN-B1",
+   "breaks": "the boot skips the input queue's pacing check",
+   "check": "boot",
+   "edits": [
+    {
+     "file": "shards/game/internal/player/tuning.go",
+     "old": "if err := t.Pacing().Validate(); err != nil {",
+     "new": "if err := error(nil); err != nil {"
     }
    ]
   }

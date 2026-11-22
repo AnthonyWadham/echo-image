@@ -148,7 +148,7 @@ func TestShotMeetsYourEchoWhereYouDrawIt(t *testing.T) {
 // (predictor.mjs stamps its wasm from the same function: predictor.test.ts).
 func TestBodySyncSaysWhichSimItRuns(t *testing.T) {
 	w := cardinal.NewTestWorld(t, withContent(t))
-	w.Command("alice", input(1, frame(1, 0, 0)))
+	w.Command("alice", inputOf(1, frame(1, 0, 0)))
 	w.Tick()
 	if got, want := bodiesFor(t, w, "alice").SimVersion, echoimage.SimVersion(); got != want {
 		t.Fatalf("body_sync says sim %q, want %q", got, want)
@@ -273,14 +273,14 @@ func predictFrom(t *testing.T, s player.BodySync) predict.State {
 // see gives p the targets a client's target_sync shows, as predictor.ts does.
 func see(t *testing.T, p *predict.Predictor, targets historyplugin.TargetSync) {
 	t.Helper()
-	var sights []predict.Sight
+	var sights []past.Sight
 	for s := range overWire(t, targets).Targets.Values() {
-		sights = append(sights, predict.Sight{ID: s.EntityID, Serial: s.Serial, Row: past.Row{
+		sights = append(sights, past.Sight{ID: s.EntityID, Serial: s.Serial, Row: past.Row{
 			Kind: s.Kind, Side: interactplugin.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
 			Radius: s.Radius, Tags: s.Tags, Until: s.Until,
 		}})
 	}
-	p.See(targets.Tick, sights)
+	p.Seen.See(targets.Tick, sights)
 }
 
 // ownEcho is the row of Body body's Echo in targets.
@@ -755,7 +755,7 @@ func TestPredictionMatchesServer(t *testing.T) {
 	}
 	// Each step, started over from its sync after the wire, lands where it did.
 	recorded := overWire(t, run)
-	p.Forget()
+	p.Seen.Forget()
 	for i, s := range recorded {
 		see(t, p, s.Targets)
 		p.Reset(predictFrom(t, s.Sync))
@@ -870,7 +870,7 @@ func badNetwork(t *testing.T, w *cardinal.TestWorld, p, q *predict.Predictor, al
 			open = append(open, replay{f.Seq, ack, before.Tick, guessOf(p), e})
 			unacked = append(unacked, f)
 			if c != 'l' {
-				held = append(held, input(alice.session, unacked[max(len(unacked)-resend, 0):]...))
+				held = append(held, inputOf(alice.session, unacked[max(len(unacked)-resend, 0):]...))
 			}
 			if c == '.' || c == '2' {
 				for _, in := range held {
@@ -949,7 +949,7 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 	now := back + 4 // her state's tick: for her first frame the server keeps rows from tick 5
 	// The enemy stands on her shot's path, or farther on it, or 2 units up off it, or dies halfway
 	// through a tick there. A newer one can take its ID, never its serial.
-	enemy := predict.Sight{ID: 7, Serial: 70, Row: past.Row{
+	enemy := past.Sight{ID: 7, Serial: 70, Row: past.Row{
 		Kind: uint64(interact.Body), Side: interactplugin.Side{Owner: 7, Team: 1},
 		Center: box2d.Vec2{X: 1}, Radius: 0.5, Until: 1}}
 	far, up, dying, newer := enemy, enemy, enemy, enemy
@@ -962,24 +962,24 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 	diedUp := up
 	diedUp.Until = 0.5
 	// syncs is a sync of each tick from, showing each sight, or nothing for none.
-	syncs := func(from uint64, sights ...*predict.Sight) map[uint64]*predict.Sight {
-		m := map[uint64]*predict.Sight{}
+	syncs := func(from uint64, sights ...*past.Sight) map[uint64]*past.Sight {
+		m := map[uint64]*past.Sight{}
 		for i, s := range sights {
 			m[from+uint64(i)] = s
 		}
 		return m
 	}
-	kept := map[uint64]*predict.Sight{}
+	kept := map[uint64]*past.Sight{}
 	for tick := range back + 1 {
 		kept[4+tick] = &enemy
 	}
-	keptUp := map[uint64]*predict.Sight{}
+	keptUp := map[uint64]*past.Sight{}
 	for tick := range back + 1 {
-		keptUp[4+tick] = map[bool]*predict.Sight{true: &farUp, false: &far}[tick < 2]
+		keptUp[4+tick] = map[bool]*past.Sight{true: &farUp, false: &far}[tick < 2]
 	}
 	for _, c := range []struct {
 		name  string
-		syncs map[uint64]*predict.Sight
+		syncs map[uint64]*past.Sight
 		view  float64
 		hits  bool
 	}{
@@ -1006,11 +1006,11 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 		p := predict.New(rules)
 		for _, tick := range slices.Sorted(maps.Keys(c.syncs)) { // in tick order, as they arrive
 			s := c.syncs[tick]
-			var sights []predict.Sight
+			var sights []past.Sight
 			if s != nil {
 				sights = append(sights, *s)
 			}
-			p.See(tick, sights)
+			p.Seen.See(tick, sights)
 		}
 		p.Reset(predict.State{Tick: now, Map: "open", Body: 1, Radius: 0.5, MoveSpeed: 5, Champion: "starter"})
 		var ended []predict.Ended
@@ -1057,9 +1057,9 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 	// A sync older than the rows kept changes nothing, though it comes last and shares the newest's slot.
 	p := predict.New(rules)
 	for _, tick := range slices.Sorted(maps.Keys(kept)) {
-		p.See(tick, []predict.Sight{*kept[tick]})
+		p.Seen.See(tick, []past.Sight{*kept[tick]})
 	}
-	p.See(4, []predict.Sight{farUp})
+	p.Seen.See(4, []past.Sight{farUp})
 	p.Reset(predict.State{Tick: now, Map: "open", Body: 1, Radius: 0.5, MoveSpeed: 5, Champion: "starter"})
 	if _, ended := p.Step(predict.Frame{Seq: 1, AimX: 1, Buttons: 1, ViewTick: 1.5}); len(ended) != 1 ||
 		ended[0].End.Hit.Target != enemy.ID {
@@ -1073,13 +1073,13 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 	}{{10.5, false, true}, {9.5, false, false}, {10.5, true, false}} {
 		p := predict.New(rules)
 		for tick := range uint64(3) {
-			p.See(10+tick, []predict.Sight{far})
+			p.Seen.See(10+tick, []past.Sight{far})
 		}
 		p.Reset(predict.State{Tick: now, Map: "open", Body: 1, Radius: 0.5, MoveSpeed: 5, Champion: "starter"})
 		p.Step(predict.Frame{Seq: 1, AimX: 1, Buttons: 1, ViewTick: 10.5})
 		first := p.State()
 		if c.forgot {
-			p.Forget()
+			p.Seen.Forget()
 		}
 		p.Step(predict.Frame{Seq: 2, AimX: 1, ViewTick: c.view})
 		if got := p.Agrees(1, first); got != c.agrees {

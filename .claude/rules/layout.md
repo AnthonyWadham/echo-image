@@ -37,7 +37,7 @@ shards/game/
     player/   package player      player Body: spawn_system.go (the one Body constructor),
                                   input_system.go, movement_system.go, input_command.go,
                                   sync_system.go, tuning.go (champions)
-      component/  package component   Player, Champion, InputQueue + InputFrame, MoveSpeed,
+      component/  package component   Player, Champion, InputFrame + InputQueue (pkg/input bound to it), MoveSpeed,
                                       BodyClaimed — player's leaf
       motion/     package motion      how a Body moves each tick: Step (the server's move, and the
                                       predictor's), Land, Unit, Blockers — no Cardinal import
@@ -75,28 +75,35 @@ shards/game/
     viewer/   package viewer      All: Echo's viewers for the netsync plugin (each claimed Body's
                                   player)
     predict/  package predict     the client's own Body ahead of the server: Reset from a body_sync,
-                                  See each target_sync's rows, Step per frame, new or replayed
-                                  (cast gate, move, hooks, its shots at the frame's view, its
-                                  effects), through the map it names — no Cardinal import
+                                  target_syncs kept in Seen (past.Seen), Step per frame, new or
+                                  replayed (cast gate, move, hooks, its shots at the frame's view,
+                                  its effects), through the map it names — no Cardinal import
   predictor/  package main        js/wasm only: predict for the browser, with content.FS embedded
                                   (client/scripts/predictor.mjs)
     version/  package main        prints echoimage.SimVersion, which predictor.mjs stamps into the wasm
 ```
 
-Plugins in `pkg/` (rules in `kit-packages.md`): `history` (lag compensation: History, RecordSystem,
-SceneSystem, SyncSystem and its target_sync) and `history/past` (its pure core: Row, the view rule, Window, Scene), `interact` (the
-rule engine), `netsync` (who may receive what: Items by audience and seenBy; no events of its own),
-`ref` (Spawn serials), `team` (Team, Owner, SideOf), `timestep` (the tick rate the
-server, the physics step and the predictor share).
+Plugins in `pkg/` (rules in `kit-packages.md`):
+- `history`: lag compensation's server half (History, RecordSystem, SceneSystem, SyncSystem and its
+  target_sync). `history/past`: its pure core (Row, the view rule, Window, Scene) and a client
+  predictor's copy of the rows (Seen).
+- `input`: an entity's input queue on the server (Queue over the game's Frame: Enqueue, Advance,
+  Pacing, the view floor).
+- `interact`: the rule engine.
+- `netsync`: who may receive what (Items by audience and seenBy; no events of its own).
+- `predict`: prediction's client half (Steps, for agreeing with the server) and Version (which build a
+  sim is).
+- `ref`: Spawn serials. `team`: Team, Owner, SideOf.
+- `timestep`: the tick rate the server, the physics step and the predictor share.
 
 The repo root holds one Go package, `echoimage` (`sim.go`): `SimVersion`, which build of the sim a
-binary runs.
+binary runs (`pkg/predict`'s `Version` of the source it embeds).
 
 Current dependency direction (must stay acyclic, from `go list`, 2026-11-22): a feature's behavior
 package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**, and any
 **`<feature>/component`** leaves it reads — never another feature's behavior package:
-- `player → {physics, interact, viewer, arena, pkg/history, pkg/levelstate, pkg/netsync, pkg/ref,
-  pkg/team, pkg/timestep, player/component, player/motion, ability/cast, ability/component,
+- `player → {physics, interact, viewer, arena, pkg/history, pkg/input, pkg/levelstate, pkg/netsync,
+  pkg/ref, pkg/team, pkg/timestep, player/component, player/motion, ability/cast, ability/component,
   combat/component, echo/component, effect/component, effect/status, projectile/component}`
 - `arena → {interact, pkg/level, physics/mover, player/motion}`
 - `ability → {viewer, pkg/netsync, pkg/queue, pkg/ref, pkg/team, ability/cast, ability/component,
@@ -116,14 +123,14 @@ package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**,
 `viewer` imports only `pkg/netsync`, `pkg/team` and `player/component`, so any feature can sync
 through it. Every `component` leaf imports only cardinal (and the physics2d component types; effect's
 leaf also imports `effect/status` and `interact`, ability's imports `ability/cast` for `Cooldown`,
-player's imports `player/motion`, combat's and projectile's leaves import ability's leaf for `Cause`,
+player's imports `player/motion` and `pkg/input` (for `InputQueue`), combat's and projectile's leaves import ability's leaf for `Cause`,
 projectile's imports `projectile/flight` for `End`), so they're dependency *sinks* — a feature can read
 another's components without ever closing a cycle.
 The shared sim code imports no Cardinal: `pkg/timestep` imports only math, `physics/mover` only box2d;
 `interact` only `pkg/interact`; `effect/status` and `ability/hooks` only the standard library (and
 `interact` and `pkg/interact` for status, `pkg/timestep` and `effect/status` for hooks); and
-`pkg/history/past`, `ability/cast`, `projectile/flight`, `player/motion` and `predict` only those, box2d and
-`pkg/interact` (`predict` also `pkg/level` and `content`). So the client
+`pkg/history/past`, `ability/cast`, `projectile/flight`, `player/motion` and `predict` only those, box2d
+and `pkg/interact` (`predict` also `pkg/level`, `pkg/predict` and `content`). So the client
 predictor builds them for wasm, and any feature may import them like a leaf. Player's leaf imports
 `player/motion` for `InputFrame.Move`. `content` is a leaf too, standard library only (imported by
 package main, `predict` and the predictor for `FS` and `Load`); feature packages never import it — they

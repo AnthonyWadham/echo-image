@@ -8,11 +8,9 @@
 package predict
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"reflect"
 	"slices"
 
@@ -21,6 +19,7 @@ import (
 	"echo_image/pkg/history/past"
 	interactplugin "echo_image/pkg/interact"
 	"echo_image/pkg/level"
+	predictplugin "echo_image/pkg/predict"
 	"echo_image/pkg/timestep"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability/cast"
@@ -131,130 +130,43 @@ type Frame struct {
 	ViewTick     float64
 }
 
-// Sight is a thing as a target sync showed it: its entity and serial, and its row. The predictor keeps
-// what it saw by Serial, since a newer entity can take ID.
-type Sight struct {
-	ID     uint32
-	Serial uint64
-	past.Row
-}
-
 // Predictor steps your Body one tick per frame from the last State, through the walls of the map it
-// names. It keeps each thing's rows from the target syncs, as the server keeps its History, for the views
-// each frame is drawn over.
+// names. Seen keeps each thing's rows from the target syncs, as the server keeps its History, for the
+// views each frame is drawn over: the client gives it each target sync.
 type Predictor struct {
-	content  Content
-	world    *box2d.World // the state's map
-	state    State
-	start    uint64       // the state's tick at the last Reset
-	moves    []box2d.Vec2 // your Body's center after each step since then
-	recorded []recorded   // each thing the kept syncs show, by serial
-	synced   []uint64     // the kept syncs' ticks: a ring, tick t at t % KeptRows, math.MaxUint64 for none
-	newest   uint64       // the newest tick seen
-	scene    *past.Scene  // what a step's judges meet
-	kept     []past.Row   // scratch: one thing's kept rows
-	stepped  []stepped    // each frame stepped since the last Reset, oldest first
-}
+	Seen *past.Seen
 
-// recorded is one thing's rows from the kept syncs: a ring, tick t's at t % KeptRows. A slot of another
-// tick holds none of it.
-type recorded struct {
-	id     uint32
-	serial uint64
-	last   uint64 // the newest tick a sync showed it
-	rows   ring
-}
-
-// ring is a past.Ring over a slice.
-type ring []past.Row
-
-func (r ring) Len() int          { return len(r) }
-func (r ring) At(i int) past.Row { return r[i] }
-
-// stepped is the state a frame's step left, without its EchoPath, and whether a judge looked without
-// the target syncs of its view.
-type stepped struct {
-	seq   uint32
-	state State
-	blind bool
+	content Content
+	world   *box2d.World // the state's map
+	state   State
+	start   uint64       // the state's tick at the last Reset
+	moves   []box2d.Vec2 // your Body's center after each step since then
+	// steps is the state each frame's step left since the last Reset, without its EchoPath: blind when a
+	// judge looked without the target syncs of its view.
+	steps predictplugin.Steps[State]
 }
 
 // New returns a Predictor that runs content. Reset it before stepping.
 func New(content Content) *Predictor {
-	p := &Predictor{content: content, scene: past.NewScene(content.History.Window),
-		synced: make([]uint64, content.History.Window.KeptRows())}
-	p.Forget()
-	return p
+	return &Predictor{content: content, Seen: past.NewSeen(content.History.Window)}
 }
 
-// See keeps what the target sync of tick showed, so a frame can see each thing across the views it is
-// drawn over: each one's row by serial, as many ticks as the server keeps rows (Window.KeptRows). A sync
-// older than those is dropped. The newest sync says which things are still there: those that lived its
-// whole tick, since the server removes one that died at the end of its tick, before any later frame's
-// shots fly. O(T log T) for T things, with no allocations but a new thing's ring.
-func (p *Predictor) See(tick uint64, sights []Sight) {
-	keep := uint64(len(p.synced))
-	if tick+keep <= p.newest {
-		return
-	}
-	p.newest, p.synced[tick%keep] = max(p.newest, tick), tick
-	for _, s := range sights {
-		s.Tick = tick
-		i, ok := slices.BinarySearchFunc(p.recorded, s.Serial, func(t recorded, serial uint64) int {
-			return cmp.Compare(t.serial, serial)
-		})
-		if !ok { // sized at its first row: every other slot holds it, at a tick not its own
-			p.recorded = slices.Insert(p.recorded, i, recorded{id: s.ID, serial: s.Serial,
-				rows: slices.Repeat(ring{s.Row}, int(keep))})
-		}
-		t := &p.recorded[i]
-		t.rows[tick%keep], t.last = s.Row, max(t.last, tick)
-	}
-	p.recorded = slices.DeleteFunc(p.recorded, func(t recorded) bool { return t.last+keep <= p.newest })
-}
-
-// Forget drops every sync it saw: after a reconnect or a server restart.
-func (p *Predictor) Forget() {
-	p.recorded, p.newest = p.recorded[:0], 0
-	for i := range p.synced {
-		p.synced[i] = math.MaxUint64
-	}
-}
-
-// sceneAt is the actor your frame at view acts as, its view held as the server holds it
-// (past.Window.Clamp), and the scene its judges meet, as the server's do: each thing still there, by
-// its kept rows, your Body moving from prev to where it is now and your Echo as you predict it (Echo).
+// sceneAt is the actor your frame at view acts as and the scene its judges meet, as the server's do
+// (past.Seen.Look): your Body moving from prev to where it is now, and your Echo as you predict it (Echo).
 // No scene when a target sync of the view's ticks isn't here: then they meet no thing.
 func (p *Predictor) sceneAt(view float64, prev box2d.Vec2) (past.Actor, *past.Scene) {
 	s := &p.state
-	a := past.Actor{Side: interactplugin.Side{Owner: s.Body, Team: s.Team},
-		View: p.content.History.Window.Clamp(view, s.Tick), Predicted: true}
-	keep := uint64(len(p.synced))
-	for t := uint64(math.Floor(a.View)); t <= uint64(math.Ceil(a.View))+1; t++ {
-		if p.synced[t%keep] != t {
-			return a, nil
-		}
-	}
 	echo, echoPrev, hasEcho := p.Echo()
-	p.scene.Reset(s.Tick)
-	for i := range p.recorded {
-		t := &p.recorded[i]
-		now, ok := past.RowAt(t.rows, p.newest)
-		if !ok || now.Until < 1 {
-			continue
-		}
-		th := past.Thing{ID: t.id, Serial: t.serial, Now: now, From: now.Center, To: now.Center}
-		switch {
-		case t.id == s.Body:
-			th.Predicted, th.From, th.To = true, prev, s.Center
-		case hasEcho && t.serial == s.EchoSerial:
-			th.Predicted, th.From, th.To = true, echoPrev, echo
-		}
-		p.kept = past.AppendKept(p.kept[:0], t.rows, p.newest)
-		p.scene.Add(th, p.kept)
-	}
-	p.scene.Build()
-	return a, p.scene
+	return p.Seen.Look(interactplugin.Side{Owner: s.Body, Team: s.Team}, view, s.Tick,
+		func(id uint32, serial uint64) (box2d.Vec2, box2d.Vec2, bool) {
+			switch {
+			case id == s.Body:
+				return prev, s.Center, true
+			case hasEcho && serial == s.EchoSerial:
+				return echoPrev, echo, true
+			}
+			return box2d.Vec2{}, box2d.Vec2{}, false
+		})
 }
 
 // Reset starts over from s. Its map must be one of the content's, as a shard of the same build names.
@@ -266,7 +178,8 @@ func (p *Predictor) Reset(s State) {
 	p.world = world
 	s.Cooldowns, s.Effects, s.Shots = slices.Clone(s.Cooldowns), slices.Clone(s.Effects), slices.Clone(s.Shots)
 	s.EchoPath = slices.Clone(s.EchoPath)
-	p.state, p.start, p.moves, p.stepped = s, s.Tick, p.moves[:0], p.stepped[:0]
+	p.state, p.start, p.moves = s, s.Tick, p.moves[:0]
+	p.steps.Reset()
 }
 
 // Agrees reports whether s, the server's state after your frame seq, is the state stepping seq left,
@@ -274,14 +187,8 @@ func (p *Predictor) Reset(s State) {
 // they are, and the client skips its Reset and replay; the predictor takes the rest of s's Echo path,
 // which it only guessed. It forgets the frames up to seq.
 func (p *Predictor) Agrees(seq uint32, s State) bool {
-	i := slices.IndexFunc(p.stepped, func(st stepped) bool { return st.seq == seq })
-	if i < 0 {
-		return false
-	}
-	was := p.stepped[i].state
-	p.stepped = p.stepped[i+1:]
-	if slices.ContainsFunc(p.stepped, func(st stepped) bool { return st.blind }) || !same(was, s) ||
-		len(s.EchoPath) > 0 != (len(p.state.EchoPath) > 0) {
+	was, ok := p.steps.Stepped(seq)
+	if !ok || !same(was, s) || len(s.EchoPath) > 0 != (len(p.state.EchoPath) > 0) {
 		return false
 	}
 	k := int(was.Tick - p.start)
@@ -401,7 +308,7 @@ func (p *Predictor) Step(f Frame) (box2d.Vec2, []Ended) {
 	p.affect(asked.effects)
 	was := p.State()
 	was.EchoPath = nil
-	p.stepped = append(p.stepped, stepped{seq: f.Seq, state: was, blind: looked && scene == nil})
+	p.steps.Add(f.Seq, was, looked && scene == nil)
 	return s.Center, ends
 }
 

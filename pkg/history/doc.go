@@ -1,7 +1,7 @@
 // Package history is lag compensation's server half: each recorded thing's rows (History), which
 // RecordSystem writes once a tick, and the Scene of them that SceneSystem builds for the tick's judges.
-// Its pure core, history/past, holds the row, the view rule, the window and the Scene, so judges and a
-// client predictor import only that.
+// Its pure core, history/past, holds the row, the view rule, the window, the Scene and a client
+// predictor's copy of the rows (Seen), so judges and a client predictor import only that.
 //
 // A recorded thing has a History, a physics2d body whose first shape is its circle, a team.Team and a
 // team.Owner, and a ref.Spawn. The game answers three questions through Game. A game whose things can
