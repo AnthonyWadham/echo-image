@@ -171,6 +171,76 @@ Why this shape:
 - **The client.** `client/src/engine` is mostly generic (a stray "arena" sits in `render/stage.ts`); `client/src/game` is not. The same split could ship on npm (inference). This report does not cover it.
 - **Search by 50 systems.** At ~80K skills, routing without skill bodies lost 37–44 pp [81]. Plan a search tool over full package docs (`world` CLI or MCP) by about 50 (inference).
 
+## 6. Package sort
+
+Checked against `go list` imports (non-test, plus the wasm build) at 5b1e869, 2026-11-21. "Game imports" means echo packages outside `pkg/`. Paths are under `shards/game/internal/` unless they start with `pkg/`.
+
+### Changes to the proposed sort
+
+- **`interact` is not ready.** Its rule engine is generic: `Filter`, `Rule`, `First`, `Side`, `Relation`. But it hard-codes Echo's words: `Body`, `Echo`, `Shot`, `Stunned`, `Out`. Almost every package imports it, `history/past` and the predictor too. It needs the first cut.
+- **`team` must be a plugin.** `netsync` and `history` import it. A plugin can't import copied code. `Team`, `Owner` and `SideOf` are what `interact.Side` is built from, so it ships beside the `interact` core. It stays its own package: its components import Cardinal, and the core must build for wasm.
+- **Missing from the list:**
+  - `physics/mover`: plugin, ready (box2d only).
+  - `physics`: starter glue (physics2d at the game's rate).
+  - The pure cores (`ability/cast`, `ability/hooks`, `effect/status`, `projectile/flight`, `player/motion`): skill code, with their feature.
+  - `player/component.InputQueue` and the input system's queue code: the server half of prediction.
+  - `sim.go` and `predictor/version`: the predictor's version check.
+- **Echo has no join/leave.** Bodies are made at init from `dev_spawns` and claimed by a player's first input. They are never released. Step 7 must write join/leave, not pull it out.
+- **Step 2 must update `sim.go`'s embed list.** `SimVersion` hashes `pkg/level`, `pkg/levelstate` and `pkg/queue` by name. A moved package left off drops out of the hash, so a stale predictor would pass the version check.
+
+### Plugins, ready now
+
+Step 2 (2026-11-21) moved `ref`, `timestep` and `mover` to `pkg/`, and cut `interact` and `team` there too.
+
+| Package | Game imports | Cut |
+|---|---|---|
+| `pkg/queue`, `queuetest` | none | none |
+| `pkg/level`, `level/bake` | none | none |
+| `pkg/levelstate` | none (`pkg/level`) | none |
+| `ref` | none | none |
+| `physics/timestep` | none | none. A game picks 20 or 60 Hz only, by the `rate60` tag |
+| `physics/mover` | none | none |
+
+### Plugins after a cut
+
+| Package | Game imports | What the cut takes |
+|---|---|---|
+| `interact` | none | Core keeps the bit types and rule engine. Echo's kind and tag constants, and their JSON names, stay in Echo's `internal/interact`, which aliases the core's types. Core types are generic over the game's `Kind` and `Tags` (decided 2026-11-21). |
+| `team` | `interact` | Own plugin beside the core, `pkg/team`. `Owner.Body` became `Owner.Entity` (needs world purge). |
+| `history/past` | `interact`, `physics/timestep` | None once those two are plugins. It uses only `interact`'s types, no Echo constants. |
+| `history/component` | `history/past` | None beyond `past`. |
+| `history` | `combat/component`, `effect/component`, `player/component`, `interact`, `netsync`, `ref`, `team` | The systems read three game facts: a thing's tags (`effectcomp.TagsOf`), deaths (`combatcomp.Died`), a client's view tick (`InputQueue.View`). Core takes them from the game; Echo wiring supplies them. |
+| `netsync` | `player/component`, `team` | Viewers are found by Echo's `Player` and Body. Core takes viewers from the game. `team` comes from the plugin. |
+| `InputQueue` + input queue code | `player/motion` (frame `Move`/`Aim`) | Make the queue work over a game frame type with `Seq` and `ViewTick`. Seq, ack, session, adaptive target and view floor are generic. |
+| `predict` | `pkg/level`, `content`, `arena`, `ability/cast`, `ability/hooks`, `effect/status`, `history/past`, `interact`, `physics/timestep`, `player/motion`, `projectile/flight` | Only the loop is generic: reset to server state, step and record by `Seq`, `Agrees`, replay. About 80 of 445 lines. Casts, shots, effects and the Echo path stay in Echo. |
+| `predictor` (wasm main) | `pkg/level`, `content`, `arena`, `predict`, `ability/cast`, `effect/status`, `history/past`, `interact`, `projectile/flight` | Plugin part: the JS bridge for reset/agrees/step. Echo keeps its state fields and the `echoPredictor` name. |
+| `sim.go`, `predictor/version` | embeds Echo paths | Core: hash an embed FS plus build tags. The game supplies its embed list. |
+
+### Skill code
+
+| Package | Game imports | Note for the skill copy |
+|---|---|---|
+| `combat` (+`component`) | `pkg/queue`, `ability/component` | Intents carry `abilitycomp.Cause`. A copy into a game without abilities must drop it. |
+| `effect` (+`component`, `status`) | `pkg/queue`, `interact` | Clean. |
+| `area` (+`component`) | `pkg/queue`, `combat/component`, `effect/component`, `interact`, `physics`, `team` | Uses `interact.Area`, an Echo constant. |
+| `projectile` (+`component`, `flight`) | `pkg/queue`, `pkg/levelstate`, `ability/component`, `combat/component`, `history/past`, `interact`, `netsync`, `physics`, `ref`, `team` | Needs the `history` and `netsync` plugins. Carries `Cause`, like `combat`. |
+| `ability` (+`cast`, `hooks`, `component`) | `pkg/queue`, `effect/component`, `effect/status`, `interact`, `netsync`, `player/component`, `projectile/component`, `ref`, `team`, `physics/timestep` | Largest skill. `cast` and `hooks` are the pure core the predictor runs. |
+| `player` (+`motion`, rest of `component`) | `pkg/levelstate`, `arena`, `echo/component`, `history/component`, `netsync`, most features | Movement, spawn and sync are skill code. The input queue goes to the prediction plugin. No join/leave (see above). |
+
+### Starter and Echo only
+
+| Package | Piece | Note |
+|---|---|---|
+| `physics` | Starter | physics2d at the game's rate. `EntityOf`, `WorldPoint`, `NewBody2D` belong in physics2d later. |
+| `shard` | Echo; starter gets the pattern | The starter needs its own `shard.go` and `register.go`. |
+| `echo`, `arena`, `content` | Echo only | As proposed. |
+
+### Order this implies
+
+- `interact` + `team` cut comes first. It blocks `history`, `predict` and the move of `history/past`. It is done in step 2, before the move (decided 2026-11-21).
+- Step 5 (predict) also takes `InputQueue`, `sim.go` and `predictor/version`.
+- World purge: moving a package keeps each component's `Name()`, so moves need none. A cut that changes a component's fields does. Check per step.
+
 ## Appendix A. Findings by question
 
 ### Q1. How mature engines and frameworks package systems for agents
