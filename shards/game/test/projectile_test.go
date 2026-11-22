@@ -1,6 +1,7 @@
 package test
 
 import (
+	historycomp "echo_image/pkg/history"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/ability/hooks"
 	combatcomp "echo_image/shards/game/internal/combat/component"
@@ -109,7 +110,7 @@ func TestKilledEchoLastsUntilTheShotReachesIt(t *testing.T) {
 		!touching(ended[0], got.X, got.Y, got.Radius) {
 		t.Fatalf("bob got his dying Echo %+v and shots ending %+v, want it at 0 HP until the shot touched it", got, ended)
 	}
-	if i := sentTo[history.TargetSync](t, w, "bob").Targets.IndexFunc(func(s history.TargetState) bool {
+	if i := sentTo[historycomp.TargetSync](t, w, "bob").Targets.IndexFunc(func(s historycomp.TargetState) bool {
 		return s.Serial == got.Serial && s.Until == got.Until
 	}); i < 0 {
 		t.Fatalf("bob's target_sync doesn't show his dying Echo until %v", got.Until)

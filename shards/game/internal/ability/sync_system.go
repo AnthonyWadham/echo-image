@@ -3,10 +3,11 @@ package ability
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	"echo_image/pkg/netsync"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/ability/component"
-	"echo_image/shards/game/internal/netsync"
 	playercomp "echo_image/shards/game/internal/player/component"
+	"echo_image/shards/game/internal/viewer"
 )
 
 // syncRow is a kit allies see.
@@ -23,7 +24,7 @@ type SyncSystem struct {
 }
 
 func (s *SyncSystem) Run(w *cardinal.World) {
-	viewers := netsync.Viewers(w)
+	viewers := viewer.All(w)
 	if len(viewers) == 0 {
 		return
 	}

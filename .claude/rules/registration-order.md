@@ -57,6 +57,6 @@ paths:
   tick's syncs show of it, its tags read for the next tick and its `Until` from its `Died`, so a
   predicted shot meets what its client drew. Judges run in Update, before it, so a view can use rows
   up to the tick before (`TestHistoryIsWhatSyncsShow`).
-- **Sync systems come next** (`player`, `echo`, `ability`, `projectile`, then `history.SyncSystem`), so
+- **Sync systems come next** (`player`, `echo`, `ability`, `projectile`, then the history plugin's `SyncSystem`), so
   each sends the tick's final state. **`combat.DeathSystem` runs last**, the one PostUpdate system that
   changes the world: it removes what died this tick, once each sync has sent it.

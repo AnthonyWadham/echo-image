@@ -39,6 +39,7 @@ func (it *Items[S]) Add(e cardinal.Entity, a Audience, state S, reveals ...cardi
 	if e.Has[team.Team]() {
 		i.team, i.hasTeam = e.Get[team.Team]().ID, true
 	}
+
 	it.list = append(it.list, i)
 }
 
@@ -69,14 +70,18 @@ func (it *Items[S]) Lists(viewers []Viewer) Lists[S] {
 		if _, done := lists[v.Team]; done {
 			continue
 		}
+
 		var states []S
+
 		for _, i := range it.list {
 			if i.allowed(v.Team) {
 				states = append(states, i.state)
 			}
 		}
+
 		lists[v.Team] = cardinal.SliceOf(states...)
 	}
+
 	return lists
 }
 
@@ -86,6 +91,7 @@ func (i item[S]) allowed(t uint8) bool {
 	if i.audience == Allies {
 		return i.hasTeam && i.team == t
 	}
+
 	if i.gone {
 		if !lastSeenBy(i.last, t) {
 			return false
@@ -93,16 +99,18 @@ func (i item[S]) allowed(t uint8) bool {
 	} else if !seenBy(i.entity, t) {
 		return false
 	}
+
 	for _, e := range i.reveals {
 		if !seenBy(e, t) {
 			return false
 		}
 	}
+
 	return true
 }
 
-// seenBy reports whether team sees e. Everything is visible today; invisibility and line of sight go
-// here. Judge e's team.Owner too: an invisible Body's Echo replays its path.
+// seenBy reports whether team sees e. Everything is visible: no game has invisibility or line of
+// sight yet.
 func seenBy(_ cardinal.Entity, _ uint8) bool { return true }
 
 // lastSeenBy reports whether team sees where a gone entity last was.

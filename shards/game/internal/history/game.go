@@ -9,12 +9,13 @@ import (
 	"echo_image/pkg/ref"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	playercomp "echo_image/shards/game/internal/player/component"
+	"echo_image/shards/game/internal/viewer"
 )
 
-// Game is Echo's answers to the history plugin: tags from effects, and each client's view from its
-// Body's input queue.
+// Game is Echo's answers to the history plugin: tags from effects, each client's view from its Body's
+// input queue, and Echo's viewers.
 func Game() core.Game {
-	return core.Game{Tags: tags, Views: views}
+	return core.Game{Tags: tags, Views: views, Viewers: viewer.All}
 }
 
 func tags(e cardinal.Entity, tick uint64) uint64 { return uint64(effectcomp.TagsOf(e, tick)) }

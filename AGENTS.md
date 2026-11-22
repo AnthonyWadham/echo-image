@@ -56,7 +56,8 @@ Update the matching file when we make a new decision.
   `doc.go`), with its components in a `<feature>/component` leaf. Never a layer bucket (`system/`, …).
 - `shards/game/content/<feature>/*.json` = embedded data; `shards/game/test/` = the world tests, one harness.
 - `shards/game/predictor/` = the wasm predictor; `client/` = the three.js client.
-- `pkg/level`, `pkg/level/bake`, `pkg/levelstate`, `pkg/queue` = no game words, built to move to world-engine.
+- `pkg/` = plugins: no game words, built to move to world-engine (`history`, `interact`, `level`, `levelstate`,
+  `netsync`, `queue`, `ref`, `team`, `timestep`).
 - Full tree, dependency direction and file-layout rules: `.claude/rules/layout.md`.
 
 ## Rules that hold everywhere (detail in the file named)
@@ -92,7 +93,7 @@ agents: read the file before changing that system.
 | Movement and walls | `.claude/rules/movement.md` | |
 | System registration order | `.claude/rules/registration-order.md` | `shards/game/shard/shard.go` |
 | Content, maps, test content | `.claude/rules/content.md` | `pkg/level/doc.go`, `docs/research/map-loading-strategy.md` |
-| Client sync, input, prediction | `.claude/rules/netsync.md` | `docs/research/predictor-on-every-client.md` |
+| Client sync, input, prediction | `.claude/rules/netsync.md` | `pkg/netsync/doc.go`, `docs/research/predictor-on-every-client.md` |
 | Abilities and effects | `.claude/rules/abilities.md` | `docs/research/character-foundation.md`, `system-architecture-design.md` |
 | Tests, random play, tick cost | `.claude/rules/build-and-test.md` | |
 | Client build, toolchain, Unity pairing | `.claude/rules/client-build.md` | |

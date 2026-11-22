@@ -114,7 +114,7 @@ func RegisterWith(world *cardinal.World, fsys fs.FS, meters metric.MeterProvider
 	world.RegisterSystem(&echo.SyncSystem{}, post)
 	world.RegisterSystem(&ability.SyncSystem{Tuning: c.abilities}, post)
 	world.RegisterSystem(&projectile.SyncSystem{}, post)
-	world.RegisterSystem(&history.SyncSystem{}, post)
+	world.RegisterSystem(&historyplugin.SyncSystem{Game: history.Game()}, post)
 
 	// Deaths (PostUpdate, last, after each sync).
 	world.RegisterSystem(&combat.DeathSystem{}, post)

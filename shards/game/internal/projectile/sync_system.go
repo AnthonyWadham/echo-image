@@ -4,10 +4,11 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	"echo_image/pkg/netsync"
 	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
-	"echo_image/shards/game/internal/netsync"
 	"echo_image/shards/game/internal/projectile/component"
+	"echo_image/shards/game/internal/viewer"
 )
 
 // SyncSystem (PostUpdate) sends each player the shots they may see, with SendTo: those in
@@ -17,7 +18,7 @@ import (
 type SyncSystem struct{}
 
 func (s *SyncSystem) Run(w *cardinal.World) {
-	viewers := netsync.Viewers(w)
+	viewers := viewer.All(w)
 	if len(viewers) == 0 {
 		return
 	}
@@ -63,7 +64,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 	}
 	lists := shots.Lists(viewers)
 	for _, v := range viewers {
-		w.SendTo(v.Player, ProjectileSync{Tick: w.TickHeight(), Projectiles: notPredictedBy(lists.For(v), predictor, v.Body.ID())})
+		w.SendTo(v.Player, ProjectileSync{Tick: w.TickHeight(), Projectiles: notPredictedBy(lists.For(v), predictor, v.Entity.ID())})
 	}
 }
 

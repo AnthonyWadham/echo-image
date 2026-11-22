@@ -5,16 +5,17 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	"echo_image/pkg/levelstate"
+	"echo_image/pkg/netsync"
 	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	echocomp "echo_image/shards/game/internal/echo/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
-	"echo_image/shards/game/internal/netsync"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player/component"
 	projectilecomp "echo_image/shards/game/internal/projectile/component"
+	"echo_image/shards/game/internal/viewer"
 )
 
 // syncRow is what players see of a Body.
@@ -56,7 +57,7 @@ type SyncSystem struct {
 }
 
 func (s *SyncSystem) Run(w *cardinal.World) {
-	viewers := netsync.Viewers(w)
+	viewers := viewer.All(w)
 	if len(viewers) == 0 {
 		return
 	}
@@ -104,13 +105,13 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 	ahead := tuning.EchoPathTicks()
 	lists := bodies.Lists(viewers)
 	for _, v := range viewers {
-		y := you(v.Body, shots[v.Body.ID()])
+		y := you(v.Entity, shots[v.Entity.ID()])
 		y.InputCap = uint32(tuning.BufferFrames())
-		y.InputTarget = uint32(v.Body.Get[component.InputQueue]().TargetAt(w.TickHeight(), tuning.QueueStepFrames(),
+		y.InputTarget = uint32(v.Entity.Get[component.InputQueue]().TargetAt(w.TickHeight(), tuning.QueueStepFrames(),
 			tuning.QueueCalmTicks(), tuning.BufferFrames()))
 		def := tuning.Champions[y.Champion]
 		y.SnapSeconds, y.FadeSeconds = def.SnapSeconds, def.FadeSeconds
-		if e, ok := echoes[v.Body.ID()]; ok {
+		if e, ok := echoes[v.Entity.ID()]; ok {
 			h := e.Get[echocomp.PathHistory]()
 			y.EchoDelay, y.EchoPath = uint32(h.Delay()), cardinal.SliceOf(h.Path(ahead)...)
 			y.EchoSerial = e.Get[ref.Spawn]().Serial

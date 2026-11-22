@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	historycomp "echo_image/pkg/history"
 	"echo_image/pkg/level"
 	"echo_image/pkg/level/bake"
 	"echo_image/pkg/queue"
@@ -14,7 +15,6 @@ import (
 	"echo_image/shards/game/internal/arena"
 	"echo_image/shards/game/internal/echo"
 	effectcomp "echo_image/shards/game/internal/effect/component"
-	"echo_image/shards/game/internal/history"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player"
@@ -356,7 +356,7 @@ func echoOf(t *testing.T, w *cardinal.TestWorld, viewer string, owner body) echo
 	for _, e := range sentTo[echo.EchoSync](t, w, viewer).Echoes.All() {
 		if e.PlayerID == owner.PlayerID {
 			r := rowOf(t, w, viewer, e.Serial)
-			return echoSeen{EchoState: e, Owner: r.Owner, Team: r.Team, X: r.X, Y: r.Y, Radius: r.Radius, Tags: r.Tags,
+			return echoSeen{EchoState: e, Owner: r.Owner, Team: r.Team, X: r.X, Y: r.Y, Radius: r.Radius, Tags: interact.Tags(r.Tags),
 				Until: r.Until}
 		}
 	}
@@ -365,15 +365,15 @@ func echoOf(t *testing.T, w *cardinal.TestWorld, viewer string, owner body) echo
 }
 
 // rowOf is the row viewer's target_sync shows of the Body or Echo with serial.
-func rowOf(t *testing.T, w *cardinal.TestWorld, viewer string, serial uint64) history.TargetState {
+func rowOf(t *testing.T, w *cardinal.TestWorld, viewer string, serial uint64) historycomp.TargetState {
 	t.Helper()
-	for r := range sentTo[history.TargetSync](t, w, viewer).Targets.Values() {
+	for r := range sentTo[historycomp.TargetSync](t, w, viewer).Targets.Values() {
 		if r.Serial == serial {
 			return r
 		}
 	}
 	t.Fatalf("%s's target_sync has no row of serial %d", viewer, serial)
-	return history.TargetState{}
+	return historycomp.TargetState{}
 }
 
 // echoSeen is an Echo as a viewer's syncs show it: what its row lacks, and its row.

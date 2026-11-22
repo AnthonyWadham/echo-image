@@ -3,11 +3,12 @@ package echo
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	"echo_image/pkg/netsync"
 	"echo_image/pkg/ref"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/echo/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
-	"echo_image/shards/game/internal/netsync"
+	"echo_image/shards/game/internal/viewer"
 )
 
 // syncRow is what players see of an Echo beyond its row.
@@ -24,7 +25,7 @@ type syncRow struct {
 type SyncSystem struct{}
 
 func (s *SyncSystem) Run(w *cardinal.World) {
-	viewers := netsync.Viewers(w)
+	viewers := viewer.All(w)
 	if len(viewers) == 0 {
 		return
 	}

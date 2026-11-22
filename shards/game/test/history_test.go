@@ -51,8 +51,8 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 		bob.move(0, 1) // stunned at first, then he walks
 		w.Tick()
 		bodies, echoes := bodiesFor(t, w, "alice"), sentTo[echo.EchoSync](t, w, "alice")
-		targets := sentTo[history.TargetSync](t, w, "alice")
-		sent := map[uint32]history.TargetState{}
+		targets := sentTo[historycomp.TargetSync](t, w, "alice")
+		sent := map[uint32]historycomp.TargetState{}
 		for s := range targets.Targets.Values() {
 			sent[s.EntityID] = s
 		}
@@ -63,7 +63,7 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 			if !ok {
 				t.Fatalf("tick %d: target_sync lacks recorded thing %d", targets.Tick, e.ID())
 			}
-			stunned = stunned || s.Kind == interact.Body && s.Tags&interact.Stunned != 0
+			stunned = stunned || interact.Kind(s.Kind) == interact.Body && interact.Tags(s.Tags)&interact.Stunned != 0
 			check(fmt.Sprintf("target %d", s.EntityID), e.Get[historycomp.History](), past.Row{Tick: targets.Tick,
 				Kind: uint64(s.Kind), Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
 				Radius: s.Radius, Tags: uint64(s.Tags), Until: s.Until}, i >= keep)

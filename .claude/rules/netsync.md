@@ -1,6 +1,7 @@
 ---
 paths:
-  - "shards/game/internal/netsync/**"
+  - "shards/game/internal/viewer/**"
+  - "pkg/netsync/**"
   - "shards/game/internal/predict/**"
   - "shards/game/predictor/**"
   - "shards/game/internal/history/**"
@@ -71,9 +72,10 @@ paths:
   with its last `End` (`status.Shown`), never their numbers or sources. `ProjectileState.Type` names a
   shot's type. A client keys its visuals by these IDs, so a new champion or effect kind needs no new
   field or tag.
-- **`netsync` decides who may receive what, never what is sent.** `netsync.Viewers(w)` lists the
-  players with a Body. `netsync.Items[S]` collects a feature's per-entity state with an **audience**
-  and filters it once per viewer team (`Lists`). It imports only `team` and `player/component`.
+- **`netsync` (`pkg/netsync`) decides who may receive what, never what is sent.** Echo's `viewer.All(w)`
+  lists the players with a claimed Body. `netsync.Items[S]` collects a feature's per-entity state with
+  an **audience** and filters it once per viewer team (`Lists`). The plugin imports only `cardinal`
+  and `team`.
 - **Audience:** `Everyone` (every team `seenBy` allows) or `Allies` (only the entity's own team, e.g.
   ability cooldowns — enemies never receive them).
 - **Never `Broadcast` game state.** Any client can subscribe to any event name, so a broadcast is
@@ -82,7 +84,8 @@ paths:
   sight; today everything is seen). Lists are built per team, since allies share vision. An item goes
   to a team only if it sees the entity and every entity the state gives away, which `Add` lists (a
   shot's caster; at its end, its target). A gone one (`AddGone`) is judged by where it last was
-  (`netsync.Last`). seenBy follows `team.Owner` itself: an invisible Body's Echo replays its path.
+  (`netsync.Last`). When Echo adds invisibility, an Echo must be judged by its owner too: an invisible
+  Body's Echo replays its path. The plugin then needs a hook for the game's vision rule.
 - **Cost.** Cardinal writes one stream message per event, so each synced feature adds one message per
   player per tick. Serialization repeats once per player; bandwidth equals a broadcast.
 - **Player IDs are only trustworthy with Argus auth.** DEV auth trusts the `X-Player-ID` header.

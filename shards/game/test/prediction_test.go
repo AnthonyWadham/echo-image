@@ -3,13 +3,13 @@ package test
 import (
 	"cmp"
 	echoimage "echo_image"
+	"echo_image/pkg/history"
 	"echo_image/pkg/history/past"
 	"echo_image/pkg/level"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability/cast"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
-	"echo_image/shards/game/internal/history"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player"
@@ -285,7 +285,7 @@ func see(t *testing.T, p *predict.Predictor, targets history.TargetSync) {
 // ownEcho is the row of Body body's Echo in targets.
 func ownEcho(targets history.TargetSync, body uint32) (history.TargetState, bool) {
 	for r := range targets.Targets.Values() {
-		if r.Kind == interact.Echo && r.Owner == body {
+		if interact.Kind(r.Kind) == interact.Echo && r.Owner == body {
 			return r, true
 		}
 	}

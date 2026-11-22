@@ -63,17 +63,17 @@ shards/game/
       flight/     package flight      one tick of a shot's flight and what it meets first: Tuning (shot
                                       types, the default rules), Launch, and Fly — no Cardinal import
     history/    package history       Echo's wiring of the history plugin (pkg/history): game.go (Game:
-                                  tags from effects, ends from deaths, views from input queues),
-                                  sync_system.go (sends rows as TargetSync), tuning.go (HistoryTuning =
-                                  past.Tuning), doc.go
+                                  tags from effects, views from input queues, viewer.All),
+                                  record_system.go (RecordWithDeathsSystem: deaths from combat),
+                                  tuning.go (HistoryTuning = past.Tuning), doc.go
     effect/   package effect      timed effects on any entity: resolve_system.go (the one writer of
                                   Effects), tuning.go (EffectTuning = status.Tuning), doc.go
       component/  package component   Effects, EffectIntent — effect's leaf; any feature reads a status
                                       or asks for an effect without importing effect's systems
       status/     package status      the rules: Entry, Fold, Sweep, Tuning (what each kind does),
                                       Intent, Apply — standard library and interact only
-    netsync/  package netsync     who may receive what: Viewers, Items (audience + seenBy). No events
-                                  of its own; each feature sends its own
+    viewer/   package viewer      All: Echo's viewers for the netsync plugin (each claimed Body's
+                                  player)
     predict/  package predict     the client's own Body ahead of the server: Reset from a body_sync,
                                   See each target_sync's rows, Step per frame, new or replayed
                                   (cast gate, move, hooks, its shots at the frame's view, its
@@ -84,29 +84,35 @@ shards/game/
 ```
 
 Plugins in `pkg/` (rules in `kit-packages.md`): `history` (lag compensation: History, RecordSystem,
-SceneSystem) and `history/past` (its pure core: Row, the view rule, Window, Scene), `interact` (the
-rule engine), `ref` (Spawn serials), `team` (Team, Owner, SideOf), `timestep` (the tick rate the
+SceneSystem, SyncSystem and its target_sync) and `history/past` (its pure core: Row, the view rule, Window, Scene), `interact` (the
+rule engine), `netsync` (who may receive what: Items by audience and seenBy; no events of its own),
+`ref` (Spawn serials), `team` (Team, Owner, SideOf), `timestep` (the tick rate the
 server, the physics step and the predictor share).
 
 The repo root holds one Go package, `echoimage` (`sim.go`): `SimVersion`, which build of the sim a
 binary runs.
 
-Current dependency direction (must stay acyclic): a feature's behavior package depends on **physics**,
-the **team**, **interact** and **ref** primitives, **netsync**, and any **`<feature>/component`** leaves
-it reads — never another feature's behavior package (`player → {physics, pkg/timestep, interact,
-team, ref, netsync, player/component, player/motion, effect/component, effect/status, ability/component,
-ability/cast, combat/component, echo/component, projectile/component, pkg/history,
-pkg/levelstate, arena}`, `arena → {interact, pkg/level, physics/mover, player/motion}`, `ability → {ability/hooks, ability/cast, team, ref, netsync, player/component,
-ability/component, effect/component, effect/status, projectile/component}`, `projectile → {physics,
-team, ref, netsync, combat/component, projectile/component, projectile/flight, pkg/history/past,
-pkg/levelstate}`, `history →
-{pkg/history, pkg/history/past, interact, netsync, combat/component, effect/component,
-player/component}`, `area → {physics, interact, team, area/component,
-combat/component, effect/component}`, `combat → {combat/component, ability/component}`, `echo →
-{physics, pkg/timestep, interact, team, ref, netsync, echo/component, area/component,
-combat/component, player/component, effect/component, effect/status, pkg/history}`, `effect → {effect/component,
-effect/status}`).
-`netsync` imports only `team` and `player/component`, so any feature can sync through it. Every
+Current dependency direction (must stay acyclic, from `go list`, 2026-11-22): a feature's behavior
+package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**, and any
+**`<feature>/component`** leaves it reads — never another feature's behavior package:
+- `player → {physics, interact, viewer, arena, pkg/history, pkg/levelstate, pkg/netsync, pkg/ref,
+  pkg/team, pkg/timestep, player/component, player/motion, ability/cast, ability/component,
+  combat/component, echo/component, effect/component, effect/status, projectile/component}`
+- `arena → {interact, pkg/level, physics/mover, player/motion}`
+- `ability → {viewer, pkg/netsync, pkg/queue, pkg/ref, pkg/team, ability/cast, ability/component,
+  ability/hooks, effect/component, effect/status, player/component, projectile/component}`
+- `projectile → {physics, viewer, pkg/history/past, pkg/levelstate, pkg/netsync, pkg/queue, pkg/ref,
+  pkg/team, combat/component, projectile/component, projectile/flight}`
+- `history → {viewer, pkg/history, pkg/history/past, pkg/ref, combat/component, effect/component,
+  player/component}`
+- `area → {physics, interact, pkg/queue, pkg/team, area/component, combat/component, effect/component}`
+- `combat → {pkg/queue, combat/component}`
+- `echo → {physics, interact, viewer, pkg/history, pkg/netsync, pkg/queue, pkg/ref, pkg/team,
+  pkg/timestep, area/component, combat/component, echo/component, effect/component, effect/status,
+  player/component}`
+- `effect → {pkg/queue, effect/component, effect/status}`
+
+`viewer` imports only `pkg/netsync`, `pkg/team` and `player/component`, so any feature can sync through it. Every
 `component` leaf and `team` import only cardinal (and the physics2d component types; effect's leaf
 also imports `effect/status`, ability's imports `ability/cast` for `Cooldown`, team imports `pkg/interact`,
 combat's and projectile's leaves import ability's leaf for `Cause`, projectile's imports

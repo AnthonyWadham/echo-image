@@ -217,9 +217,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/sync_system.go",
-     "old": "Kind: interact.Kind(r.Kind), Owner: r.Side.Owner,",
-     "new": "Kind: interact.Kind(r.Kind), Owner: uint32(e.ID()),"
+     "file": "pkg/history/sync_system.go",
+     "old": "Kind: r.Kind, Owner: r.Side.Owner,",
+     "new": "Kind: r.Kind, Owner: uint32(e.ID()),"
     }
    ]
   },
@@ -313,7 +313,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/sync_system.go",
+     "file": "pkg/history/sync_system.go",
      "old": "\t\tif !ok {\n\t\t\tcontinue\n\t\t}\n",
      "new": "\t\tif !ok || r.Until < 1 {\n\t\t\tcontinue\n\t\t}\n"
     }
@@ -373,12 +373,12 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/sync_system.go",
+     "file": "pkg/history/sync_system.go",
      "old": "\t\ttargets.Add(e, netsync.Everyone, TargetState{\n",
      "new": "\t\tfor range 2 {\n\t\ttargets.Add(e, netsync.Everyone, TargetState{\n"
     },
     {
-     "file": "shards/game/internal/history/sync_system.go",
+     "file": "pkg/history/sync_system.go",
      "old": "Until: r.Until,\n\t\t})\n",
      "new": "Until: r.Until,\n\t\t})\n\t\t}\n"
     }
