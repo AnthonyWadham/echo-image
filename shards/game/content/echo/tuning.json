@@ -1,5 +1,4 @@
 {
-  "max_hp": 100,
   "hit_radius": 0.5,
   "death_effect": "out",
   "champions": {

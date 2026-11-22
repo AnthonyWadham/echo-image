@@ -300,8 +300,7 @@ func skirmish(tb testing.TB) (step func()) {
 	tb.Helper()
 	files := patched(tb, map[string]string{
 		"player/tuning.json": `{"dev_spawns": [{"team": 0}, {"team": 1}, {"team": 0}, {"team": 1}, {"team": 0},
-			{"team": 1}]}`,
-		"echo/tuning.json": `{"max_hp": 1e9}`,
+			{"team": 1}], "champions": {"starter": {"max_hp": 1e9}}}`,
 	})
 	m := openMap(tb)
 	m.Objects = []level.Object{
@@ -426,12 +425,14 @@ func TestBadContentFailsTheBoot(t *testing.T) {
 		{"typo nested key", "area/tuning.json", `{"kinds": {"anticamp": {"rules": [{"damage_per_secnd": 9}]}}}`,
 			"damage_per_secnd"},
 		{"champion without an Echo", "player/tuning.json",
-			`{"champions": {"rook": {"move_speed": 5, "radius": 0.5}}}`, `champion "rook" has no Echo`},
+			`{"champions": {"rook": {"move_speed": 5, "radius": 0.5, "max_hp": 100}}}`, `champion "rook" has no Echo`},
 		{"Echo of no champion", "echo/tuning.json", `{"champions": {"rook": {"delay_seconds": 2}}}`,
 			`Echo "rook" belongs to no champion`},
 		{"unknown Echo area", "echo/tuning.json", `{"champions": {"starter": {"area": "aera"}}}`,
 			`unknown area kind "aera"`},
-		{"unknown death effect", "echo/tuning.json", `{"death_effect": "dead"}`, `unknown effect kind "dead"`},
+		{"unknown Echo death effect", "echo/tuning.json", `{"death_effect": "dead"}`, `unknown effect kind "dead"`},
+		{"unknown Body death effect", "player/tuning.json", `{"death_effect": "dead"}`, `a Body's death_effect`},
+		{"champion with no HP", "player/tuning.json", `{"champions": {"starter": {"max_hp": 0}}}`, "max_hp"},
 		{"unknown shot", "ability/tuning.json", `{"abilities": {"bolt": {"params": {"shot": "blot"}}}}`,
 			`unknown shot "blot"`},
 		{"unknown dev champion", "player/tuning.json", `{"dev_champion": "rook"}`, `dev_champion "rook"`},
@@ -449,7 +450,8 @@ func TestBadContentFailsTheBoot(t *testing.T) {
 		{"map that doesn't decode", "arena/open.level.json", `{"format": 2}`, "map open: level: format 2"},
 		{"map short of spawns", "player/tuning.json", `{"dev_spawns": [{"team": 0}, {"team": 0}]}`,
 			"map open: arena: team 0 has spawns for 1 of its 2 players"},
-		{"champion too big for a map", "player/tuning.json", `{"champions": {"rook": {"move_speed": 5, "radius": 60}}}`,
+		{"champion too big for a map", "player/tuning.json",
+			`{"champions": {"rook": {"move_speed": 5, "radius": 60, "max_hp": 100}}}`,
 			"map open: arena: the first spawn, at (-5, 0), has no room for a Body"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

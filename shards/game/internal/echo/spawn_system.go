@@ -17,13 +17,14 @@ import (
 )
 
 // bodyRow is a player Body an Echo shadows: identity (Player marks Body-only archetypes and gives the
-// PlayerID), champion (whose Echo it gets), team (copied onto the Echo for friendly-fire), and pose
-// (the Echo's spawn point + first recorded frame).
+// PlayerID), champion (whose Echo it gets), team (copied onto the Echo for friendly-fire), pose (the
+// Echo's spawn point + first recorded frame), and the Health its claim gave it, which the Echo takes.
 type bodyRow struct {
 	Player    playercomp.Player
 	Champion  playercomp.Champion
 	Team      team.Team
 	Transform physics2d.Transform2D
+	Health    combatcomp.Health
 }
 
 // echoRow is the Echo entity: identity + trail, the Health it carries, team and owner, the physics2d
@@ -46,7 +47,7 @@ type echoRow struct {
 
 // SpawnSystem (Update) gives a Body its one Echo on its BodyClaimed, which fires once per Body: no
 // resurrection (a dead Echo stays dead, across restore too) and no pre-death (no Echo burns down
-// before its player first moves).
+// before its player first moves). The Echo takes its Body's Health, so only the Echo takes damage.
 type SpawnSystem struct {
 	Tuning EchoTuning
 }
@@ -83,7 +84,8 @@ func spawnEcho(w *cardinal.World, tuning EchoTuning, body cardinal.Entity) {
 	e.Set(ref.Spawn{Serial: ref.Next(w)})
 	e.Set(component.Echo{PlayerID: playerID})
 	e.Set(hist)
-	e.Set(combatcomp.Health{HP: tuning.MaxHP, MaxHP: tuning.MaxHP})
+	e.Set(body.Get[combatcomp.Health]())
+	body.Remove[combatcomp.Health]()
 	e.Set(allegiance)
 	e.Set(team.Owner{Entity: body.ID()})
 	e.Set(pose)

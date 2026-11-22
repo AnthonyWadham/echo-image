@@ -98,7 +98,7 @@ func TestShotDamagesEnemyEcho(t *testing.T) {
 func TestKilledEchoLastsUntilTheShotReachesIt(t *testing.T) {
 	_, shot := primary(t)
 	w := cardinal.NewTestWorld(t, withContent(t, map[string]string{
-		"echo/tuning.json": fmt.Sprintf(`{"max_hp": %v}`, shot.Damage),
+		"player/tuning.json": fmt.Sprintf(`{"champions": {"starter": {"max_hp": %v}}}`, shot.Damage),
 	}))
 	alice, bob := claim(t, w)
 	moveFor(w, bob, 0, 1, ticks(0.5)) // off his Echo

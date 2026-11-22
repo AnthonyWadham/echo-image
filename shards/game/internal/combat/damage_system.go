@@ -20,9 +20,10 @@ type Damageable struct {
 }
 
 // DamageResolveSystem (Update, after every DamageIntent and HealIntent sender) is the only writer of
-// Health. It drains both queues. For each target it takes the tick's damage and heals, and writes HP
+// HP; Health is otherwise only given (a claimed Body's) and moved (to its Echo). It drains both queues. For each target it takes the tick's damage and heals, and writes HP
 // once: never above MaxHP, and at 0 or below the target dies: HP 0 and a component.Died, timed by the
-// hit that took it there. Overkill counts, so a small heal can't save a target from a much bigger hit.
+// hit that took it there. A Downable target goes down instead (component.Downed) and takes nothing
+// more. Overkill counts, so a small heal can't save a target from a much bigger hit.
 // Hits count in the order they land, ties in sorted order, since the order they were sent in can
 // change after a restore. O(I log I) for I intents.
 type DamageResolveSystem struct{}
@@ -37,14 +38,6 @@ func (s *DamageResolveSystem) Run(w *cardinal.World) {
 		c := changes[in.Target]
 		c.hits = append(c.hits, in)
 		changes[in.Target] = c
-
-		// Debug, not Info: this is the combat hot path (one line per damage event per tick). The
-		// client-facing signal for a hit belongs in an event sent with SendTo, not the server log.
-		w.Logger().Debug().
-			Uint32("target", uint32(in.Target)).
-			Uint32("credit", uint32(in.Credit)).
-			Float64("amount", in.Amount).
-			Msg("damage applied")
 	}
 	for _, in := range queue.Drain(w, compareHeal) {
 		c := changes[in.Target]
@@ -58,9 +51,19 @@ func (s *DamageResolveSystem) Run(w *cardinal.World) {
 			continue // target despawned this tick, or has no Health — nothing to apply
 		}
 		c, h := changes[id], target.Get[component.Health]()
+		if h.HP <= 0 {
+			continue // at 0 HP: nothing more lands
+		}
 		// It died when the first hit that left it at 0 or below landed, or at the tick's end with none.
 		hp, timed, until := h.HP+c.heal, false, 1.0
 		for _, hit := range c.hits {
+			// Debug, not Info: this is the combat hot path (one line per damage event per tick). The
+			// client-facing signal for a hit belongs in an event sent with SendTo, not the server log.
+			w.Logger().Debug().
+				Uint32("target", uint32(hit.Target)).
+				Uint32("credit", uint32(hit.Credit)).
+				Float64("amount", hit.Amount).
+				Msg("damage applied")
 			hp -= hit.Amount
 			if hp <= 0 && !timed {
 				timed, until = true, hit.Until
@@ -68,7 +71,11 @@ func (s *DamageResolveSystem) Run(w *cardinal.World) {
 		}
 		if hp <= 0 {
 			target.Set(component.Health{MaxHP: h.MaxHP})
-			w.EmitSystemEvent(component.Died{Target: id, Until: until})
+			if target.Has[component.Downable]() {
+				w.EmitSystemEvent(component.Downed{Target: id})
+			} else {
+				w.EmitSystemEvent(component.Died{Target: id, Until: until})
+			}
 			continue
 		}
 		target.Set(component.Health{HP: min(hp, h.MaxHP), MaxHP: h.MaxHP})

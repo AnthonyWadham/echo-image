@@ -82,6 +82,8 @@ const bodySync = (tick: number, ack = 0, bodies = [1]): BodySync => ({
   },
   Bodies: bodies.map((id) => ({
     ...{ EntityID: id, Serial: BigInt(id) + 10n, PlayerID: id, Nickname: `P${id}`, Champion: 'starter', Effects: [] },
+    HP: 0,
+    MaxHP: 0,
   })),
 })
 

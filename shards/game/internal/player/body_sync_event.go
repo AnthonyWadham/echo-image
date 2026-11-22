@@ -77,4 +77,6 @@ type BodyState struct {
 	Nickname string
 	Champion string                       // what it looks like: a client keys its visuals by champion ID
 	Effects  cardinal.Slice[status.Shown] // its effect kinds from the next tick on, for their visuals
+	HP       float64                      // its Health: 0 and 0 with none
+	MaxHP    float64
 }

@@ -94,6 +94,9 @@ func (c catalog) lineUp() error {
 			errs = append(errs, fmt.Errorf("champion %q's Echo has unknown area kind %q", id, def.Area))
 		}
 	}
+	if _, ok := c.effects.Kinds[c.movement.DeathEffect]; !ok {
+		errs = append(errs, fmt.Errorf("a Body's death_effect is unknown effect kind %q", c.movement.DeathEffect))
+	}
 	if _, ok := c.effects.Kinds[c.echoes.DeathEffect]; !ok {
 		errs = append(errs, fmt.Errorf("an Echo's death_effect is unknown effect kind %q", c.echoes.DeathEffect))
 	}

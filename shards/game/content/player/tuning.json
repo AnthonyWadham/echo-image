@@ -5,9 +5,10 @@
   "queue_step_seconds": 0.05,
   "queue_calm_seconds": 5,
   "champions": {
-    "starter": {"move_speed": 5.0, "radius": 0.5, "snap_seconds": 0.6, "fade_seconds": 0.1}
+    "starter": {"move_speed": 5.0, "radius": 0.5, "max_hp": 100, "snap_seconds": 0.6, "fade_seconds": 0.1}
   },
   "dev_champion": "starter",
+  "death_effect": "out",
   "dev_spawns": [
     {"nickname": "Player One", "team": 0},
     {"nickname": "Player Two", "team": 1}

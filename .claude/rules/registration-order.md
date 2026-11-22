@@ -11,12 +11,13 @@ paths:
 - **System events are same-tick and cleared at tick end**, so the **emitter must be registered
   before the reader**: `player.InputSystem` (emits `BodyClaimed`) before `echo.SpawnSystem`,
   `ability.CastSystem` (emits `AbilityCast`) before `ability.CastHookSystem`, and
-  `combat.DamageResolveSystem` (emits `Died`) before `echo.EliminationSystem`.
+  `combat.DamageResolveSystem` (emits `Died` and `Downed`) before `player.EliminationSystem` and
+  `echo.EliminationSystem`.
 - **An intent's senders register before its queue's drain,** so it lands the tick it's sent:
   `ability.CastHookSystem` (sends `LaunchIntent`) before `projectile.LaunchSystem`; every
   `DamageIntent` and `HealIntent` sender (`projectile.FlightSystem`, `area.AreaSystem`) before
   `combat.DamageResolveSystem`; and every `EffectIntent` sender (`ability.CastHookSystem`,
-  `echo.EliminationSystem`) before `effect.ResolveSystem`.
+  `player.EliminationSystem`, `echo.EliminationSystem`) before `effect.ResolveSystem`.
 - **`TestSendersRunBeforeTheirReceivers` checks both orders,** and that each queue has one drain, with
   `queuetest.CheckOrder`. It reads each system's own file, so write each send and emit as a literal (`T{…}`) or a conversion
   (`T(x)`), give each drain a compare that is a named func or a literal (its first parameter is the

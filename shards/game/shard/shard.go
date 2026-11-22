@@ -96,6 +96,7 @@ func RegisterWith(world *cardinal.World, fsys fs.FS, meters metric.MeterProvider
 	world.RegisterSystem(&combat.DamageResolveSystem{})
 
 	// Elimination (Update, after damage resolves, before effects).
+	world.RegisterSystem(&player.EliminationSystem{Tuning: c.movement})
 	world.RegisterSystem(&echo.EliminationSystem{Tuning: c.echoes})
 
 	// Effects (Update, after every EffectIntent sender and status reader).

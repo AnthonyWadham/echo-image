@@ -16,7 +16,7 @@ paths:
 - **Damage is deferred.** A damage source sends `DamageIntent`, and a heal `HealIntent`, to combat's
   queue (both in the `combat/component` leaf, so a source never imports combat's systems).
   `combat.DamageResolveSystem` (Update, registered *after* every sender) drains them and is the
-  **only** place `Health` changes.
+  **only** place HP changes. `Health` is otherwise only given (a claim) and moved (to an Echo).
   Sources today: `projectile.FlightSystem` (shot hits) and `area.AreaSystem` (anti-camp); no heals yet.
 - **HP stays between 0 and `MaxHP`.** For each target the resolver takes the tick's damage, then its
   heals, and writes HP once, never above `MaxHP`. Overkill counts, so a small heal can't save a target
@@ -26,10 +26,17 @@ paths:
 - **A death is timed.** Each `DamageIntent` says when in the tick it lands (`Until`: a shot's
   `flight.End.Until`, 1 for damage over the tick). At 0 or below the target dies: HP 0 and a `Died`
   with the time of the hit that took it there. `combat.DeathSystem` removes it after the syncs, so each
-  sync sends it once more.
-- **An Echo's death puts its player out for the round** (GDD §8). `echo.EliminationSystem` gives the
-  owner's Body the Echo tuning's `death_effect` (`out`) for `status.Forever` ticks. The cast gate's
-  `blocked_by` and a default shot rule read the `out` tag, so the player neither casts nor shields.
+  sync sends it once more. A `Downable` target (a Body) goes down instead: HP 0 and a `Downed`; it
+  stays and takes nothing more.
+- **A claimed Body carries its Health until its Echo takes it.** A claim gives a Body its champion's
+  `max_hp`, and enemy shots carry their payload to it. An unclaimed Body has none. `echo.SpawnSystem`
+  moves that Health to the Body's Echo the same tick, so in Echo a Body shields and only the Echo takes
+  damage.
+- **A player whose Health runs out is out for the round** (GDD §8). A Body that goes down gets the
+  player tuning's `death_effect` (`player.EliminationSystem`); an Echo's death gives its owner's Body
+  the Echo tuning's (`echo.EliminationSystem`). Both are `out`, for `status.Forever` ticks. The cast
+  gate's `blocked_by` and a default shot rule read the `out` tag, so the player neither casts nor
+  shields.
 - **Credit vs cause.** An intent's `Credit` is the Body credited with it (kills, lifesteal): the
   `team.Owner` of what dealt it. Its `Cause` is the cast that started it
   (`ability/component.Cause{Caster, CasterSerial, Ability, Tick, Seq}`, which `AbilityCast` embeds),

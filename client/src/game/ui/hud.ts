@@ -46,6 +46,9 @@ export class Hud {
   #lines(status: ShardStatus): string[] {
     const { player, echoes, abilities } = this.#from
     const lines = [this.#status(status), `States received: ${player.received}`]
+    for (const b of player.bodies.newest ?? []) {
+      if (b.MaxHP > 0) lines.push(`${b.Nickname} (P${b.PlayerID}): ${Math.round(b.HP)}/${Math.round(b.MaxHP)} HP`)
+    }
     for (const e of echoes.newest ?? []) {
       const hp = `${Math.round(e.HP)}/${Math.round(e.MaxHP)} HP`
       const team = player.targets.newest?.find((r) => r.Serial === e.Serial)?.Team

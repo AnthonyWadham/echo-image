@@ -23,10 +23,11 @@ shards/game/
       mover/  package mover      Box2D's geometric mover (walls stop a circle, it slides along them)
                                   and the landing rule: pure functions over *box2d.World, no Cardinal
                                   import. Game code, not a plugin: a game copies it and changes it
-    combat/   package combat      damage: damage_system.go (the one writer of Health), death_system.go
+    combat/   package combat      damage: damage_system.go (the one writer of HP), death_system.go
                                   (removes what died, after the syncs)
-      component/  package component   Health, DamageIntent, HealIntent, Died — combat's leaf; any damage or
-                                      heal source sends an intent without importing combat's systems
+      component/  package component   Health, Downable, DamageIntent, HealIntent, Died, Downed — combat's
+                                      leaf; any damage or heal source sends an intent without importing
+                                      combat's systems
     area/     package area        areas: area_system.go (each area acts on what overlaps its holder,
                                   by rules), tuning.go (area kinds), doc.go
       component/  package component   Area — area's leaf; a constructor gives its entity an area
@@ -36,7 +37,7 @@ shards/game/
                                   — no Cardinal import
     player/   package player      player Body: spawn_system.go (the one Body constructor),
                                   input_system.go, movement_system.go, input_command.go,
-                                  sync_system.go, tuning.go (champions)
+                                  elimination_system.go, sync_system.go, tuning.go (champions)
       component/  package component   Player, Champion, InputFrame + InputQueue (pkg/input bound to it), MoveSpeed,
                                       BodyClaimed — player's leaf
       motion/     package motion      how a Body moves each tick: Step (the server's move, and the
@@ -103,8 +104,9 @@ Current dependency direction (must stay acyclic, from `go list`, 2026-11-22): a 
 package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**, and any
 **`<feature>/component`** leaves it reads — never another feature's behavior package:
 - `player → {physics, interact, viewer, arena, pkg/history, pkg/input, pkg/levelstate, pkg/netsync,
-  pkg/ref, pkg/team, pkg/timestep, player/component, player/motion, ability/cast, ability/component,
-  combat/component, echo/component, effect/component, effect/status, projectile/component}`
+  pkg/queue, pkg/ref, pkg/team, pkg/timestep, player/component, player/motion, ability/cast,
+  ability/component, combat/component, echo/component, effect/component, effect/status,
+  projectile/component}`
 - `arena → {interact, pkg/level, physics/mover, player/motion}`
 - `ability → {viewer, pkg/netsync, pkg/queue, pkg/ref, pkg/team, ability/cast, ability/component,
   ability/hooks, effect/component, effect/status, player/component, projectile/component}`

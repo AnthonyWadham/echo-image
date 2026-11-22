@@ -66,6 +66,8 @@ const you: BodyState = {
   Nickname: 'P1',
   Champion: 'starter',
   Effects: [],
+  HP: 0,
+  MaxHP: 0,
 }
 const sync = (x: number): BodySync => ({
   Tick: 100n,

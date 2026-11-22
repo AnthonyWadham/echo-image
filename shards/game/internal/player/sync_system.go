@@ -65,6 +65,10 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 	next := w.TickHeight() + 1
 	for e := range w.Contains[syncRow]().Iter() {
 		p := e.Get[component.Player]()
+		var h combatcomp.Health
+		if e.Has[combatcomp.Health]() {
+			h = e.Get[combatcomp.Health]()
+		}
 		bodies.Add(e, netsync.Everyone, BodyState{
 			EntityID: uint32(e.ID()),
 			Serial:   e.Get[ref.Spawn]().Serial,
@@ -72,6 +76,8 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 			Nickname: p.Nickname,
 			Champion: e.Get[component.Champion]().ID,
 			Effects:  e.Get[effectcomp.Effects]().Shown(next),
+			HP:       h.HP,
+			MaxHP:    h.MaxHP,
 		})
 	}
 	shots := map[cardinal.EntityID][]ShotState{} // by the caster whose client predicts them

@@ -94,6 +94,8 @@ export interface BodyState {
   Nickname: string
   Champion: string // what it looks like: visuals key by champion ID
   Effects: ShownEffect[] // its effect kinds from the next tick on, for their visuals
+  HP: number // its Health: 0 and 0 with none
+  MaxHP: number
 }
 
 /** status.Shown: an effect kind as other screens see it. */

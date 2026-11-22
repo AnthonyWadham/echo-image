@@ -22,6 +22,7 @@ type MovementTuning struct {
 	Champions        map[string]ChampionDef `json:"champions"`    // by champion ID
 	DevChampion      string                 `json:"dev_champion"` // the champion DevSpawnSystem's Bodies play
 	DevSpawns        []DevSpawn             `json:"dev_spawns"`   // the Bodies DevSpawnSystem makes
+	DeathEffect      string                 `json:"death_effect"` // the effect kind a Body that goes down gets: out
 }
 
 // DevSpawn is a Body DevSpawnSystem makes at world init. Where it starts is the map's.
@@ -53,6 +54,7 @@ func (t MovementTuning) Radii() []float64 {
 type ChampionDef struct {
 	MoveSpeed float64 `json:"move_speed"` // world units per second at full input
 	Radius    float64 `json:"radius"`     // the Body's collider circle
+	MaxHP     float64 `json:"max_hp"`     // the Body's starting and most Health
 	// How its client draws a correction to its prediction: one longer than SnapSeconds of its move speed
 	// jumps, and a shorter one shrinks to 1/e in FadeSeconds. 0 draws every correction at once.
 	SnapSeconds float64 `json:"snap_seconds"`
@@ -100,9 +102,9 @@ func (t MovementTuning) Validate() error {
 			"echo_path_seconds >= 0, got %+v", physics.ServerTickRateHz, t)
 	}
 	for id, c := range t.Champions {
-		if c.MoveSpeed < 0 || c.Radius <= 0 || c.SnapSeconds < 0 || c.FadeSeconds < 0 {
-			return fmt.Errorf("movement_tuning: champion %q needs radius > 0, and move_speed, snap_seconds and "+
-				"fade_seconds >= 0, got %+v", id, c)
+		if c.MoveSpeed < 0 || c.Radius <= 0 || c.MaxHP <= 0 || c.SnapSeconds < 0 || c.FadeSeconds < 0 {
+			return fmt.Errorf("movement_tuning: champion %q needs radius and max_hp > 0, and move_speed, "+
+				"snap_seconds and fade_seconds >= 0, got %+v", id, c)
 		}
 	}
 	if _, ok := t.Champions[t.DevChampion]; !ok {

@@ -69,7 +69,7 @@ Update the matching file when we make a new decision.
 - **Shared sim code is deterministic:** no Cardinal import, FMA-free, never `math.Hypot`
   (`TestSharedCoreIsDeterministic`). → `movement.md`
 - **A change to state another feature owns is an intent to its owner's queue** (`pkg/queue`); only the
-  owner writes it (`combat.DamageResolveSystem` is the one writer of `Health`). → `owner-queues.md`, `collision.md`
+  owner writes it (`combat.DamageResolveSystem` is the one writer of HP). → `owner-queues.md`, `collision.md`
 - **Emitters register before readers, senders before drains; PostUpdate only reads; every receiver sorts
   by a full key** (`TestSendersRunBeforeTheirReceivers`). → `registration-order.md`
 - **Content is data:** one loader (`content.Load`), never another JSON loader; a champion, shot type or

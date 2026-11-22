@@ -10,6 +10,7 @@ import (
 	"echo_image/pkg/team"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/arena"
+	combatcomp "echo_image/shards/game/internal/combat/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
@@ -17,8 +18,9 @@ import (
 )
 
 // bodyRow is a player Body: identity, champion, team, owner (itself), input, speed, the physics2d trio,
-// its effect list, its cooldowns, and its history (the rows screens draw it from and shots meet it by).
-// Deliberately NO Health — the Body is invincible; Health lives on the Echo.
+// its effect list, its cooldowns, its history (the rows screens draw it from and shots meet it by), and
+// Downable: its Health, which claim gives it, goes down at 0 rather than dying (EliminationSystem puts
+// it out).
 type bodyRow struct {
 	Spawn     ref.Spawn
 	Player    component.Player
@@ -33,6 +35,7 @@ type bodyRow struct {
 	Effects   effectcomp.Effects
 	Abilities abilitycomp.Abilities
 	History   historyplugin.History
+	Downable  combatcomp.Downable
 }
 
 // DevSpawnSystem makes the dev roster's Bodies (content: dev_spawns) at world init, numbered from 1 in
@@ -72,8 +75,7 @@ func spawnBody(w *cardinal.World, tuning MovementTuning, champion string, id uin
 	b.Set(physics2d.Velocity2D{})
 	b.Set(historyplugin.History{Predicted: true})
 	// Manual: MovementSystem owns the pose and stops it at walls with Box2D's mover. Box2D itself never
-	// moves or blocks it. No Health component is set, which is what makes it invincible (never a combat
-	// damage target).
+	// moves or blocks it.
 	b.Set(physics.NewBody2D(physics2d.BodyTypeManual, physics2d.ColliderShape{
 		ShapeType:    physics2d.ShapeTypeCircle,
 		Radius:       def.Radius,

@@ -94,9 +94,12 @@ const bodySync: BodySync = {
     ],
   },
   Bodies: [
-    { EntityID: 1, Serial: 1n, PlayerID: 1, Nickname: 'Player One', Champion: 'starter', Effects: [] },
     {
-      ...{ EntityID: 2, Serial: 9007199254740993n, PlayerID: 2, Nickname: 'Échø ✦', Champion: 'rook' },
+      ...{ EntityID: 1, Serial: 1n, PlayerID: 1, Nickname: 'Player One', Champion: 'starter', Effects: [] },
+      ...{ HP: 62.5, MaxHP: 100 },
+    },
+    {
+      ...{ EntityID: 2, Serial: 9007199254740993n, PlayerID: 2, Nickname: 'Échø ✦', Champion: 'rook', HP: 0, MaxHP: 0 },
       Effects: [
         { Kind: 'out', End: 18446744073709551615n },
         { Kind: 'stun', End: 13n },

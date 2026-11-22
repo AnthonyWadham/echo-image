@@ -71,7 +71,8 @@ func TestWireFixtures(t *testing.T) {
 				EchoPath:   cardinal.SliceOf(physics2d.Vec2{X: -3.5, Y: 0.25}, physics2d.Vec2{X: -3.25, Y: 0.5}),
 			},
 			Bodies: cardinal.SliceOf(
-				player.BodyState{EntityID: 1, Serial: 1, PlayerID: 1, Nickname: "Player One", Champion: "starter"},
+				player.BodyState{EntityID: 1, Serial: 1, PlayerID: 1, Nickname: "Player One", Champion: "starter",
+					HP: 62.5, MaxHP: 100},
 				player.BodyState{EntityID: 2, Serial: 9007199254740993, PlayerID: 2, Nickname: "Échø ✦", Champion: "rook",
 					Effects: cardinal.SliceOf(status.Shown{Kind: "out", End: 18446744073709551615},
 						status.Shown{Kind: "stun", End: 13})},

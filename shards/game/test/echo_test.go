@@ -66,7 +66,8 @@ func TestYouStateHasYourEchosPath(t *testing.T) {
 // content: a champion whose Echo trails by 2 s).
 func TestEchoRetracesItsBody(t *testing.T) {
 	quick := withContent(t, map[string]string{
-		"player/tuning.json":  `{"champions": {"quick": {"move_speed": 5, "radius": 0.5}}, "dev_champion": "quick"}`,
+		"player/tuning.json": `{"champions": {"quick": {"move_speed": 5, "radius": 0.5, "max_hp": 100}},
+			"dev_champion": "quick"}`,
 		"ability/tuning.json": `{"kits": {"quick": ["bolt"]}}`,
 		"echo/tuning.json":    `{"champions": {"quick": {"delay_seconds": 2, "area": "anticamp"}}}`,
 	})
@@ -151,7 +152,8 @@ func TestEnemyBodyOnEchoDoesNotHurtIt(t *testing.T) {
 // A champion's Echo can have no anti-camp, or another area (test content: a champion with none).
 func TestChampionWithoutAntiCamp(t *testing.T) {
 	w := cardinal.NewTestWorld(t, withContent(t, map[string]string{
-		"player/tuning.json":  `{"champions": {"ghost": {"move_speed": 5, "radius": 0.5}}, "dev_champion": "ghost"}`,
+		"player/tuning.json": `{"champions": {"ghost": {"move_speed": 5, "radius": 0.5, "max_hp": 100}},
+			"dev_champion": "ghost"}`,
 		"ability/tuning.json": `{"kits": {"ghost": ["bolt"]}}`,
 		"echo/tuning.json":    `{"champions": {"ghost": {"delay_seconds": 5, "area": ""}}}`,
 	}))
@@ -182,5 +184,20 @@ func TestEchoDeathPutsItsPlayerOut(t *testing.T) {
 	ended := flyUntilEnded(t, w, "alice", ticks(5))
 	if len(ended) != 1 || ended[0].OnTarget {
 		t.Fatalf("bob's shot ended %+v, want it past her Body", ended)
+	}
+}
+
+// An Echo takes its Body's Health: once alice plays, her Body has none and her Echo has her champion's
+// max HP.
+func TestEchoTakesItsBodysHealth(t *testing.T) {
+	w, _, _ := duel(t)
+	tuning := tuningOf[player.MovementTuning](t)
+	want := tuning.Champions[tuning.DevChampion].MaxHP
+	mine := yourBody(t, bodiesFor(t, w, "alice"))
+	if mine.MaxHP != 0 {
+		t.Fatalf("alice's Body has %v/%v HP, want none", mine.HP, mine.MaxHP)
+	}
+	if e := echoOf(t, w, "alice", mine); e.HP != want || e.MaxHP != want {
+		t.Fatalf("alice's Echo has %v/%v HP, want her champion's %v", e.HP, e.MaxHP, want)
 	}
 }

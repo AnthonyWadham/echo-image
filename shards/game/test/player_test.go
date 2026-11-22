@@ -6,6 +6,7 @@ import (
 	"echo_image/pkg/level"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability"
+	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/echo"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/effect/status"
@@ -383,6 +384,7 @@ func TestBodyHasItsChampionsNumbers(t *testing.T) {
 	w, _, _ := duel(t)
 	tuning := tuningOf[player.MovementTuning](t)
 	want := tuning.Champions[tuning.DevChampion]
+	want.MaxHP = 0 // HP isn't in got: TestEchoTakesItsBodysHealth checks it
 	s := bodiesFor(t, w, "alice")
 	if got := (player.ChampionDef{MoveSpeed: s.You.MoveSpeed, Radius: radiusOf(w, yourBody(t, s)),
 		SnapSeconds: s.You.SnapSeconds, FadeSeconds: s.You.FadeSeconds}); got != want {
@@ -450,5 +452,56 @@ func TestBodySyncNamesTheLiveMap(t *testing.T) {
 	claim(t, w)
 	if got := bodiesFor(t, w, "alice").MapID; got != "copy" {
 		t.Fatalf("body_sync names map %q, want copy", got)
+	}
+}
+
+// A Body with Health takes an enemy's shot. At 0 HP it goes down, not dead: it stays, out, and takes
+// nothing more. In Echo an Echo takes a claimed Body's Health, so the test gives dave's unclaimed Body
+// the Health a claim would.
+func TestABodyGoesDownAndOutAtZeroHP(t *testing.T) {
+	fx := &emitter{}
+	w := cardinal.NewTestWorld(t, withEmitter(withFiles(twoVsTwo(t)), fx))
+	alice, _ := claim(t, w)
+	_, shot := primary(t)
+	tuning := tuningOf[player.MovementTuning](t)
+	hp := tuning.Champions[tuning.DevChampion].MaxHP
+	daves := func() player.BodyState {
+		for b := range bodiesFor(t, w, "alice").Bodies.Values() {
+			if b.PlayerID == 4 {
+				return b
+			}
+		}
+		t.Fatal("dave's Body is gone")
+		return player.BodyState{}
+	}
+	if got := daves(); got.MaxHP != 0 {
+		t.Fatalf("dave's unclaimed Body has %v/%v HP, want none until a claim gives it", got.HP, got.MaxHP)
+	}
+	dave := cardinal.EntityID(daves().EntityID)
+	fx.pending = append(fx.pending, func(w *cardinal.World) {
+		w.Entity(dave).Set(combatcomp.Health{HP: hp, MaxHP: hp})
+	})
+	w.Tick()
+	alice.fire(1, 0)
+	flyFor(w, ticks(1))
+	if got := daves().HP; got != hp-shot.Damage {
+		t.Fatalf("dave's Body has %v HP after alice's shot, want %v", got, hp-shot.Damage)
+	}
+
+	send(fx, combatcomp.DamageIntent{Target: dave, Amount: hp})
+	w.Tick()
+	downed := func(d combatcomp.Downed) bool { return d.Target == dave }
+	died := func(d combatcomp.Died) bool { return d.Target == dave }
+	if !slices.ContainsFunc(w.Emitted[combatcomp.Downed](), downed) ||
+		slices.ContainsFunc(w.Emitted[combatcomp.Died](), died) {
+		t.Fatal("dave's Body didn't go down, or it died")
+	}
+	send(fx, combatcomp.DamageIntent{Target: dave, Amount: 1})
+	w.Tick()
+	out := func(s status.Shown) bool { return s.Kind == "out" }
+	d := daves()
+	again := len(w.Emitted[combatcomp.Downed]())
+	if d.HP != 0 || !slices.ContainsFunc(slices.Collect(d.Effects.Values()), out) || again != 0 {
+		t.Fatalf("dave's Body is %+v and went down %d more times, want it at 0 HP, out, and down once", d, again)
 	}
 }

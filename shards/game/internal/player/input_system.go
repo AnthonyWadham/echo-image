@@ -7,6 +7,7 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
 	"echo_image/pkg/input"
+	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/player/component"
 )
 
@@ -60,7 +61,7 @@ func (s *InputSystem) receive(w *cardinal.World, bodies cardinal.Search) {
 			}
 			continue
 		}
-		body, ok := index.resolve(w, player)
+		body, ok := index.resolve(w, player, s.Tuning)
 		if !ok {
 			w.Logger().Warn().Str("player", player).Msg("input: no free player Body to control")
 			continue
@@ -120,7 +121,7 @@ func indexBodies(bodies cardinal.Search) *bodyIndex {
 }
 
 // resolve returns player's Body, claiming a free one on their first command.
-func (ix *bodyIndex) resolve(w *cardinal.World, player string) (cardinal.Entity, bool) {
+func (ix *bodyIndex) resolve(w *cardinal.World, player string, tuning MovementTuning) (cardinal.Entity, bool) {
 	if e, ok := ix.owned[player]; ok {
 		return e, true
 	}
@@ -130,16 +131,18 @@ func (ix *bodyIndex) resolve(w *cardinal.World, player string) (cardinal.Entity,
 	e := ix.free[0]
 	ix.free = ix.free[1:]
 	ix.owned[player] = e
-	claim(w, e, player)
+	claim(w, e, player, tuning)
 	return e, true
 }
 
-// claim makes player the Body's owner and emits BodyClaimed. A Body is claimed once (Persona is never
-// cleared), so it is set up once.
-func claim(w *cardinal.World, e cardinal.Entity, player string) {
+// claim makes player the Body's owner, gives it its champion's Health, and emits BodyClaimed. A Body is
+// claimed once (Persona is never cleared), so it is set up once, and an unclaimed Body takes no damage.
+func claim(w *cardinal.World, e cardinal.Entity, player string, tuning MovementTuning) {
 	p := e.Get[component.Player]()
 	p.Persona = player
 	e.Set(p)
+	hp := tuning.Champions[e.Get[component.Champion]().ID].MaxHP
+	e.Set(combatcomp.Health{HP: hp, MaxHP: hp})
 	w.EmitSystemEvent(component.BodyClaimed{Body: e.ID()})
 	w.Logger().Info().Str("player", player).Uint32("id", p.ID).Msg("player Body claimed")
 }

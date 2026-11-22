@@ -1818,13 +1818,13 @@
    "edits": [
     {
      "file": "shards/game/internal/player/input_system.go",
-     "old": "\t\tbody, ok := index.resolve(w, player)\n\t\tif !ok {\n\t\t\tw.Logger().Warn().Str(\"player\", player).Msg(\"input: no free player Body to control\")\n\t\t\tcontinue\n\t\t}\n",
+     "old": "\t\tbody, ok := index.resolve(w, player, s.Tuning)\n\t\tif !ok {\n\t\t\tw.Logger().Warn().Str(\"player\", player).Msg(\"input: no free player Body to control\")\n\t\t\tcontinue\n\t\t}\n",
      "new": ""
     },
     {
      "file": "shards/game/internal/player/input_system.go",
      "old": "\t\tif cmd.Payload.Frames.Len() > limit {",
-     "new": "\t\tbody, ok := index.resolve(w, player)\n\t\tif !ok {\n\t\t\tcontinue\n\t\t}\n\t\tif cmd.Payload.Frames.Len() > limit {"
+     "new": "\t\tbody, ok := index.resolve(w, player, s.Tuning)\n\t\tif !ok {\n\t\t\tcontinue\n\t\t}\n\t\tif cmd.Payload.Frames.Len() > limit {"
     }
    ]
   },
@@ -5174,13 +5174,13 @@
   },
   {
    "id": "QU-R3",
-   "breaks": "elimination reads deaths before combat emits them",
+   "breaks": "elimination reads deaths and downs before combat emits them",
    "check": "order",
    "edits": [
     {
      "file": "shards/game/shard/shard.go",
-     "old": "\t// Combat (Update, after every DamageIntent and HealIntent sender).\n\tworld.RegisterSystem(&combat.DamageResolveSystem{})\n\n\t// Elimination (Update, after damage resolves, before effects).\n\tworld.RegisterSystem(&echo.EliminationSystem{Tuning: c.echoes})\n\n",
-     "new": "\t// Elimination (Update, after damage resolves, before effects).\n\tworld.RegisterSystem(&echo.EliminationSystem{Tuning: c.echoes})\n\n\t// Combat (Update, after every DamageIntent and HealIntent sender).\n\tworld.RegisterSystem(&combat.DamageResolveSystem{})\n\n"
+     "old": "\t// Combat (Update, after every DamageIntent and HealIntent sender).\n\tworld.RegisterSystem(&combat.DamageResolveSystem{})\n\n\t// Elimination (Update, after damage resolves, before effects).\n\tworld.RegisterSystem(&player.EliminationSystem{Tuning: c.movement})\n\tworld.RegisterSystem(&echo.EliminationSystem{Tuning: c.echoes})\n\n",
+     "new": "\t// Elimination (Update, after damage resolves, before effects).\n\tworld.RegisterSystem(&player.EliminationSystem{Tuning: c.movement})\n\tworld.RegisterSystem(&echo.EliminationSystem{Tuning: c.echoes})\n\n\t// Combat (Update, after every DamageIntent and HealIntent sender).\n\tworld.RegisterSystem(&combat.DamageResolveSystem{})\n\n"
     }
    ]
   },
@@ -5229,6 +5229,126 @@
      "file": "shards/game/internal/player/tuning.go",
      "old": "timestep.Ticks(t.InputTimeoutSeconds) < 1",
      "new": "t.TimeoutTicks() < 1"
+    }
+   ]
+  },
+  {
+   "id": "7A-B1",
+   "breaks": "a claim gives a Body no HP",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/internal/player/input_system.go",
+     "old": "hp := tuning.Champions[e.Get[component.Champion]().ID].MaxHP",
+     "new": "hp := 0.0"
+    }
+   ]
+  },
+  {
+   "id": "7A-D1",
+   "breaks": "a Downable target dies and is removed",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/internal/combat/damage_system.go",
+     "old": "if target.Has[component.Downable]() {",
+     "new": "if false {"
+    }
+   ]
+  },
+  {
+   "id": "7A-D2",
+   "breaks": "a downed target takes more damage and goes down again",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/internal/combat/damage_system.go",
+     "old": "\t\tif h.HP <= 0 {\n\t\t\tcontinue // at 0 HP: nothing more lands\n\t\t}\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "7A-E1",
+   "breaks": "a Body that goes down isn't put out",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/internal/player/elimination_system.go",
+     "old": "slices.SortedFunc(w.SystemEvents[combatcomp.Downed](), byTarget) {",
+     "new": "slices.SortedFunc(w.SystemEvents[combatcomp.Downed](), byTarget)[:0] {"
+    }
+   ]
+  },
+  {
+   "id": "7A-M1",
+   "breaks": "a Body keeps its Health beside its Echo",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/internal/echo/spawn_system.go",
+     "old": "\tbody.Remove[combatcomp.Health]()\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "7A-P1",
+   "breaks": "enemy shots don't hurt a Body",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/content/projectile/tuning.json",
+     "old": "    {\"kinds\": [\"body\"], \"relations\": [\"enemy\"], \"do\": \"stop\", \"payload\": true},\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "7A-S1",
+   "breaks": "body_sync sends no Body HP",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/internal/player/sync_system.go",
+     "old": "\t\t\tHP:       h.HP,\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "7A-C1",
+   "breaks": "a Body's death_effect may name no effect kind",
+   "check": "boot",
+   "edits": [
+    {
+     "file": "shards/game/shard/catalog.go",
+     "old": "if _, ok := c.effects.Kinds[c.movement.DeathEffect]; !ok {",
+     "new": "if _, ok := c.effects.Kinds[c.movement.DeathEffect]; false && !ok {"
+    }
+   ]
+  },
+  {
+   "id": "7A-C2",
+   "breaks": "a champion may have no HP",
+   "check": "boot",
+   "edits": [
+    {
+     "file": "shards/game/internal/player/tuning.go",
+     "old": "c.Radius <= 0 || c.MaxHP <= 0 ||",
+     "new": "c.Radius <= 0 ||"
+    }
+   ]
+  },
+  {
+   "id": "7A-U1",
+   "breaks": "an unclaimed Body has Health, so it can be shot down before its player joins",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/internal/player/spawn_system.go",
+     "old": "\tb.Set(component.MoveSpeed{Value: def.MoveSpeed})\n",
+     "new": "\tb.Set(component.MoveSpeed{Value: def.MoveSpeed})\n\tb.Set(combatcomp.Health{HP: def.MaxHP, MaxHP: def.MaxHP})\n"
     }
    ]
   }

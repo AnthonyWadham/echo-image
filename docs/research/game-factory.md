@@ -335,6 +335,14 @@ The other "Echo" hits in base packages (history, viewer, effect, flight, area) a
 | 7c. Cut the starter | A script copies Echo without the echo feature (server, content, client). `check.sh` builds the cut and runs its tests at 20 and 60 Hz. Tests that need an Echo move to `echo_test.go`. | No | The cut has its own client. |
 | 7d. Proof run | An agent builds a small game from the cut. Examples (step 6) and skill text are added only where it goes wrong. | | |
 
+**7a built (2026-11-22), with decision 1a.**
+- Combat has `Downable` and `Downed`. A `Downable` target at 0 HP goes down and stays, and takes nothing more. Anything else still dies.
+- The Body spawns `Downable`, and a claim gives it its champion's `max_hp`; an unclaimed Body has no Health. `player.EliminationSystem` puts a downed Body out.
+- Enemy shots carry their payload to Bodies.
+- `echo.SpawnSystem` moves the Body's `Health` to its Echo, so Echo plays as before.
+- `BodyState` sends HP, and the HUD lists it.
+- Needs world purge.
+
 ### Decisions, one per slice
 
 1. **7a: what a dying base Body does.**

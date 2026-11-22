@@ -498,8 +498,8 @@ func TestRandomPlayIsPredicted(t *testing.T) {
 
 var recorded = map[string]string{
 	"player/tuning.json": `{"input_buffer_seconds": 0.5, "input_timeout_seconds": 0.5, "echo_path_seconds": 0.5,
-		"champions": {"starter": {"move_speed": 5.0, "radius": 0.5}}}`,
-	"echo/tuning.json": `{"max_hp": 100, "hit_radius": 0.5, "death_effect": "out",
+		"champions": {"starter": {"move_speed": 5.0, "radius": 0.5, "max_hp": 100}}}`,
+	"echo/tuning.json": `{"hit_radius": 0.5, "death_effect": "out",
 		"champions": {"starter": {"delay_seconds": 1, "area": "anticamp"}}}`,
 	"area/tuning.json": `{"kinds": {"anticamp": {"rules": [
 		{"kinds": ["body"], "relations": ["own"], "to": "self", "damage_per_second": 25}]}}}`,
