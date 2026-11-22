@@ -5,6 +5,8 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	"echo_image/pkg/levelstate"
+	"echo_image/pkg/ref"
+	"echo_image/pkg/team"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/arena"
 	effectcomp "echo_image/shards/game/internal/effect/component"
@@ -12,8 +14,6 @@ import (
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player/component"
-	"echo_image/shards/game/internal/ref"
-	"echo_image/shards/game/internal/team"
 )
 
 // bodyRow is a player Body: identity, champion, team, owner (itself), input, speed, the physics2d trio,
@@ -66,7 +66,7 @@ func spawnBody(w *cardinal.World, tuning MovementTuning, champion string, id uin
 	b.Set(component.Player{ID: id, Nickname: nickname})
 	b.Set(component.Champion{ID: champion})
 	b.Set(team.Team{ID: teamID})
-	b.Set(team.Owner{Body: b.ID()})
+	b.Set(team.Owner{Entity: b.ID()})
 	b.Set(component.MoveSpeed{Value: def.MoveSpeed})
 	b.Set(physics2d.Transform2D{Position: pos})
 	b.Set(physics2d.Velocity2D{})

@@ -3,8 +3,8 @@ package hooks
 import (
 	"errors"
 
+	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/effect/status"
-	"echo_image/shards/game/internal/physics/timestep"
 )
 
 type dashParams struct {

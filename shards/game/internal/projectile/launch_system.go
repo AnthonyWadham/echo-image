@@ -8,10 +8,10 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	"echo_image/pkg/queue"
+	"echo_image/pkg/ref"
+	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/projectile/component"
 	"echo_image/shards/game/internal/projectile/flight"
-	"echo_image/shards/game/internal/ref"
-	"echo_image/shards/game/internal/team"
 )
 
 // projectileRow is a shot in flight.
@@ -60,7 +60,7 @@ func launch(w *cardinal.World, in component.LaunchIntent, def flight.Shot) {
 		Remaining: f.Remaining,
 	})
 	e.Set(team.Team{ID: in.Team})
-	e.Set(team.Owner{Body: in.Owner})
+	e.Set(team.Owner{Entity: in.Owner})
 	e.Set(physics2d.Transform2D{Position: physics2d.Vec2(f.Pos)})
 }
 

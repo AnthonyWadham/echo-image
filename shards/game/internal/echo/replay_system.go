@@ -4,9 +4,9 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/echo/component"
 	playercomp "echo_image/shards/game/internal/player/component"
-	"echo_image/shards/game/internal/team"
 )
 
 // replayRow is an Echo we drive: its identity + trail, and the Transform the replay writes each tick.
@@ -37,7 +37,7 @@ type ReplaySystem struct{}
 func (s *ReplaySystem) Run(w *cardinal.World) {
 	bodies := w.Contains[ownerPoseRow]()
 	for r := range w.Contains[replayRow]().Iter() {
-		body, err := bodies.GetByID(r.Get[team.Owner]().Body)
+		body, err := bodies.GetByID(r.Get[team.Owner]().Entity)
 		if err != nil {
 			continue // owner Body gone
 		}

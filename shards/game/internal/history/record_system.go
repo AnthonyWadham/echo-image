@@ -8,12 +8,12 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	"echo_image/pkg/team"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/history/component"
 	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/interact"
-	"echo_image/shards/game/internal/team"
 )
 
 // recordRow is a thing that keeps its history.

@@ -7,7 +7,8 @@ paths:
   - "shards/game/internal/echo/**"
   - "shards/game/internal/physics/**"
   - "shards/game/internal/interact/**"
-  - "shards/game/internal/team/**"
+  - "pkg/interact/**"
+  - "pkg/team/**"
 ---
 
 # Collision handling: deferred intents, rule-driven shots, per-feature contact reactions

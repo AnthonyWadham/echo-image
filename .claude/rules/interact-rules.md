@@ -1,6 +1,7 @@
 ---
 paths:
   - "shards/game/internal/interact/**"
+  - "pkg/interact/**"
   - "shards/game/internal/projectile/**"
   - "shards/game/internal/area/**"
   - "shards/game/internal/effect/**"

@@ -1,12 +1,12 @@
 package test
 
 import (
+	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/ability"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	playercomp "echo_image/shards/game/internal/player/component"
 	projectilecomp "echo_image/shards/game/internal/projectile/component"
-	"echo_image/shards/game/internal/team"
 	"fmt"
 	"math"
 	"testing"
@@ -226,7 +226,7 @@ func TestAnyCasterCastsEveryAbility(t *testing.T) {
 			for e := range w.Contains[shotRow]().Iter() {
 				if p := e.Get[projectilecomp.Projectile](); p.Cause == cause {
 					sent++
-					owner, side := e.Get[team.Owner]().Body, e.Get[team.Team]().ID
+					owner, side := e.Get[team.Owner]().Entity, e.Get[team.Team]().ID
 					if owner != cardinal.EntityID(body.EntityID) || side != body.Team || p.Prev != from {
 						t.Errorf("%s cast by her %s: a shot from %v for %d on team %d, want it from %v for her Body %d",
 							id, caster, p.Prev, owner, side, from, body.EntityID)

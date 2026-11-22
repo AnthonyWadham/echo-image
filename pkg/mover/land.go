@@ -15,10 +15,13 @@ const LandReach = 6.0
 const LandStep = 0.25
 
 // landGrid is every grid offset within LandReach, nearest first, ties in a fixed order. Built once.
-var landGrid = func() []box2d.Vec2 {
+var landGrid = func() []box2d.Vec2 { //nolint:gochecknoglobals // built once, read only
 	const n = int(LandReach / LandStep)
+
 	type cell struct{ i, j int }
+
 	var cells []cell
+
 	for i := -n; i <= n; i++ {
 		for j := -n; j <= n; j++ {
 			if i*i+j*j <= n*n {
@@ -26,13 +29,16 @@ var landGrid = func() []box2d.Vec2 {
 			}
 		}
 	}
+
 	slices.SortFunc(cells, func(a, b cell) int {
 		return cmp.Or(cmp.Compare(a.i*a.i+a.j*a.j, b.i*b.i+b.j*b.j), cmp.Compare(a.i, b.i), cmp.Compare(a.j, b.j))
 	})
+
 	grid := make([]box2d.Vec2, len(cells))
 	for k, c := range cells {
 		grid[k] = box2d.Vec2{X: float64(c.i) * LandStep, Y: float64(c.j) * LandStep}
 	}
+
 	return grid
 }()
 
@@ -52,16 +58,17 @@ func Land(world *box2d.World, circle box2d.Circle, filter, edge box2d.QueryFilte
 	})
 }
 
-// LandWhere is Land with clear saying where the circle fits, for a caller that already has those answers.
-func LandWhere(world *box2d.World, center box2d.Vec2, edge box2d.QueryFilter, clear func(box2d.Vec2) bool) (
+// LandWhere is Land with fits saying where the circle fits, for a caller that already has those answers.
+func LandWhere(world *box2d.World, center box2d.Vec2, edge box2d.QueryFilter, fits func(box2d.Vec2) bool) (
 	box2d.Vec2, bool,
 ) {
 	for _, step := range landGrid {
 		p := box2d.Vec2{X: center.X + step.X, Y: center.Y + step.Y}
-		if clear(p) && !crosses(world, center, step, edge) {
+		if fits(p) && !crosses(world, center, step, edge) {
 			return p, true
 		}
 	}
+
 	return center, false
 }
 
@@ -69,19 +76,23 @@ func LandWhere(world *box2d.World, center box2d.Vec2, edge box2d.QueryFilter, cl
 func Overlaps(world *box2d.World, center box2d.Vec2, radius float64, filter box2d.QueryFilter) bool {
 	proxy := box2d.MakeProxy([]box2d.Vec2{center}, 1, radius)
 	hit := false
+
 	world.OverlapShape(&proxy, filter, func(box2d.ShapeID, any) bool {
 		hit = true
 		return false // one is enough
 	}, nil)
+
 	return hit
 }
 
 // crosses reports whether the segment from origin along translation touches a shape filter accepts.
 func crosses(world *box2d.World, origin, translation box2d.Vec2, filter box2d.QueryFilter) bool {
 	hit := false
+
 	world.CastRay(origin, translation, filter, func(box2d.ShapeID, box2d.Vec2, box2d.Vec2, float64, any) float64 {
 		hit = true
 		return 0 // one is enough
 	}, nil)
+
 	return hit
 }

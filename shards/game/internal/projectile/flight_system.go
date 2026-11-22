@@ -7,13 +7,13 @@ import (
 
 	"echo_image/pkg/levelstate"
 	"echo_image/pkg/queue"
+	"echo_image/pkg/ref"
+	"echo_image/pkg/team"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/projectile/component"
 	"echo_image/shards/game/internal/projectile/flight"
-	"echo_image/shards/game/internal/ref"
-	"echo_image/shards/game/internal/team"
 )
 
 // FlightSystem (Update, after LaunchSystem, before combat.DamageResolveSystem) moves every shot one
@@ -77,7 +77,7 @@ func fly(w *cardinal.World, world *box2d.World, tuning ProjectileTuning, scene *
 	}
 	if end.Hit.Meet.Payload {
 		queue.Send(w, combatcomp.DamageIntent{
-			Target: cardinal.EntityID(end.Hit.Target), Credit: shot.Get[team.Owner]().Body, Cause: p.Cause,
+			Target: cardinal.EntityID(end.Hit.Target), Credit: shot.Get[team.Owner]().Entity, Cause: p.Cause,
 			Amount: p.Damage, Until: end.Until,
 		})
 	}

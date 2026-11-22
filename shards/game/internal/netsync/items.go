@@ -3,7 +3,7 @@ package netsync
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
-	"echo_image/shards/game/internal/team"
+	"echo_image/pkg/team"
 )
 
 // Audience is who may receive an entity's state.

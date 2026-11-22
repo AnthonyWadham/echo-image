@@ -6,8 +6,8 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
+	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/interact"
-	"echo_image/shards/game/internal/physics/timestep"
 )
 
 // A target at a view is drawn as the client draws it: its newer row, partway from its older one. One

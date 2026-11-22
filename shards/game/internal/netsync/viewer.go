@@ -3,8 +3,8 @@ package netsync
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	"echo_image/pkg/team"
 	playercomp "echo_image/shards/game/internal/player/component"
-	"echo_image/shards/game/internal/team"
 )
 
 // Viewer is a player who controls a Body, and so receives game state each tick.

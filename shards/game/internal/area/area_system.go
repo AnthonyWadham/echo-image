@@ -6,12 +6,12 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	"echo_image/pkg/queue"
+	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/area/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
-	"echo_image/shards/game/internal/team"
 )
 
 // areaRow is an entity with an area: its pose and shape, and the side it acts for. A neutral holder (a

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/effect/status"
-	"echo_image/shards/game/internal/physics/timestep"
 )
 
 // A bad hook name, an unknown param or a bad value fails the bind, so bad content fails the boot.

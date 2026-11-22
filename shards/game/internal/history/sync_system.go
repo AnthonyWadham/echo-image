@@ -3,9 +3,9 @@ package history
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	"echo_image/pkg/ref"
 	"echo_image/shards/game/internal/history/component"
 	"echo_image/shards/game/internal/netsync"
-	"echo_image/shards/game/internal/ref"
 )
 
 // syncRow is a recorded thing players may be sent.

@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/ability/hooks"
 	"echo_image/shards/game/internal/interact"
-	"echo_image/shards/game/internal/physics/timestep"
 )
 
 // Tuning is the ability rows, loaded from content/ability/tuning.json: the kits, how each ability is

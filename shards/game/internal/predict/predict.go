@@ -19,6 +19,7 @@ import (
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
 	"echo_image/pkg/level"
+	"echo_image/pkg/timestep"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability/cast"
 	"echo_image/shards/game/internal/ability/hooks"
@@ -26,7 +27,6 @@ import (
 	"echo_image/shards/game/internal/effect/status"
 	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/interact"
-	"echo_image/shards/game/internal/physics/timestep"
 	"echo_image/shards/game/internal/player/motion"
 	"echo_image/shards/game/internal/projectile/flight"
 )

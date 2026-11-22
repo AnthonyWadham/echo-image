@@ -3,11 +3,11 @@ package echo
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	"echo_image/pkg/ref"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/echo/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/netsync"
-	"echo_image/shards/game/internal/ref"
 )
 
 // syncRow is what players see of an Echo beyond its row.

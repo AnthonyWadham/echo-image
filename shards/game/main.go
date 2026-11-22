@@ -3,8 +3,8 @@ package main
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/physics"
-	"echo_image/shards/game/internal/physics/timestep"
 	"echo_image/shards/game/shard"
 )
 

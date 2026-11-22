@@ -8,6 +8,8 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	echoimage "echo_image"
+	"echo_image/pkg/ref"
+	"echo_image/pkg/team"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability"
 	"echo_image/shards/game/internal/area"
@@ -19,8 +21,6 @@ import (
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player"
 	"echo_image/shards/game/internal/projectile"
-	"echo_image/shards/game/internal/ref"
-	"echo_image/shards/game/internal/team"
 )
 
 // Register installs the plugins, game types and systems.

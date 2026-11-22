@@ -1,6 +1,6 @@
 // Package past is the Cardinal-free core of lag compensation: a thing's row, the view rule that draws
 // and judges it, and the window a view may lag. The shard and the client predictor (internal/predict)
-// run the same code. It imports only box2d, interact, physics/timestep and the standard library, so it
+// run the same code. It imports only box2d, interact, pkg/timestep and the standard library, so it
 // builds for wasm.
 package past
 

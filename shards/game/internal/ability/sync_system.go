@@ -3,10 +3,10 @@ package ability
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/netsync"
 	playercomp "echo_image/shards/game/internal/player/component"
-	"echo_image/shards/game/internal/team"
 )
 
 // syncRow is a kit allies see.

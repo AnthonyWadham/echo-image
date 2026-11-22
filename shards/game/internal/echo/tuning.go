@@ -3,8 +3,8 @@ package echo
 import (
 	"fmt"
 
+	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/physics"
-	"echo_image/shards/game/internal/physics/timestep"
 )
 
 // EchoTuning is data-driven Echo config, loaded once at boot from content/echo/tuning.json. Each

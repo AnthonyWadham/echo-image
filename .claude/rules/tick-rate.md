@@ -11,7 +11,7 @@ time — never how fast the game plays or how hard anything hits. A build at 60 
 game* as one at 20 Hz, just smoother: exact on open ground and along straight walls; a Body rounding a
 corner or a pillar differs by its sampling, a few cm. Every system honors this:
 - **Rates are per-second, scaled by `dt` at the point of use.** `dt = 1 / physics.ServerTickRateHz`
-  (`physics/timestep`, which the client predictor shares).
+  (`pkg/timestep`, which the client predictor shares).
   Never bake a per-*tick* constant. A damage-over-time of 25/s is `25 * dt` this tick, not a hardcoded
   `1.25`. Movement already complies: `Velocity2D` is world-units-per-*second* and
   `player.MovementSystem` moves a Body by `velocity * dt`, so units/second is constant across tick

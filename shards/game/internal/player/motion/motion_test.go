@@ -6,9 +6,9 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
+	"echo_image/pkg/mover"
 	"echo_image/shards/game/internal/effect/status"
 	"echo_image/shards/game/internal/interact"
-	"echo_image/shards/game/internal/physics/mover"
 	"echo_image/shards/game/internal/player/motion"
 )
 

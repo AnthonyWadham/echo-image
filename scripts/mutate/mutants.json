@@ -1516,7 +1516,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/ref/ref.go",
+     "file": "pkg/ref/ref.go",
      "old": "n := e.Get[serials]().Last + 1",
      "new": "n := e.Get[serials]().Last"
     }
@@ -1570,7 +1570,7 @@
     },
     {
      "file": "shards/game/internal/projectile/flight_system.go",
-     "old": "\t\"echo_image/shards/game/internal/ref\"\n",
+     "old": "\t\"echo_image/pkg/ref\"\n",
      "new": ""
     }
    ]
@@ -2204,7 +2204,7 @@
    "check": "go60",
    "edits": [
     {
-     "file": "shards/game/internal/physics/timestep/timestep.go",
+     "file": "pkg/timestep/timestep.go",
      "old": "return int(math.Round(seconds * float64(Rate)))",
      "new": "return int(math.Round(seconds * 20))"
     }
@@ -2802,7 +2802,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/physics/mover/mover.go",
+     "file": "pkg/mover/mover.go",
      "old": "if box2d.LengthSquared(step) < minStep*minStep && (len(planes) > 0 || fraction >= 1) {",
      "new": "if box2d.LengthSquared(step) < minStep*minStep {"
     }
@@ -3280,7 +3280,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/physics/mover/mover.go",
+     "file": "pkg/mover/mover.go",
      "old": "world.ShapeType(shape) == box2d.ChainSegmentShape && !chainPlane(world, shape, center, circle.Radius)",
      "new": "false"
     }
@@ -3292,7 +3292,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/physics/mover/mover.go",
+     "file": "pkg/mover/mover.go",
      "old": "circle := box2d.Circle{Center: center, Radius: radius}",
      "new": "circle := box2d.Circle{Center: center}"
     }
@@ -3304,7 +3304,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/physics/mover/mover.go",
+     "file": "pkg/mover/mover.go",
      "old": "world.BodyTransform(world.ShapeBody(shape)), &circle,",
      "new": "box2d.TransformIdentity, &circle,"
     }
@@ -4256,8 +4256,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/physics/mover/land.go",
-     "old": "\t\tif clear(p) && !crosses(",
+     "file": "pkg/mover/land.go",
+     "old": "\t\tif fits(p) && !crosses(",
      "new": "\t\tif true && !crosses("
     }
    ]

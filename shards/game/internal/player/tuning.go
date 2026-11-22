@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"slices"
 
+	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/physics"
-	"echo_image/shards/game/internal/physics/timestep"
 )
 
 // MovementTuning is data-driven movement config, loaded once at boot from content/player/tuning.json

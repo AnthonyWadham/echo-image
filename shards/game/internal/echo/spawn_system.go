@@ -4,6 +4,8 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	"echo_image/pkg/ref"
+	"echo_image/pkg/team"
 	areacomp "echo_image/shards/game/internal/area/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/echo/component"
@@ -12,8 +14,6 @@ import (
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
 	playercomp "echo_image/shards/game/internal/player/component"
-	"echo_image/shards/game/internal/ref"
-	"echo_image/shards/game/internal/team"
 )
 
 // bodyRow is a player Body an Echo shadows: identity (Player marks Body-only archetypes and gives the
@@ -85,7 +85,7 @@ func spawnEcho(w *cardinal.World, tuning EchoTuning, body cardinal.Entity) {
 	e.Set(hist)
 	e.Set(combatcomp.Health{HP: tuning.MaxHP, MaxHP: tuning.MaxHP})
 	e.Set(allegiance)
-	e.Set(team.Owner{Body: body.ID()})
+	e.Set(team.Owner{Entity: body.ID()})
 	e.Set(pose)
 	e.Set(physics2d.Velocity2D{})
 	e.Set(historycomp.History{Predicted: true})

@@ -10,7 +10,7 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d/component"
 
-	"echo_image/shards/game/internal/physics/timestep"
+	"echo_image/pkg/timestep"
 )
 
 // ServerTickRateHz is the fixed simulation rate shared by Cardinal ticks and the physics2d step. It is

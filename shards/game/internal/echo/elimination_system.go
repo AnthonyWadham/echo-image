@@ -7,11 +7,11 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
 	"echo_image/pkg/queue"
+	"echo_image/pkg/team"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/echo/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/effect/status"
-	"echo_image/shards/game/internal/team"
 )
 
 // EliminationSystem (Update, after damage resolves, before effects) puts the player whose Echo died
@@ -29,7 +29,7 @@ func (s *EliminationSystem) Run(w *cardinal.World) {
 			continue
 		}
 		queue.Send(w, effectcomp.EffectIntent{
-			Target: uint32(e.Get[team.Owner]().Body), Kind: s.Tuning.DeathEffect, Ticks: status.Forever,
+			Target: uint32(e.Get[team.Owner]().Entity), Kind: s.Tuning.DeathEffect, Ticks: status.Forever,
 			Source: uint32(d.Target),
 		})
 	}

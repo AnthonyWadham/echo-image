@@ -2,6 +2,7 @@
 paths:
   - "shards/game/internal/player/**"
   - "shards/game/internal/physics/**"
+  - "pkg/mover/**"
 ---
 
 # Movement and walls
@@ -10,7 +11,7 @@ paths:
 - **One tick's move is `motion.Step`,** which the server and the client predictor both run. It
   lands a Body that's inside a blocker, picks its velocity and runs the mover. It queries only the
   live map's world (`Levels.Engine()`), which no step touches: walls and the edge are the map's.
-- **The move is Box2D's geometric mover,** `physics/mover.Move`: up to 5 passes of collide → solve
+- **The move is Box2D's geometric mover,** `pkg/mover.Move`: up to 5 passes of collide → solve
   planes → cast, then the velocity is clipped. A pass under 1 cm ends it, unless it met a wall it had
   no plane for yet, so a Body slides on the tick it meets a wall. It writes `Transform2D`. Walls stop a
   Body and it slides along them.

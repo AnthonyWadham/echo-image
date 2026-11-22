@@ -32,9 +32,12 @@ func Next(w *cardinal.World) uint64 {
 	for e := range w.Contains[counter]().Iter() {
 		n := e.Get[serials]().Last + 1
 		e.Set(serials{Last: n})
+
 		return n
 	}
+
 	w.Create[counter]().Set(serials{Last: 1})
+
 	return 1
 }
 

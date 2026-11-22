@@ -15,19 +15,11 @@ shards/game/
   content/   package content     embedded JSON config (go:embed), namespaced content/<feature>/*.json,
                                   and Load, the one strict loader
   internal/
-    interact/ package interact    the rule vocabulary: Kind (the Box2D category bits), Tags, Relation,
-                                  Side, Filter, First — standard library only
+    interact/ package interact    Echo's rule words: Kind (the Box2D category bits) and Tags, with
+                                  pkg/interact's Relation, Side, Filter and First bound to them — imports
+                                  only pkg/interact
     physics/  package physics    plugin config (physics.go) + Match (categories.go)
                                   + NewBody2D, WorldPoint helpers
-      mover/  package mover      Box2D's geometric mover (walls stop a circle, it slides along them)
-                                  and the landing rule: pure functions over *box2d.World, no Cardinal
-                                  import
-      timestep/ package timestep the tick rate the server, the physics step and the predictor share
-                                  (Rate, Seconds, Ticks) — imports only math
-    ref/      package ref         Spawn{Serial} and Next: tells an entity from a newer one with its ID — a
-                                  component-only leaf (imports only cardinal)
-    team/     package team        Team and Owner allegiance components + SideOf — a
-                                  component-only leaf (imports only cardinal and interact)
     combat/   package combat      damage: damage_system.go (the one writer of Health), death_system.go
                                   (removes what died, after the syncs)
       component/  package component   Health, DamageIntent, HealIntent, Died — combat's leaf; any damage or
@@ -94,33 +86,37 @@ shards/game/
     version/  package main        prints echoimage.SimVersion, which predictor.mjs stamps into the wasm
 ```
 
+Plugins in `pkg/` (rules in `kit-packages.md`): `interact` (the rule engine), `mover` (Box2D's
+geometric mover and the landing rule), `ref` (Spawn serials), `team` (Team, Owner, SideOf), `timestep`
+(the tick rate the server, the physics step and the predictor share).
+
 The repo root holds one Go package, `echoimage` (`sim.go`): `SimVersion`, which build of the sim a
 binary runs.
 
 Current dependency direction (must stay acyclic): a feature's behavior package depends on **physics**,
 the **team**, **interact** and **ref** primitives, **netsync**, and any **`<feature>/component`** leaves
-it reads — never another feature's behavior package (`player → {physics, physics/timestep, interact,
+it reads — never another feature's behavior package (`player → {physics, pkg/timestep, interact,
 team, ref, netsync, player/component, player/motion, effect/component, effect/status, ability/component,
 ability/cast, combat/component, echo/component, projectile/component, history/component,
-pkg/levelstate, arena}`, `arena → {interact, pkg/level, physics/mover, player/motion}`, `ability → {ability/hooks, ability/cast, team, ref, netsync, player/component,
+pkg/levelstate, arena}`, `arena → {interact, pkg/level, pkg/mover, player/motion}`, `ability → {ability/hooks, ability/cast, team, ref, netsync, player/component,
 ability/component, effect/component, effect/status, projectile/component}`, `projectile → {physics,
 team, ref, netsync, combat/component, projectile/component, projectile/flight, history/past,
 pkg/levelstate}`, `history →
 {interact, team, ref, netsync, combat/component, effect/component, player/component, history/component,
 history/past}`, `area → {physics, interact, team, area/component,
 combat/component, effect/component}`, `combat → {combat/component, ability/component}`, `echo →
-{physics, physics/timestep, interact, team, ref, netsync, echo/component, area/component,
+{physics, pkg/timestep, interact, team, ref, netsync, echo/component, area/component,
 combat/component, player/component, effect/component, effect/status, history/component}`, `effect → {effect/component,
 effect/status}`).
 `netsync` imports only `team` and `player/component`, so any feature can sync through it. Every
 `component` leaf and `team` import only cardinal (and the physics2d component types; effect's leaf
-also imports `effect/status`, ability's imports `ability/cast` for `Cooldown`, team imports `interact`,
+also imports `effect/status`, ability's imports `ability/cast` for `Cooldown`, team imports `pkg/interact`,
 combat's and projectile's leaves import ability's leaf for `Cause`, projectile's imports
 `projectile/flight` for `End`, and history's imports `history/past` for `Row`), so they're dependency *sinks*
 — a feature can read another's components without ever closing a cycle.
-The shared sim code imports no Cardinal: `physics/timestep` imports only math, `physics/mover` only box2d;
-`interact`, `effect/status` and `ability/hooks` only the standard library (and `interact`, and
-`physics/timestep` and `effect/status` for hooks); and
+The shared sim code imports no Cardinal: `pkg/timestep` imports only math, `pkg/mover` only box2d;
+`interact` only `pkg/interact`; `effect/status` and `ability/hooks` only the standard library (and `interact`, and
+`pkg/timestep` and `effect/status` for hooks); and
 `history/past`, `ability/cast`, `projectile/flight`, `player/motion` and `predict` only those and box2d. So the client
 predictor builds them for wasm, and any feature may import them like a leaf. Player's leaf imports
 `player/motion` for `InputFrame.Move`. `content` is a leaf too, standard library only (imported by

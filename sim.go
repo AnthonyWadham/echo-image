@@ -22,6 +22,7 @@ import (
 //go:embed shards/game/content shards/game/internal
 //go:embed shards/game/predictor
 //go:embed pkg/level/*.go pkg/levelstate/*.go pkg/queue/*.go
+//go:embed pkg/interact/*.go pkg/mover/*.go pkg/ref/*.go pkg/team/*.go pkg/timestep/*.go
 var source embed.FS
 
 // SimVersion is the Go release, the build tags (rate60 picks 60 Hz) and a hash of source without its

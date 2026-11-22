@@ -5,6 +5,8 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	"echo_image/pkg/levelstate"
+	"echo_image/pkg/ref"
+	"echo_image/pkg/team"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	echocomp "echo_image/shards/game/internal/echo/component"
@@ -13,8 +15,6 @@ import (
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player/component"
 	projectilecomp "echo_image/shards/game/internal/projectile/component"
-	"echo_image/shards/game/internal/ref"
-	"echo_image/shards/game/internal/team"
 )
 
 // syncRow is what players see of a Body.
@@ -93,7 +93,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 	echoes := map[cardinal.EntityID]cardinal.Entity{} // by owner Body, of Echoes still there next tick
 	for e := range w.Contains[echoRow]().Iter() {
 		if !died[e.ID()] {
-			echoes[e.Get[team.Owner]().Body] = e
+			echoes[e.Get[team.Owner]().Entity] = e
 		}
 	}
 	var mapID string

@@ -5,13 +5,13 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	"echo_image/pkg/queue"
+	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/ability/cast"
 	"echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/ability/hooks"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/effect/status"
 	projectilecomp "echo_image/shards/game/internal/projectile/component"
-	"echo_image/shards/game/internal/team"
 )
 
 // hookCasterRow is a caster: the side it acts for, and where it is.
@@ -36,7 +36,7 @@ func (s *CastHookSystem) Run(w *cardinal.World) {
 		if err != nil {
 			continue // caster gone this tick
 		}
-		owner, side := caster.Get[team.Owner]().Body, caster.Get[team.Team]().ID
+		owner, side := caster.Get[team.Owner]().Entity, caster.Get[team.Team]().ID
 		pos := caster.Get[physics2d.Transform2D]().Position
 		tuning.Run(c.Ability, hooks.Cast{
 			Caster: uint32(c.Caster), Owner: uint32(owner), Team: side,

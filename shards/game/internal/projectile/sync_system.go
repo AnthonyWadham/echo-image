@@ -4,10 +4,10 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	"echo_image/pkg/ref"
+	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/netsync"
 	"echo_image/shards/game/internal/projectile/component"
-	"echo_image/shards/game/internal/ref"
-	"echo_image/shards/game/internal/team"
 )
 
 // SyncSystem (PostUpdate) sends each player the shots they may see, with SendTo: those in

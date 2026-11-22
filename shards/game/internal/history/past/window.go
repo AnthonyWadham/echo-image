@@ -3,7 +3,7 @@ package past
 import (
 	"fmt"
 
-	"echo_image/shards/game/internal/physics/timestep"
+	"echo_image/pkg/timestep"
 )
 
 // Tuning is lag compensation's content, loaded from content/history/tuning.json.

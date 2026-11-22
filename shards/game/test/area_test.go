@@ -1,12 +1,12 @@
 package test
 
 import (
+	"echo_image/pkg/team"
 	areacomp "echo_image/shards/game/internal/area/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
-	"echo_image/shards/game/internal/team"
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/cardinal"
@@ -30,7 +30,7 @@ func addArea(w *cardinal.TestWorld, kind string, s body, pos physics2d.Vec2) car
 	h.Set(areacomp.Area{Kind: kind})
 	h.Set(combatcomp.Health{HP: 1e-9, MaxHP: 1e-9})
 	h.Set(team.Team{ID: s.Team})
-	h.Set(team.Owner{Body: cardinal.EntityID(s.EntityID)})
+	h.Set(team.Owner{Entity: cardinal.EntityID(s.EntityID)})
 	h.Set(physics2d.Transform2D{Position: pos})
 	h.Set(physics.NewBody2D(physics2d.BodyTypeManual, physics2d.ColliderShape{
 		ShapeType: physics2d.ShapeTypeCircle, Radius: 0.5, CategoryBits: uint64(interact.Echo),
