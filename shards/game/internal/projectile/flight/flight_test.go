@@ -7,7 +7,7 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
-	"echo_image/shards/game/internal/history/past"
+	"echo_image/pkg/history/past"
 	"echo_image/shards/game/internal/interact"
 )
 

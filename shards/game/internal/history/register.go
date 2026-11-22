@@ -3,11 +3,11 @@ package history
 import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
-	"echo_image/shards/game/internal/history/component"
+	core "echo_image/pkg/history"
 )
 
-// RegisterTypes registers the history feature's components and events with the world.
+// RegisterTypes registers the history plugin's components and Echo's target_sync event with the world.
 func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[component.History]()
+	core.RegisterTypes(w)
 	w.RegisterEvent[TargetSync]()
 }

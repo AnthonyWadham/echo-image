@@ -577,7 +577,7 @@ func TestMapIsLiveFirstInTheTick(t *testing.T) {
 }
 
 // Every recorder and sync reads the tick's final state: each runs in PostUpdate, after every writer,
-// from history.RecordSystem to combat.DeathSystem, the one system there that changes the world.
+// from history.RecordWithDeathsSystem to combat.DeathSystem, the one system there that changes the world.
 func TestReadersRunInPostUpdate(t *testing.T) {
 	reader := func(name string) bool {
 		return strings.HasSuffix(name, ".RecordSystem") || strings.HasSuffix(name, ".SyncSystem")
@@ -591,8 +591,8 @@ func TestReadersRunInPostUpdate(t *testing.T) {
 			t.Errorf("%s runs before PostUpdate", s.name)
 		}
 	}
-	if len(post) < 2 || post[0] != "history.RecordSystem" || post[len(post)-1] != "combat.DeathSystem" {
-		t.Fatalf("PostUpdate runs %v, want history.RecordSystem first and combat.DeathSystem last", post)
+	if len(post) < 2 || post[0] != "history.RecordWithDeathsSystem" || post[len(post)-1] != "combat.DeathSystem" {
+		t.Fatalf("PostUpdate runs %v, want history.RecordWithDeathsSystem first and combat.DeathSystem last", post)
 	}
 	for _, name := range post[1 : len(post)-1] {
 		if !reader(name) {

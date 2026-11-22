@@ -7,13 +7,13 @@ import (
 	"github.com/argus-labs/world-engine/pkg/box2d"
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
+	historycomp "echo_image/pkg/history"
+	"echo_image/pkg/history/past"
 	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/echo"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/history"
-	historycomp "echo_image/shards/game/internal/history/component"
-	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/interact"
 )
 
@@ -65,8 +65,8 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 			}
 			stunned = stunned || s.Kind == interact.Body && s.Tags&interact.Stunned != 0
 			check(fmt.Sprintf("target %d", s.EntityID), e.Get[historycomp.History](), past.Row{Tick: targets.Tick,
-				Kind: s.Kind, Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
-				Radius: s.Radius, Tags: s.Tags, Until: s.Until}, i >= keep)
+				Kind: uint64(s.Kind), Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
+				Radius: s.Radius, Tags: uint64(s.Tags), Until: s.Until}, i >= keep)
 			if s.Serial != e.Get[ref.Spawn]().Serial || s.Owner != uint32(e.Get[team.Owner]().Entity) {
 				t.Fatalf("target_sync sent %+v, want its serial and owner", s)
 			}

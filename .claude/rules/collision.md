@@ -4,6 +4,7 @@ paths:
   - "shards/game/internal/area/**"
   - "shards/game/internal/combat/**"
   - "shards/game/internal/history/**"
+  - "pkg/history/**"
   - "shards/game/internal/echo/**"
   - "shards/game/internal/physics/**"
   - "shards/game/internal/interact/**"

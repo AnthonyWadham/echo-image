@@ -53,7 +53,7 @@ paths:
   Update order can put a reader before a writer. A new writer goes in Update; a new recorder or sync
   goes in PostUpdate (`cardinal.WithHook(cardinal.PostUpdate)`), which `TestReadersRunInPostUpdate`
   checks from the systems a tick ran. System events (`Died`) still show there.
-- **`history.RecordSystem` runs first in PostUpdate.** Each Body's and Echo's row is exactly what this
+- **`history.RecordWithDeathsSystem` (the plugin's RecordSystem, fed deaths) runs first in PostUpdate.** Each Body's and Echo's row is exactly what this
   tick's syncs show of it, its tags read for the next tick and its `Until` from its `Died`, so a
   predicted shot meets what its client drew. Judges run in Update, before it, so a view can use rows
   up to the tick before (`TestHistoryIsWhatSyncsShow`).

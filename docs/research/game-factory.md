@@ -180,7 +180,7 @@ Checked against `go list` imports (non-test, plus the wasm build) at 5b1e869, 20
 - **`interact` is not ready.** Its rule engine is generic: `Filter`, `Rule`, `First`, `Side`, `Relation`. But it hard-codes Echo's words: `Body`, `Echo`, `Shot`, `Stunned`, `Out`. Almost every package imports it, `history/past` and the predictor too. It needs the first cut.
 - **`team` must be a plugin.** `netsync` and `history` import it. A plugin can't import copied code. `Team`, `Owner` and `SideOf` are what `interact.Side` is built from, so it ships beside the `interact` core. It stays its own package: its components import Cardinal, and the core must build for wasm.
 - **Missing from the list:**
-  - `physics/mover`: plugin, ready (box2d only).
+  - `physics/mover`: game code (box2d only). Sorted a plugin in step 1; moved back 2026-11-22, see section 7.
   - `physics`: starter glue (physics2d at the game's rate).
   - The pure cores (`ability/cast`, `ability/hooks`, `effect/status`, `projectile/flight`, `player/motion`): skill code, with their feature.
   - `player/component.InputQueue` and the input system's queue code: the server half of prediction.
@@ -190,7 +190,7 @@ Checked against `go list` imports (non-test, plus the wasm build) at 5b1e869, 20
 
 ### Plugins, ready now
 
-Step 2 (2026-11-21) moved `ref`, `timestep` and `mover` to `pkg/`, and cut `interact` and `team` there too.
+Step 2 (2026-11-21) moved `ref`, `timestep` and `mover` to `pkg/`, and cut `interact` and `team` there too. `mover` went back to Echo on 2026-11-22 (section 7).
 
 | Package | Game imports | Cut |
 |---|---|---|
@@ -199,7 +199,6 @@ Step 2 (2026-11-21) moved `ref`, `timestep` and `mover` to `pkg/`, and cut `inte
 | `pkg/levelstate` | none (`pkg/level`) | none |
 | `ref` | none | none |
 | `physics/timestep` | none | none. A game picks 20 or 60 Hz only, by the `rate60` tag |
-| `physics/mover` | none | none |
 
 ### Plugins after a cut
 
@@ -207,9 +206,9 @@ Step 2 (2026-11-21) moved `ref`, `timestep` and `mover` to `pkg/`, and cut `inte
 |---|---|---|
 | `interact` | none | Core keeps the bit types and rule engine. Echo's kind and tag constants, and their JSON names, stay in Echo's `internal/interact`, which aliases the core's types. Core types are generic over the game's `Kind` and `Tags` (decided 2026-11-21). |
 | `team` | `interact` | Own plugin beside the core, `pkg/team`. `Owner.Body` became `Owner.Entity` (needs world purge). |
-| `history/past` | `interact`, `physics/timestep` | None once those two are plugins. It uses only `interact`'s types, no Echo constants. |
-| `history/component` | `history/past` | None beyond `past`. |
-| `history` | `combat/component`, `effect/component`, `player/component`, `interact`, `netsync`, `ref`, `team` | The systems read three game facts: a thing's tags (`effectcomp.TagsOf`), deaths (`combatcomp.Died`), a client's view tick (`InputQueue.View`). Core takes them from the game; Echo wiring supplies them. |
+| `history/past` | `interact`, `physics/timestep` | Step 3 (2026-11-21): now `pkg/history/past`. `Row.Kind` and `Tags` are plain `uint64` (decided 2026-11-21); the game converts them in its `Meet`. |
+| `history/component` | `history/past` | Step 3: now `History` in `pkg/history`. |
+| `history` | `combat/component`, `effect/component`, `player/component`, `interact`, `netsync`, `ref`, `team` | The systems read three game facts: a thing's tags (`effectcomp.TagsOf`), deaths (`combatcomp.Died`), a client's view tick (`InputQueue.View`). Core takes them from the game; Echo wiring supplies them. Step 3: `pkg/history` has `RecordSystem` and `SceneSystem`; `history.Game` answers tags and client views; deaths come through Echo's own `RecordWithDeathsSystem`, so the order check sees the read. Sync stays in Echo until `netsync` is a plugin (step 4). |
 | `netsync` | `player/component`, `team` | Viewers are found by Echo's `Player` and Body. Core takes viewers from the game. `team` comes from the plugin. |
 | `InputQueue` + input queue code | `player/motion` (frame `Move`/`Aim`) | Make the queue work over a game frame type with `Seq` and `ViewTick`. Seq, ack, session, adaptive target and view floor are generic. |
 | `predict` | `pkg/level`, `content`, `arena`, `ability/cast`, `ability/hooks`, `effect/status`, `history/past`, `interact`, `physics/timestep`, `player/motion`, `projectile/flight` | Only the loop is generic: reset to server state, step and record by `Seq`, `Agrees`, replay. About 80 of 445 lines. Casts, shots, effects and the Echo path stay in Echo. |
@@ -240,6 +239,60 @@ Step 2 (2026-11-21) moved `ref`, `timestep` and `mover` to `pkg/`, and cut `inte
 - `interact` + `team` cut comes first. It blocks `history`, `predict` and the move of `history/past`. It is done in step 2, before the move (decided 2026-11-21).
 - Step 5 (predict) also takes `InputQueue`, `sim.go` and `predictor/version`.
 - World purge: moving a package keeps each component's `Name()`, so moves need none. A cut that changes a component's fields does. Check per step.
+
+## 7. What each piece is for (2026-11-22)
+
+This replaces "skill code" as a separate piece. The eval showed agents learn imported plugins from `go doc` and the AGENTS.md table, and copy the patterns of the game they work in. So copied code in a skill adds little.
+
+| Piece | Job |
+|---|---|
+| Plugins | The foundation: hard, generic systems no game rewrites (netsync, prediction, lag compensation). |
+| Starter | The base every game starts from, with the rules and their checks already in. |
+| Skill | The guide: which plugins a game needs, how to grow it, which patterns to keep. |
+| Echo | The worked example the skill points at. |
+
+The skill does three jobs:
+- **Navigate:** which plugins a kind of game needs. Only for kinds we have built. Today that is "games like Echo"; a genre is added when a second game proves it.
+- **Build vertically:** take one feature deeper (move, then dash, then knockback).
+- **Expand horizontally:** add features beside the old ones in the same style: owner queues, one constructor per entity, features that talk only through components.
+
+Rules:
+- **Checks, not advice.** The skill names a pattern; the starter's checks enforce it (`queuetest.CheckOrder`, `scripts/check.sh` at 20 and 60 Hz).
+- **Plugins come first.** The skill can't point at netsync or prediction until they are plugins (steps 4 and 5).
+- **Prove it before writing more skill.** After the starter, an agent builds a small new game from it. Skill text is added only where that run went wrong.
+
+### Plugin test: numbers or logic?
+
+Would another game change only the numbers, or the logic too? Only numbers → plugin, with the numbers as settings the game must pass (no defaults). Logic too → game code the agent copies from Echo.
+
+Audit of `pkg/` at 6aa9afb plus step 3, 2026-11-22:
+
+| Package | Finding | Fix |
+|---|---|---|
+| `mover` | `passes` (5), `minStep` (0.01 m), `LandReach` (6 m) and `LandStep` (0.25 m) are Echo's tuning. And a platformer changes the loop itself (ground, slopes, step-up). | Logic, not numbers: game code. Moved back to `internal/physics/mover`. |
+| `history` | Circles only: a history row is a center and a radius from the body's first shape. A game with box or capsule bodies can't use it. | A limit, not tuning. Note it in `doc.go`; widen when a game needs it. |
+| `timestep` | Only 20 or 60 Hz, by build tag. A 30 Hz game edits the plugin. | Small: one tag file per rate. Leave until a game needs it. |
+| `history/past` | `Window` is already JSON tuning. | None. The model the others should follow. |
+| `interact`, `team`, `ref`, `queue`, `level`, `levelstate` | Only format and Box2D limits (`level.Unit`, polygon points, Tiled 1.12). | None. |
+
+### Where code lives
+
+- **`pkg/` is plugins only.** In Go `pkg/` means "import me", and world-engine uses it that way. Example code there would invite imports.
+- **Game code stays in Echo's `internal/`.** Go blocks other modules from importing it, so it is copy-only for free. The skill points at the real files; no second copy to drift.
+- **Mover is game code.** Box2D ships the mover's parts (`CollideMover`, `SolvePlanes`, `CastMover`) in the engine and the full mover as a sample (Box2D v3; not in Appendix B). Echo's copy keeps two things a game must not lose: planes sorted so server and wasm get the same bits, and `chainPlane`, a fix for a gap in world-engine's `CollideMover` that belongs upstream.
+- **The starter for games like Echo gets its own mover copy,** owned by the game.
+- **Tiny examples, if needed, go in `examples/`,** compiled and checked by `check.sh` (Bevy's `examples/`, Box2D's `samples/`). Only if Echo's files prove too big to learn from.
+
+### Echo's follower becomes a layer (decided 2026-11-22, built in step 7)
+
+Today the follower is in Echo's base rules. The Body has no `Health` (`player/spawn_system.go`), the Echo carries it, and shots stop only on `"kinds": ["echo"]` (`content/projectile/tuning.json`). An agent copying Echo would learn "players can't be hurt".
+
+Step 7 builds the plain base and puts the follower on top of it:
+- **Starter:** the Body has `Health`, and shots hit the Body.
+- **Echo = starter + the `echo` feature.** The feature adds the follower and moves `Health` and the hit rule to it. The base has no follower code.
+- **The skill's example of expanding horizontally:** one feature that changes who takes hits, without touching the base.
+- The hit rule is content data, so moving it is mostly a content change.
+- Needs world purge and client changes (the client draws and predicts the Echo).
 
 ## Appendix A. Findings by question
 

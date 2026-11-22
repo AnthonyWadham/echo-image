@@ -8,6 +8,8 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	echoimage "echo_image"
+	historyplugin "echo_image/pkg/history"
+	"echo_image/pkg/history/past"
 	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/content"
@@ -17,7 +19,6 @@ import (
 	"echo_image/shards/game/internal/echo"
 	"echo_image/shards/game/internal/effect"
 	"echo_image/shards/game/internal/history"
-	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player"
 	"echo_image/shards/game/internal/projectile"
@@ -79,7 +80,7 @@ func RegisterWith(world *cardinal.World, fsys fs.FS, meters metric.MeterProvider
 
 	// Scene (Update, after echo.SpawnSystem, before every judge).
 	scene := past.NewScene(c.history.Window)
-	world.RegisterSystem(&history.SceneSystem{Scene: scene})
+	world.RegisterSystem(&historyplugin.SceneSystem{Scene: scene, Game: history.Game()})
 
 	// Ability hooks (Update, before every receiver of their intents).
 	world.RegisterSystem(&ability.CastHookSystem{Tuning: c.abilities})
@@ -104,7 +105,9 @@ func RegisterWith(world *cardinal.World, fsys fs.FS, meters metric.MeterProvider
 	post := cardinal.WithHook(cardinal.PostUpdate)
 
 	// Histories (PostUpdate, first).
-	world.RegisterSystem(&history.RecordSystem{Window: c.history.Window}, post)
+	world.RegisterSystem(&history.RecordWithDeathsSystem{
+		Plugin: historyplugin.RecordSystem{Window: c.history.Window, Game: history.Game()},
+	}, post)
 
 	// Client sync (PostUpdate): each feature sends each player this tick's final state it may see.
 	world.RegisterSystem(&player.SyncSystem{Tuning: c.movement, SimVersion: echoimage.SimVersion()}, post)

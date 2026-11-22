@@ -4,13 +4,13 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	"echo_image/pkg/history"
 	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	areacomp "echo_image/shards/game/internal/area/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/echo/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
-	historycomp "echo_image/shards/game/internal/history/component"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
 	playercomp "echo_image/shards/game/internal/player/component"
@@ -41,7 +41,7 @@ type echoRow struct {
 	Velocity  physics2d.Velocity2D
 	Body      physics2d.PhysicsBody2D
 	Effects   effectcomp.Effects
-	History   historycomp.History
+	History   history.History
 }
 
 // SpawnSystem (Update) gives a Body its one Echo on its BodyClaimed, which fires once per Body: no
@@ -88,7 +88,7 @@ func spawnEcho(w *cardinal.World, tuning EchoTuning, body cardinal.Entity) {
 	e.Set(team.Owner{Entity: body.ID()})
 	e.Set(pose)
 	e.Set(physics2d.Velocity2D{})
-	e.Set(historycomp.History{Predicted: true})
+	e.Set(history.History{Predicted: true})
 	e.Set(physics.NewBody2D(physics2d.BodyTypeManual, physics2d.ColliderShape{
 		ShapeType:    physics2d.ShapeTypeCircle,
 		Radius:       tuning.HitRadius,

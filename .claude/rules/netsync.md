@@ -4,6 +4,7 @@ paths:
   - "shards/game/internal/predict/**"
   - "shards/game/predictor/**"
   - "shards/game/internal/history/**"
+  - "pkg/history/**"
   - "shards/game/internal/player/**"
   - "shards/game/**/sync_system.go"
   - "shards/game/test/prediction_test.go"

@@ -4,13 +4,13 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	"echo_image/pkg/history"
 	"echo_image/pkg/levelstate"
 	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/arena"
 	effectcomp "echo_image/shards/game/internal/effect/component"
-	historycomp "echo_image/shards/game/internal/history/component"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player/component"
@@ -32,7 +32,7 @@ type bodyRow struct {
 	Body      physics2d.PhysicsBody2D
 	Effects   effectcomp.Effects
 	Abilities abilitycomp.Abilities
-	History   historycomp.History
+	History   history.History
 }
 
 // DevSpawnSystem makes the dev roster's Bodies (content: dev_spawns) at world init, numbered from 1 in
@@ -70,7 +70,7 @@ func spawnBody(w *cardinal.World, tuning MovementTuning, champion string, id uin
 	b.Set(component.MoveSpeed{Value: def.MoveSpeed})
 	b.Set(physics2d.Transform2D{Position: pos})
 	b.Set(physics2d.Velocity2D{})
-	b.Set(historycomp.History{Predicted: true})
+	b.Set(history.History{Predicted: true})
 	// Manual: MovementSystem owns the pose and stops it at walls with Box2D's mover. Box2D itself never
 	// moves or blocks it. No Health component is set, which is what makes it invincible (never a combat
 	// damage target).

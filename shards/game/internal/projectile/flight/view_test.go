@@ -8,7 +8,7 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
-	"echo_image/shards/game/internal/history/past"
+	"echo_image/pkg/history/past"
 	"echo_image/shards/game/internal/interact"
 )
 
@@ -190,7 +190,7 @@ func sceneOf(back bool, things ...thing) *past.Scene {
 		}
 		th := things[i]
 		row := func(tick uint64, at box2d.Vec2) past.Row {
-			return past.Row{Tick: tick, Kind: th.kind, Side: th.side, Center: at, Radius: 0.5, Until: 1}
+			return past.Row{Tick: tick, Kind: uint64(th.kind), Side: th.side, Center: at, Radius: 0.5, Until: 1}
 		}
 		scene.Add(past.Thing{ID: uint32(10 + i), Serial: uint64(10 + i), Now: row(judged+3, th.now), From: th.now,
 			To: th.now}, []past.Row{row(judged, th.from), row(judged+1, th.to)})
@@ -215,9 +215,9 @@ func TestFlyMeetsTargetsWhereverTheyWent(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"defaults": [{"kinds": ["echo"], "do": "stop"}]}`), &tuning); err != nil {
 		t.Fatal(err)
 	}
-	then := past.Row{Tick: judged, Kind: interact.Echo, Side: enemy, Center: box2d.Vec2{X: 0, Y: 1.2}, Radius: 1.5,
+	then := past.Row{Tick: judged, Kind: uint64(interact.Echo), Side: enemy, Center: box2d.Vec2{X: 0, Y: 1.2}, Radius: 1.5,
 		Until: 1}
-	next, now := then, past.Row{Tick: judged + 3, Kind: interact.Echo, Side: enemy, Center: box2d.Vec2{X: 50, Y: 50},
+	next, now := then, past.Row{Tick: judged + 3, Kind: uint64(interact.Echo), Side: enemy, Center: box2d.Vec2{X: 50, Y: 50},
 		Radius: 0.5, Until: 1}
 	next.Tick++
 	scene := past.NewScene(window)

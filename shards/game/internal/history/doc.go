@@ -1,5 +1,5 @@
-// Package history owns lag compensation: each thing's record (component.History), which RecordSystem
-// writes once a tick and SyncSystem sends as target_sync, and how far back a client's view may be
-// judged, as history content. Its pure core, history/past, holds the row, the view rule and the window, so
-// judges and the client predictor import only that.
+// Package history is Echo's wiring of the history plugin (pkg/history), which owns lag compensation:
+// Game answers the plugin from Echo's features, RecordWithDeathsSystem tells it each tick's deaths,
+// SyncSystem sends each tick's rows as target_sync, and HistoryTuning is how far back a client's view
+// may be judged, as history content.
 package history

@@ -7,7 +7,7 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
-	"echo_image/pkg/mover"
+	"echo_image/shards/game/internal/physics/mover"
 )
 
 // wall is every shape's category here; blocked is the filter the circle moves with.

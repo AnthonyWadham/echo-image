@@ -2,12 +2,12 @@ package test
 
 import (
 	"bytes"
+	"echo_image/pkg/history/past"
 	"echo_image/shards/game/internal/ability"
 	"echo_image/shards/game/internal/ability/cast"
 	"echo_image/shards/game/internal/echo"
 	"echo_image/shards/game/internal/effect/status"
 	"echo_image/shards/game/internal/history"
-	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/player"
 	playercomp "echo_image/shards/game/internal/player/component"

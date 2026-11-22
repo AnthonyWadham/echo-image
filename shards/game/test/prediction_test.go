@@ -3,13 +3,13 @@ package test
 import (
 	"cmp"
 	echoimage "echo_image"
+	"echo_image/pkg/history/past"
 	"echo_image/pkg/level"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability/cast"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	"echo_image/shards/game/internal/history"
-	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/player"
@@ -275,8 +275,8 @@ func see(t *testing.T, p *predict.Predictor, targets history.TargetSync) {
 	var sights []predict.Sight
 	for s := range overWire(t, targets).Targets.Values() {
 		sights = append(sights, predict.Sight{ID: s.EntityID, Serial: s.Serial, Row: past.Row{
-			Kind: s.Kind, Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
-			Radius: s.Radius, Tags: s.Tags, Until: s.Until,
+			Kind: uint64(s.Kind), Side: interact.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
+			Radius: s.Radius, Tags: uint64(s.Tags), Until: s.Until,
 		}})
 	}
 	p.See(targets.Tick, sights)
@@ -945,7 +945,7 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 	now := back + 4 // her state's tick: for her first frame the server keeps rows from tick 5
 	// The enemy stands on her shot's path, or farther on it, or 2 units up off it, or dies halfway
 	// through a tick there. A newer one can take its ID, never its serial.
-	enemy := predict.Sight{ID: 7, Serial: 70, Row: past.Row{Kind: interact.Body, Side: interact.Side{Owner: 7, Team: 1},
+	enemy := predict.Sight{ID: 7, Serial: 70, Row: past.Row{Kind: uint64(interact.Body), Side: interact.Side{Owner: 7, Team: 1},
 		Center: box2d.Vec2{X: 1}, Radius: 0.5, Until: 1}}
 	far, up, dying, newer := enemy, enemy, enemy, enemy
 	far.Center.X = 2

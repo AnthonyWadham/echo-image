@@ -5,12 +5,12 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
+	"echo_image/pkg/history/past"
 	"echo_image/pkg/levelstate"
 	"echo_image/pkg/queue"
 	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	combatcomp "echo_image/shards/game/internal/combat/component"
-	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/physics"
 	"echo_image/shards/game/internal/projectile/component"
 	"echo_image/shards/game/internal/projectile/flight"

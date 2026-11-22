@@ -6,7 +6,7 @@ import (
 	"echo_image/pkg/timestep"
 )
 
-// Tuning is lag compensation's content, loaded from content/history/tuning.json.
+// Tuning is lag compensation's content: JSONFile names its file in a game's content.
 type Tuning struct {
 	Window Window `json:"window"`
 }
@@ -24,7 +24,9 @@ type Window struct {
 func (w Window) Seconds() float64 { return w.InterpolationSeconds + w.QueueSeconds + w.PingSeconds }
 
 // Ticks converts the window to ticks.
-func (w Window) Ticks() uint64 { return uint64(timestep.Ticks(w.Seconds())) }
+func (w Window) Ticks() uint64 {
+	return uint64(timestep.Ticks(w.Seconds())) //nolint:gosec // G115: Validate holds the window >= 0.
+}
 
 // KeptRows is how many ticks of rows a target keeps: the oldest view Clamp allows, Ticks back, is
 // judged (Across) from the row Ticks back and newer.
@@ -38,19 +40,22 @@ func (w Window) Clamp(view float64, tick uint64) float64 {
 	if !(view <= newest) {
 		return newest
 	}
+
 	return max(view, float64(tick)-float64(w.Ticks()), 1)
 }
 
-// JSONFile is the path within the content embed.FS.
+// JSONFile is the path within a game's content [embed.FS].
 func (Tuning) JSONFile() string { return "history/tuning.json" }
 
 // Validate runs at load time; a returned error panics the boot — fail loud on bad content.
 func (t Tuning) Validate() error {
 	w := t.Window
+	//nolint:gosec // G115: a negative sum fails the first test first.
 	if !(w.InterpolationSeconds >= 0 && w.QueueSeconds >= 0) ||
 		w.Ticks() < uint64(timestep.Ticks(w.InterpolationSeconds+w.QueueSeconds))+1 {
 		return fmt.Errorf("history_tuning: window needs interpolation_seconds and queue_seconds >= 0, and "+
 			"ping_seconds of at least a tick at %d Hz, got %+v", timestep.Rate, w)
 	}
+
 	return nil
 }

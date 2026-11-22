@@ -1,4 +1,4 @@
-package component
+package history_test
 
 import (
 	"slices"
@@ -6,7 +6,8 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
-	"echo_image/shards/game/internal/history/past"
+	"echo_image/pkg/history"
+	"echo_image/pkg/history/past"
 )
 
 // A history keeps each tick's row in its own slot, for as many ticks as it keeps. A window change keeps
@@ -16,37 +17,46 @@ func TestHistoryKeepsRowsByTick(t *testing.T) {
 	row := func(tick uint64) past.Row {
 		return past.Row{Tick: tick, Center: box2d.Vec2{X: float64(tick)}, Radius: 0.5, Until: 1}
 	}
-	ticks := func(tr History, before uint64) []uint64 {
+	ticks := func(tr history.History, before uint64) []uint64 {
 		var got []uint64
+
 		for _, r := range tr.AppendRows(nil, before) {
 			if r != row(r.Tick) {
 				t.Fatalf("row of tick %d is %+v, want %+v", r.Tick, r, row(r.Tick))
 			}
+
 			got = append(got, r.Tick)
 		}
+
 		return got
 	}
-	check := func(what string, tr History, keep int, before uint64, want ...uint64) {
+	check := func(what string, tr history.History, keep int, before uint64, want ...uint64) {
 		t.Helper()
+
 		if got := ticks(tr, before); tr.Rows.Len() != keep || !slices.Equal(got, want) {
 			t.Errorf("%s: %d slots holding ticks %v, want %d holding %v", what, tr.Rows.Len(), got, keep, want)
 		}
+
 		for tick := range before + 2 {
 			if _, ok := tr.At(tick); ok != slices.Contains(want, tick) {
 				t.Errorf("%s: At(%d) = %v, want %v", what, tick, ok, !ok)
 			}
 		}
 	}
-	first := History{}.Record(row(6), 5)
+	first := history.History{}.Record(row(6), 5)
 	check("sized at its first row", first, 5, 7, 6)
-	var tr History
+
+	var tr history.History
 	for tick := range uint64(8) {
 		tr = tr.Record(row(tick), 5)
 	}
+
 	check("kept", tr, 5, 8, 3, 4, 5, 6, 7)
+
 	if got := ticks(tr, 6); !slices.Equal(got, []uint64{3, 4, 5}) {
 		t.Errorf("rows before 6: ticks %v, want 3 4 5", got)
 	}
+
 	tr = tr.Record(row(8), 3)
 	check("shrunk", tr, 3, 9, 6, 7, 8)
 	tr = tr.Record(row(9), 6)

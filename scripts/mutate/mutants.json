@@ -181,9 +181,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/record_system.go",
-     "old": "\t\t\trow.Until = s.died[i].Until\n",
-     "new": "\t\t\t_ = s.died[i].Until\n"
+     "file": "pkg/history/record_system.go",
+     "old": "\t\t\trow.Until = s.ended[i].until\n",
+     "new": "\t\t\t_ = s.ended[i].until\n"
     }
    ]
   },
@@ -193,8 +193,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/record_system.go",
-     "old": "\t\tKind:   interact.Kind(shape.CategoryBits),\n",
+     "file": "pkg/history/record_system.go",
+     "old": "\t\tKind:   shape.CategoryBits,\n",
      "new": ""
     }
    ]
@@ -205,7 +205,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/record_system.go",
+     "file": "pkg/history/record_system.go",
      "old": "\t\tSide:   team.SideOf(e),\n",
      "new": ""
     }
@@ -218,8 +218,8 @@
    "edits": [
     {
      "file": "shards/game/internal/history/sync_system.go",
-     "old": "Kind: r.Kind, Owner: r.Side.Owner,",
-     "new": "Kind: r.Kind, Owner: uint32(e.ID()),"
+     "old": "Kind: interact.Kind(r.Kind), Owner: r.Side.Owner,",
+     "new": "Kind: interact.Kind(r.Kind), Owner: uint32(e.ID()),"
     }
    ]
   },
@@ -230,8 +230,8 @@
    "edits": [
     {
      "file": "shards/game/internal/echo/spawn_system.go",
-     "old": "\te.Set(historycomp.History{Predicted: true})\n",
-     "new": "\te.Set(historycomp.History{})\n"
+     "old": "\te.Set(history.History{Predicted: true})\n",
+     "new": "\te.Set(history.History{})\n"
     }
    ]
   },
@@ -302,13 +302,8 @@
    "edits": [
     {
      "file": "shards/game/internal/projectile/flight/view.go",
-     "old": "Kinds: meetable}",
-     "new": "Kinds: meetable &^ interact.Echo}"
-    },
-    {
-     "file": "shards/game/internal/projectile/flight/view.go",
-     "old": "\t\"echo_image/shards/game/internal/history/past\"\n",
-     "new": "\t\"echo_image/shards/game/internal/interact\"\n\t\"echo_image/shards/game/internal/history/past\"\n"
+     "old": "Kinds: uint64(meetable)}",
+     "new": "Kinds: uint64(meetable &^ interact.Echo)}"
     }
    ]
   },
@@ -330,7 +325,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/component/history.go",
+     "file": "pkg/history/history.go",
      "old": "\tt.Rows = t.Rows.With(int(r.Tick%uint64(keep)), r)",
      "new": "\tt.Rows = t.Rows.With(int((r.Tick+1)%uint64(keep)), r)"
     }
@@ -342,7 +337,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/component/history.go",
+     "file": "pkg/history/history.go",
      "old": "for tick := r.Tick - min(r.Tick, uint64(keep-1)); tick < r.Tick; tick++ {",
      "new": "for tick := r.Tick - min(r.Tick, uint64(keep-2)); tick < r.Tick; tick++ {"
     }
@@ -354,7 +349,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/component/history.go",
+     "file": "pkg/history/history.go",
      "old": "rows := cardinal.SliceOf(r).Repeat(keep)",
      "new": "rows := cardinal.SliceOf(past.Row{}).Repeat(keep)"
     }
@@ -366,7 +361,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/view.go",
+     "file": "pkg/history/past/view.go",
      "old": "uint64(ring.Len())); tick < before; tick++ {",
      "new": "uint64(ring.Len())); tick <= before; tick++ {"
     }
@@ -395,7 +390,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\tif !ok || s.clients[i].serial != serial {\n",
      "new": "\tif !ok {\n"
     }
@@ -407,7 +402,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "View: max(float64(s.tick)-1, 0)}",
      "new": "View: float64(s.tick)}"
     }
@@ -419,7 +414,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "s.tick, s.things, s.rows, s.clients = tick, s.things[:0], s.rows[:0], s.clients[:0]",
      "new": "s.tick, s.rows, s.clients = tick, s.rows[:0], s.clients[:0]"
     }
@@ -431,7 +426,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "if a.Predicted && t.Predicted && t.Now.Side.Owner == a.Side.Owner {",
      "new": "if a.Predicted && t.Predicted {"
     }
@@ -443,7 +438,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.ID, b.ID),\n\t\tcmp.Compare(a.Serial, b.Serial))",
      "new": "cmp.Compare(a.Rank, b.Rank))"
     }
@@ -455,7 +450,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\tif a < 0 { // it showed before q began: from where it was then\n",
      "new": "\tif false {\n"
     }
@@ -467,7 +462,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\t\tif q.From < sp.Start || q.From > sp.End {\n",
      "new": "\t\tif false {\n"
     }
@@ -479,7 +474,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\t\tif t.Predicted {\n\t\t\tlo, hi = ",
      "new": "\t\tif false {\n\t\t\tlo, hi = "
     }
@@ -515,7 +510,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\ts.found = nil // a meet that casts again gets its own\n",
      "new": ""
     }
@@ -527,7 +522,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\ts.found = found[:0]\n",
      "new": ""
     }
@@ -539,8 +534,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
-     "old": "s.tree.Query(q.box(), uint64(q.Kinds), collect, s)",
+     "file": "pkg/history/past/scene.go",
+     "old": "s.tree.Query(q.box(), q.Kinds, collect, s)",
      "new": "s.tree.Query(q.box(), ^uint64(0), collect, s)"
     }
    ]
@@ -551,8 +546,8 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
-     "old": "t.proxy = s.tree.CreateProxy(box, uint64(t.Now.Kind), uint64(i))",
+     "file": "pkg/history/past/scene.go",
+     "old": "t.proxy = s.tree.CreateProxy(box, t.Now.Kind, uint64(i))",
      "new": "t.proxy = s.tree.CreateProxy(box, ^uint64(0), uint64(i))"
     }
    ]
@@ -563,7 +558,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "slices.SortFunc(out[n:], compareContacts)",
      "new": "slices.SortFunc(out[min(n, 0):], compareContacts)"
     }
@@ -581,8 +576,8 @@
     },
     {
      "file": "shards/game/shard/shard.go",
-     "old": "\tworld.RegisterSystem(&history.SceneSystem{Scene: scene})\n",
-     "new": "\tworld.RegisterSystem(&history.SceneSystem{Scene: scene})\n\tworld.RegisterSystem(&echo.SpawnSystem{Tuning: c.echoes})\n"
+     "old": "\tworld.RegisterSystem(&historyplugin.SceneSystem{Scene: scene, Game: history.Game()})\n",
+     "new": "\tworld.RegisterSystem(&historyplugin.SceneSystem{Scene: scene, Game: history.Game()})\n\tworld.RegisterSystem(&echo.SpawnSystem{Tuning: c.echoes})\n"
     }
    ]
   },
@@ -592,9 +587,9 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/scene_system.go",
-     "old": "\t\tif view, ok := e.Get[playercomp.InputQueue]().View(tick); ok {\n",
-     "new": "\t\tif view, _ := e.Get[playercomp.InputQueue]().View(tick); true {\n"
+     "file": "shards/game/internal/history/game.go",
+     "old": "\t\t\tif view, ok := e.Get[playercomp.InputQueue]().View(tick); ok {\n",
+     "new": "\t\t\tif view, _ := e.Get[playercomp.InputQueue]().View(tick); true {\n"
     }
    ]
   },
@@ -654,13 +649,13 @@
    "edits": [
     {
      "file": "shards/game/shard/shard.go",
-     "old": "\tworld.RegisterSystem(&history.RecordSystem{Window: c.history.Window}, post)\n",
+     "old": "\tworld.RegisterSystem(&history.RecordWithDeathsSystem{\n\t\tPlugin: historyplugin.RecordSystem{Window: c.history.Window, Game: history.Game()},\n\t}, post)\n",
      "new": ""
     },
     {
      "file": "shards/game/shard/shard.go",
      "old": "\tworld.RegisterSystem(&projectile.FlightSystem{",
-     "new": "\tworld.RegisterSystem(&history.RecordSystem{Window: c.history.Window})\n\tworld.RegisterSystem(&projectile.FlightSystem{"
+     "new": "\tworld.RegisterSystem(&history.RecordWithDeathsSystem{\n\t\tPlugin: historyplugin.RecordSystem{Window: c.history.Window, Game: history.Game()},\n\t})\n\tworld.RegisterSystem(&projectile.FlightSystem{"
     }
    ]
   },
@@ -705,8 +700,8 @@
     },
     {
      "file": "shards/game/shard/shard.go",
-     "old": "\tworld.RegisterSystem(&history.RecordSystem{Window: c.history.Window}, post)\n",
-     "new": "\tworld.RegisterSystem(&history.RecordSystem{Window: c.history.Window}, post)\n\tworld.RegisterSystem(&effect.ResolveSystem{Tuning: c.effects}, cardinal.WithHook(cardinal.PostUpdate))\n"
+     "old": "\tworld.RegisterSystem(&history.RecordWithDeathsSystem{\n\t\tPlugin: historyplugin.RecordSystem{Window: c.history.Window, Game: history.Game()},\n\t}, post)\n",
+     "new": "\tworld.RegisterSystem(&history.RecordWithDeathsSystem{\n\t\tPlugin: historyplugin.RecordSystem{Window: c.history.Window, Game: history.Game()},\n\t}, post)\n\tworld.RegisterSystem(&effect.ResolveSystem{Tuning: c.effects}, cardinal.WithHook(cardinal.PostUpdate))\n"
     }
    ]
   },
@@ -1074,7 +1069,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\t\trows := s.rows[t.first : t.first+t.count]\n",
      "new": "\t\trows := s.rows[t.first+t.count-1 : t.first+t.count]\n"
     }
@@ -1086,7 +1081,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "max(radius, r.Radius)",
      "new": "t.Now.Radius"
     }
@@ -1098,7 +1093,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\tr := box2d.Vec2{X: q.Shape.Radius, Y: q.Shape.Radius}\n",
      "new": "\tr := box2d.Vec2{}\n"
     }
@@ -1110,7 +1105,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\t\trows := s.rows[t.first : t.first+t.count]\n",
      "new": "\t\trows := s.rows[t.first : t.first+max(t.count-1, 1)]\n"
     }
@@ -1122,7 +1117,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/scene_system.go",
+     "file": "pkg/history/scene_system.go",
      "old": "From: from, To: now.Center}, s.kept)",
      "new": "From: from, To: now.Center}, nil)"
     }
@@ -1134,7 +1129,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/scene_system.go",
+     "file": "pkg/history/scene_system.go",
      "old": "\t\t\tfrom = prev.Center\n",
      "new": "\t\t\tfrom, now.Center = prev.Center, prev.Center\n"
     }
@@ -1146,7 +1141,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/view.go",
+     "file": "pkg/history/past/view.go",
      "old": "t := view - (math.Ceil(view) - 1)",
      "new": "t := view - math.Floor(view)"
     }
@@ -1158,7 +1153,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/view.go",
+     "file": "pkg/history/past/view.go",
      "old": "b := uint64(math.Ceil(view))",
      "new": "b := uint64(math.Floor(view)) + 1"
     }
@@ -1170,7 +1165,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/window.go",
+     "file": "pkg/history/past/window.go",
      "old": "newest := max(float64(tick)-2, 1)",
      "new": "newest := max(float64(tick)-1, 1)"
     }
@@ -1182,7 +1177,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/window.go",
+     "file": "pkg/history/past/window.go",
      "old": "return w.Ticks()",
      "new": "return w.Ticks() - 1"
     }
@@ -1194,7 +1189,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/record_system.go",
+     "file": "pkg/history/record_system.go",
      "old": ".KeptRows())",
      "new": ".KeptRows()-1)"
     }
@@ -1617,7 +1612,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\t\t\tfirst.ID, first.Serial = t.ID, t.Serial\n",
      "new": "\t\t\tfirst.ID = t.ID\n"
     }
@@ -1629,7 +1624,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/scene_system.go",
+     "file": "pkg/history/scene_system.go",
      "old": "Serial: e.Get[ref.Spawn]().Serial, Now: now,",
      "new": "Now: now,"
     }
@@ -1988,9 +1983,9 @@
    "check": "go60",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/window.go",
+     "file": "pkg/history/past/window.go",
      "old": "timestep.Ticks(w.Seconds())",
-     "new": "timestep.TicksAt(w.Seconds(), 20)"
+     "new": "timestep.Ticks(w.Seconds()*20/timestep.Rate)"
     }
    ]
   },
@@ -2538,7 +2533,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/window.go",
+     "file": "pkg/history/past/window.go",
      "old": "func (w Window) Seconds() float64 { return w.InterpolationSeconds + w.QueueSeconds + w.PingSeconds }",
      "new": "func (w Window) Seconds() float64 { return w.PingSeconds }"
     }
@@ -2550,7 +2545,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/window.go",
+     "file": "pkg/history/past/window.go",
      "old": "w.Ticks() < uint64(timestep.Ticks(w.InterpolationSeconds+w.QueueSeconds))+1",
      "new": "w.Ticks() < 1"
     }
@@ -2802,7 +2797,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "pkg/mover/mover.go",
+     "file": "shards/game/internal/physics/mover/mover.go",
      "old": "if box2d.LengthSquared(step) < minStep*minStep && (len(planes) > 0 || fraction >= 1) {",
      "new": "if box2d.LengthSquared(step) < minStep*minStep {"
     }
@@ -3136,7 +3131,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/view.go",
+     "file": "pkg/history/past/view.go",
      "old": "To: along(older, hasOlder, newer, end-d)}",
      "new": "To: along(older, hasOlder, newer, start-d)}"
     }
@@ -3148,7 +3143,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/view.go",
+     "file": "pkg/history/past/view.go",
      "old": "start, end := max(d, 0), min(d+newer.Until, 1)",
      "new": "start, end := max(d, 0), min(d+1, 1)"
     }
@@ -3160,7 +3155,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/view.go",
+     "file": "pkg/history/past/view.go",
      "old": "\tfor i := range spans {\n\t\tb := first + uint64(i)",
      "new": "\tfor i := range spans[:1] {\n\t\tb := first + uint64(i)"
     }
@@ -3172,7 +3167,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "Translation: box2d.Sub(box2d.Sub(lerp(q.Start, q.End, b), from), box2d.Sub(to, center)),",
      "new": "Translation: box2d.Sub(lerp(q.Start, q.End, b), from),"
     }
@@ -3184,7 +3179,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "\tr.Center = lerp(center, to, out.Fraction)\n",
      "new": "\tr.Center = center\n"
     }
@@ -3196,7 +3191,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "return q.castAt(sp.Row, meet, center, sp.To, a, b, min((1-a)/(b-a), 1))",
      "new": "return q.castAt(sp.Row, meet, center, sp.To, a, b, 1)"
     }
@@ -3208,7 +3203,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/past/scene.go",
+     "file": "pkg/history/past/scene.go",
      "old": "View: max(float64(s.tick)-1, 0)}",
      "new": "View: max(float64(s.tick)-2, 0)}"
     }
@@ -3220,7 +3215,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "shards/game/internal/history/scene_system.go",
+     "file": "pkg/history/scene_system.go",
      "old": "\t\t\tfrom = prev.Center\n",
      "new": "\t\t\t_ = prev\n"
     }
@@ -3280,7 +3275,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "pkg/mover/mover.go",
+     "file": "shards/game/internal/physics/mover/mover.go",
      "old": "world.ShapeType(shape) == box2d.ChainSegmentShape && !chainPlane(world, shape, center, circle.Radius)",
      "new": "false"
     }
@@ -3292,7 +3287,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "pkg/mover/mover.go",
+     "file": "shards/game/internal/physics/mover/mover.go",
      "old": "circle := box2d.Circle{Center: center, Radius: radius}",
      "new": "circle := box2d.Circle{Center: center}"
     }
@@ -3304,7 +3299,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "pkg/mover/mover.go",
+     "file": "shards/game/internal/physics/mover/mover.go",
      "old": "world.BodyTransform(world.ShapeBody(shape)), &circle,",
      "new": "box2d.TransformIdentity, &circle,"
     }
@@ -4256,7 +4251,7 @@
    "check": "go",
    "edits": [
     {
-     "file": "pkg/mover/land.go",
+     "file": "shards/game/internal/physics/mover/land.go",
      "old": "\t\tif fits(p) && !crosses(",
      "new": "\t\tif true && !crosses("
     }

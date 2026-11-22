@@ -11,12 +11,12 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
+	"echo_image/pkg/history/past"
 	"echo_image/pkg/level"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability/cast"
 	"echo_image/shards/game/internal/arena"
 	"echo_image/shards/game/internal/effect/status"
-	"echo_image/shards/game/internal/history/past"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/predict"
 	"echo_image/shards/game/internal/projectile/flight"
@@ -158,11 +158,11 @@ func sights(list js.Value) []predict.Sight {
 			ID:     uint32(v.Get("EntityID").Int()),
 			Serial: uint64Of(v.Get("Serial")),
 			Row: past.Row{
-				Kind:   interact.Kind(uint64Of(v.Get("Kind"))),
+				Kind:   uint64Of(v.Get("Kind")),
 				Side:   interact.Side{Owner: uint32(v.Get("Owner").Int()), Team: uint8(v.Get("Team").Int())},
 				Center: box2d.Vec2{X: v.Get("X").Float(), Y: v.Get("Y").Float()},
 				Radius: v.Get("Radius").Float(),
-				Tags:   interact.Tags(uint64Of(v.Get("Tags"))),
+				Tags:   uint64Of(v.Get("Tags")),
 				Until:  v.Get("Until").Float(),
 			},
 		})
