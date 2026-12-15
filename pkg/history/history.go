@@ -1,6 +1,8 @@
 package history
 
 import (
+	"slices"
+
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
 	"echo_image/pkg/history/past"
@@ -24,20 +26,20 @@ func (t History) At(tick uint64) (past.Row, bool) { return past.RowAt(t.Rows, ti
 // still spans. An empty slot holds r, whose tick isn't its own, so At never takes it for a row.
 func (t History) Record(r past.Row, keep int) History {
 	if t.Rows.Len() != keep {
-		rows := cardinal.SliceOf(r).Repeat(keep)
+		rows := slices.Repeat([]past.Row{r}, keep)
 		//nolint:gosec // G115: keep >= 1, KeptRows of a window Validate passed.
 		for tick := r.Tick - min(r.Tick, uint64(keep-1)); tick < r.Tick; tick++ {
 			if old, ok := t.At(tick); ok {
 				//nolint:gosec // G115: keep >= 1, KeptRows of a window Validate passed.
-				rows = rows.With(int(tick%uint64(keep)), old)
+				rows[tick%uint64(keep)] = old
 			}
 		}
 
-		t.Rows = rows
+		t.Rows = cardinal.SliceOf(rows...)
 	}
 
 	//nolint:gosec // G115: keep >= 1, KeptRows of a window Validate passed.
-	t.Rows = t.Rows.With(int(r.Tick%uint64(keep)), r)
+	t.Rows.Set(int(r.Tick%uint64(keep)), r)
 
 	return t
 }

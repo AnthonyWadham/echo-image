@@ -66,7 +66,7 @@ func add[R Request](w *cardinal.World, due uint64, reqs []R) {
 
 	q := e.Get[queue[R]]()
 	for _, r := range reqs {
-		q.Items = q.Items.Insert(q.Items.Len(), waiting[R]{Due: due, Req: r})
+		q.Items.Append(waiting[R]{Due: due, Req: r})
 	}
 
 	e.Set(q)
@@ -100,7 +100,7 @@ func Drain[R Request](w *cardinal.World, compare func(a, b R) int) []R {
 		return nil
 	}
 
-	q.Items = q.Items.Filter(func(x waiting[R]) bool { return x.Due > now })
+	q.Items.DeleteFunc(func(x waiting[R]) bool { return x.Due <= now })
 	e.Set(q)
 	slices.SortFunc(due, func(a, b waiting[R]) int {
 		return cmp.Or(cmp.Compare(a.Due, b.Due), compare(a.Req, b.Req))

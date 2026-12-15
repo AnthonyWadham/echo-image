@@ -3,7 +3,7 @@ module echo_image
 go 1.27.4
 
 require (
-	github.com/argus-labs/world-engine v0.22.3-0.20261112130706-1e685b4fe195
+	github.com/argus-labs/world-engine v0.24.0
 	github.com/goccy/go-json v0.11.2
 	github.com/vmihailenco/msgpack/v5 v5.4.1
 	go.opentelemetry.io/otel v1.46.0

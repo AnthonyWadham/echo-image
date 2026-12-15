@@ -7,7 +7,8 @@ paths:
 
 ```
 shards/game/
-  main.go                       makes the world and calls shard.Register, nothing else
+  main.go                       checks world.toml's tick_rate, makes the world and calls
+                                  shard.Register, nothing else
   shard/     package shard       the wiring: Register, and RegisterWith for a test's content and metrics
     shard.go                    registration wiring ONLY
     catalog.go                  every content file, loaded at boot, and the IDs across files checked

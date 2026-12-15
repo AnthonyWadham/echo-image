@@ -58,7 +58,7 @@ func Schedule[E Event](w *cardinal.World, tick uint64, e E) Ticket[E] {
 	h := holder[delayedRow[E]](w)
 	d := h.Get[delayed[E]]()
 	d.Last++
-	d.Items = d.Items.Insert(d.Items.Len(), scheduled[E]{Due: tick, Ticket: d.Last, Event: e})
+	d.Items.Append(scheduled[E]{Due: tick, Ticket: d.Last, Event: e})
 	h.Set(d)
 
 	return Ticket[E](d.Last)
@@ -75,7 +75,7 @@ func Cancel[E Event](w *cardinal.World, t Ticket[E]) bool {
 		return false
 	}
 
-	d.Items = d.Items.Without(i)
+	d.Items.Delete(i, i+1)
 	h.Set(d)
 
 	return true
@@ -91,7 +91,7 @@ func CancelFunc[E Event](w *cardinal.World, match func(E) bool) int {
 	}
 
 	before := d.Items.Len()
-	d.Items = d.Items.Filter(func(x scheduled[E]) bool { return !match(x.Event) })
+	d.Items.DeleteFunc(func(x scheduled[E]) bool { return match(x.Event) })
 	h.Set(d)
 
 	return before - d.Items.Len()
@@ -119,7 +119,7 @@ func (s *fire[E]) Run(w *cardinal.World) {
 		return
 	}
 
-	d.Items = d.Items.Filter(func(x scheduled[E]) bool { return x.Due > now })
+	d.Items.DeleteFunc(func(x scheduled[E]) bool { return x.Due <= now })
 	h.Set(d)
 	slices.SortFunc(due, func(a, b scheduled[E]) int {
 		return cmp.Or(cmp.Compare(a.Due, b.Due), s.compare(a.Event, b.Event), cmp.Compare(a.Ticket, b.Ticket))

@@ -326,8 +326,8 @@
    "edits": [
     {
      "file": "pkg/history/history.go",
-     "old": "\tt.Rows = t.Rows.With(int(r.Tick%uint64(keep)), r)",
-     "new": "\tt.Rows = t.Rows.With(int((r.Tick+1)%uint64(keep)), r)"
+     "old": "\tt.Rows.Set(int(r.Tick%uint64(keep)), r)",
+     "new": "\tt.Rows.Set(int((r.Tick+1)%uint64(keep)), r)"
     }
    ]
   },
@@ -350,8 +350,8 @@
    "edits": [
     {
      "file": "pkg/history/history.go",
-     "old": "rows := cardinal.SliceOf(r).Repeat(keep)",
-     "new": "rows := cardinal.SliceOf(past.Row{}).Repeat(keep)"
+     "old": "rows := slices.Repeat([]past.Row{r}, keep)",
+     "new": "rows := slices.Repeat([]past.Row{{}}, keep)"
     }
    ]
   },
@@ -1876,8 +1876,8 @@
     },
     {
      "file": "pkg/input/queue.go",
-     "old": "q.Pending = q.Pending.Sub(1, q.Pending.Len())",
-     "new": "q.Pending = q.Pending.Sub(0, q.Pending.Len()-1)"
+     "old": "q.Pending.Delete(0, 1)",
+     "new": "q.Pending.Delete(q.Pending.Len()-1, q.Pending.Len())"
     }
    ]
   },
@@ -5044,7 +5044,7 @@
    "edits": [
     {
      "file": "pkg/queue/queue.go",
-     "old": "\tq.Items = q.Items.Filter(func(x waiting[R]) bool { return x.Due > now })\n",
+     "old": "\tq.Items.DeleteFunc(func(x waiting[R]) bool { return x.Due <= now })\n",
      "new": ""
     }
    ]
@@ -5119,7 +5119,7 @@
    "edits": [
     {
      "file": "pkg/queue/delayed_event.go",
-     "old": "\td.Items = d.Items.Filter(func(x scheduled[E]) bool { return x.Due > now })\n",
+     "old": "\td.Items.DeleteFunc(func(x scheduled[E]) bool { return x.Due <= now })\n",
      "new": ""
     }
    ]
@@ -5131,7 +5131,7 @@
    "edits": [
     {
      "file": "pkg/queue/delayed_event.go",
-     "old": "\td.Items = d.Items.Without(i)\n",
+     "old": "\td.Items.Delete(i, i+1)\n",
      "new": ""
     }
    ]
@@ -5397,6 +5397,18 @@
      "file": "client/src/game/player/predictor.ts",
      "old": "        Source: String(e.Source),\n",
      "new": ""
+    }
+   ]
+  },
+  {
+   "id": "WM-T1",
+   "breaks": "a world.toml tick_rate other than the build's boots, so the server outruns its predictors",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/main.go",
+     "old": "(n != 0 && n != timestep.Rate)",
+     "new": "(n != 0 && n > 1000)"
     }
    ]
   }

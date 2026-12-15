@@ -51,7 +51,7 @@ Update the matching file when we make a new decision.
 
 ## Layout in one look
 
-- `shards/game/main.go` makes the world; `shard/shard.go` is wiring only; `shard/catalog.go` loads content.
+- `shards/game/main.go` checks the tick rate and makes the world; `shard/shard.go` is wiring only; `shard/catalog.go` loads content.
 - `shards/game/internal/<feature>/` = one package per feature (systems, commands, events, `tuning.go`,
   `doc.go`), with its components in a `<feature>/component` leaf. Never a layer bucket (`system/`, …).
 - `shards/game/content/<feature>/*.json` = embedded data; `shards/game/test/` = the world tests, one harness.
@@ -124,7 +124,7 @@ agents: read the file before changing that system.
   `[A-Za-z_][A-Za-z0-9_]*` (no hyphens/dots/spaces).
 - **Field rules:** values only — no Go slices, maps, pointers or interfaces in a component, command
   or event (a plain slice shares its backing array, so writes skip `Set`). Use `cardinal.Slice[T]`
-  for a variable-length list (`With` writes through, so always `Set` the component after). Component
+  for a variable-length list: edit it in place (`Set`, `Append`, `Delete`), then `Set` the component. Component
   leaves use the plugin's own types (`physics2d/component`), so they don't import the plugin.
 - **Physics body = a trio of components:** `Transform2D` (pose, authoritative) + `Velocity2D` +
   `PhysicsBody2D` (Box2D body + collider shapes). Use `physics.NewBody2D` for correct Box2D defaults

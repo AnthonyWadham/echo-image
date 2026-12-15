@@ -43,8 +43,8 @@ github.com/antithesishq/antithesis-sdk-go v0.8.0-default-no-op h1:1BOWQJweNyvZMl
 github.com/antithesishq/antithesis-sdk-go v0.8.0-default-no-op/go.mod h1:FQyySiasQQM8735Ddel3MRojmy4dA1IqCeyJ5jmPMbI=
 github.com/antlr4-go/antlr/v4 v4.13.1 h1:SqQKkuVZ+zWkMMNkjy5FZe5mr5WURWnlpmOuzYWrPrQ=
 github.com/antlr4-go/antlr/v4 v4.13.1/go.mod h1:GKmUxMtwp6ZgGwZSva4eWPC5mS6vUAmOABFgjdkM7Nw=
-github.com/argus-labs/world-engine v0.22.3-0.20261112130706-1e685b4fe195 h1:x0sfWLyO1I7N2ih5VyWvaXiXaokR78HXei621uYZuHk=
-github.com/argus-labs/world-engine v0.22.3-0.20261112130706-1e685b4fe195/go.mod h1:Z1RMTJy75ACsLmu1Ccn+xXQFaGNxJ6jVKc1pjjDMN7Q=
+github.com/argus-labs/world-engine v0.24.0 h1:kX726KmUg8LPzjgocYdtAM62UYdpXXF0m3zfrmLprq8=
+github.com/argus-labs/world-engine v0.24.0/go.mod h1:Z1RMTJy75ACsLmu1Ccn+xXQFaGNxJ6jVKc1pjjDMN7Q=
 github.com/armon/go-socks5 v0.0.0-20160902184237-e75332964ef5 h1:0CwZNZbxp69SHPdPJAN/hZIm0C4OItdklCFmMRWYpio=
 github.com/armon/go-socks5 v0.0.0-20160902184237-e75332964ef5/go.mod h1:wHh0iHkYZB8zMSxRWpUBQtwG5a7fFgvEO+odwuTv2gs=
 github.com/atotto/clipboard v0.1.4 h1:EH0zSVneZPSuFR11BlR9YppQTVDbh5+16AmcJi4g1z4=

@@ -440,10 +440,10 @@ func TestShotExpiresAtRange(t *testing.T) {
 	}
 }
 
-// Cardinal gives a freed ID out again at once, so a shot launched the tick after another ended takes its
-// ID. Every synced entity has its own serial, which the new shot doesn't share: a client keys each by
-// it, so it never draws one from the other.
-func TestNewShotTakesAnEndedOnesIDNotItsSerial(t *testing.T) {
+// A shot launched the tick after another ended may take its slot, but never its ID: the slot's
+// generation moves on, so the ended shot's ID stops naming anything. Every synced entity has its own
+// serial too, which the new shot doesn't share.
+func TestNewShotTakesNeitherAnEndedOnesIDNorItsSerial(t *testing.T) {
 	fx := &emitter{}
 	w := cardinal.NewTestWorld(t, withEmitter(withContent(t), fx))
 	claim(t, w)
@@ -463,9 +463,8 @@ func TestNewShotTakesAnEndedOnesIDNotItsSerial(t *testing.T) {
 	if len(first) != 1 || len(ended) != 1 || len(next) != 1 {
 		t.Fatalf("%d shots, then %d ended, then %d, want one each", len(first), len(ended), len(next))
 	}
-	if next[0].EntityID != first[0].EntityID {
-		t.Fatalf("the new shot is entity %d, not the ended one's %d: Cardinal no longer reuses IDs at once",
-			next[0].EntityID, first[0].EntityID)
+	if next[0].EntityID == first[0].EntityID {
+		t.Fatalf("the new shot took the ended one's ID %d", first[0].EntityID)
 	}
 	serials := map[uint64]bool{ended[0].Serial: true}
 	for _, b := range bodiesFor(t, w, "alice").Bodies.All() {

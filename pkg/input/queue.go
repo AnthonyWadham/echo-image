@@ -157,7 +157,7 @@ func (q Queue[F]) Advance(tick uint64, p Pacing) (Queue[F], Advanced) {
 	}
 
 	q.ViewFloor = view
-	q.Pending = q.Pending.Sub(1, q.Pending.Len())
+	q.Pending.Delete(0, 1)
 
 	return q, did
 }

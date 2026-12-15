@@ -1,6 +1,8 @@
 package echo
 
 import (
+	"slices"
+
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
@@ -78,7 +80,7 @@ func spawnEcho(w *cardinal.World, tuning EchoTuning, body cardinal.Entity) {
 	// Size the trail to exactly the champion's delay (delay+1 so the read slot never collides with the
 	// write slot) and prefill it with the spawn pose: for the first delay window the Echo sits at spawn
 	// ("you were at spawn N seconds ago") instead of snapping in from the origin.
-	hist := component.PathHistory{Poses: cardinal.SliceOf(pose.Position).Repeat(delay + 1)}
+	hist := component.PathHistory{Poses: cardinal.SliceOf(slices.Repeat([]physics2d.Vec2{pose.Position}, delay+1)...)}
 
 	e := w.Create[echoRow]()
 	e.Set(ref.Spawn{Serial: ref.Next(w)})
