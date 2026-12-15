@@ -46,14 +46,14 @@ func Modules(c Catalog, meters metric.MeterProvider) []world.ModuleDef {
 	return []world.ModuleDef{
 		levelstate.Module(c.levels, Move),
 		team.Module(),
-		player.Module(),
-		echo.Module(),
-		ability.Module(),
-		projectile.Module(),
+		playerTypes(),
+		echoTypes(),
+		abilityTypes(),
+		projectileTypes(),
 		historyplugin.Module(c.history.Window),
-		combat.Module(),
-		effect.Module(),
-		area.Module(),
+		combatTypes(),
+		effectTypes(),
+		areaTypes(),
 		world.Module("game",
 			// Input, cast, move: the predictor's step order, before the physics step. The Echo replay
 			// follows movement. The dev roster (Init) follows the map: replace it with command-driven

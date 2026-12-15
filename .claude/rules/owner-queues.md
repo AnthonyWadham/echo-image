@@ -6,8 +6,8 @@ paths:
 # Owner queues (`world.Queue`)
 
 - **An intent goes to its owner's queue.** A request to change state another feature owns (damage, a
-  heal, an effect, a launch) is a `world.Queue[T]` the owner declares in its `Module()`, with `T` in
-  its `component` leaf. Any system pushes through a `world.Push[T]` field; the owner's one system
+  heal, an effect, a launch) is a `world.Queue[T]` in the owner's module (`shard/types.go`), with `T`
+  in its `component` leaf. Any system pushes through a `world.Push[T]` field; the owner's one system
   holds the `world.Drain[T]`. World refuses a queue with a second drainer or none.
 - **A queue, not a signal.** A queue has one reader, a snapshot keeps it, and an item pushed after the
   drainer ran waits for the next tick instead of being lost. A signal (`world.Signal[T]`) is news any

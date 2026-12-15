@@ -5,7 +5,23 @@ package shard
 import (
 	_ "embed"
 
+	"echo_image/pkg/input"
+	"echo_image/shards/game/internal/ability"
+	"echo_image/shards/game/internal/ability/cast"
+	"echo_image/shards/game/internal/ability/component"
+	component2 "echo_image/shards/game/internal/area/component"
+	component3 "echo_image/shards/game/internal/combat/component"
+	"echo_image/shards/game/internal/echo"
+	component4 "echo_image/shards/game/internal/echo/component"
+	component5 "echo_image/shards/game/internal/effect/component"
+	"echo_image/shards/game/internal/effect/status"
+	"echo_image/shards/game/internal/interact"
+	"echo_image/shards/game/internal/player"
+	component6 "echo_image/shards/game/internal/player/component"
+	"echo_image/shards/game/internal/projectile"
+	component7 "echo_image/shards/game/internal/projectile/component"
 	"github.com/argus-labs/world-engine/world"
+	"github.com/argus-labs/world-engine/world/physics"
 	"github.com/argus-labs/world-engine/world/server"
 	"github.com/argus-labs/world-engine/world/wire"
 	"go.opentelemetry.io/otel/metric"
@@ -33,5 +49,1663 @@ func Definition(arg0 Catalog, arg1 metric.MeterProvider, configure ...func(*serv
 // WireCodecs returns the generated codec of every type this package's modules register. A server
 // passes them to wire.Bind, which uses each in place of the codec it would build from reflection.
 func WireCodecs() []wire.Generated {
-	return []wire.Generated{}
+	return []wire.Generated{
+		wire.GeneratedCodec(0x3fd97be5ecd9498a, wireAppendComponentAbilities, wireDecodeComponentAbilities, wireEqualComponentAbilities),                   // ability.Abilities
+		wire.GeneratedCodec(0xb87c6a1434e211c6, wireAppendAbilityAbilitySync, wireDecodeAbilityAbilitySync, wireEqualAbilityAbilitySync),                   // ability.AbilitySync
+		wire.GeneratedCodec(0x283b0ceb5e08d7ba, wireAppendComponentArea, wireDecodeComponentArea, wireEqualComponentArea),                                  // area.Area
+		wire.GeneratedCodec(0xc92be3ada7614f7a, wireAppendComponentDamageIntent, wireDecodeComponentDamageIntent, wireEqualComponentDamageIntent),          // combat.DamageIntent
+		wire.GeneratedCodec(0xc6ff596fe781e49f, wireAppendComponentDownable, wireDecodeComponentDownable, wireEqualComponentDownable),                      // combat.Downable
+		wire.GeneratedCodec(0xcdf092cd173ced37, wireAppendComponentHealIntent, wireDecodeComponentHealIntent, wireEqualComponentHealIntent),                // combat.HealIntent
+		wire.GeneratedCodec(0xc1f558372bc668c7, wireAppendComponentHealth, wireDecodeComponentHealth, wireEqualComponentHealth),                            // combat.Health
+		wire.GeneratedCodec(0x36746723468a7420, wireAppendComponentEcho, wireDecodeComponentEcho, wireEqualComponentEcho),                                  // echo.Echo
+		wire.GeneratedCodec(0xca975f190acfdf98, wireAppendEchoEchoSync, wireDecodeEchoEchoSync, wireEqualEchoEchoSync),                                     // echo.EchoSync
+		wire.GeneratedCodec(0x1048a8e22d44a242, wireAppendComponentPathHistory, wireDecodeComponentPathHistory, wireEqualComponentPathHistory),             // echo.PathHistory
+		wire.GeneratedCodec(0xfdc4b320364b8abe, wireAppendComponentEffectIntent, wireDecodeComponentEffectIntent, wireEqualComponentEffectIntent),          // effect.EffectIntent
+		wire.GeneratedCodec(0x13c3de34e71b6aa1, wireAppendComponentEffects, wireDecodeComponentEffects, wireEqualComponentEffects),                         // effect.Effects
+		wire.GeneratedCodec(0xd5ef27a7c83b6cc3, wireAppendPlayerBodySync, wireDecodePlayerBodySync, wireEqualPlayerBodySync),                               // player.BodySync
+		wire.GeneratedCodec(0x15391b3b84cea46f, wireAppendComponentChampion, wireDecodeComponentChampion, wireEqualComponentChampion),                      // player.Champion
+		wire.GeneratedCodec(0x78fadb5ddc058678, wireAppendPlayerInput, wireDecodePlayerInput, wireEqualPlayerInput),                                        // player.Input
+		wire.GeneratedCodec(0x4f1ae9cbe59c93e1, wireAppendComponentInputQueue, wireDecodeComponentInputQueue, wireEqualComponentInputQueue),                // player.InputQueue
+		wire.GeneratedCodec(0x73e9085be5748c01, wireAppendComponentMoveSpeed, wireDecodeComponentMoveSpeed, wireEqualComponentMoveSpeed),                   // player.MoveSpeed
+		wire.GeneratedCodec(0xb3abfd95f85b0127, wireAppendComponentPlayer, wireDecodeComponentPlayer, wireEqualComponentPlayer),                            // player.Player
+		wire.GeneratedCodec(0xd5a56ba496119715, wireAppendComponentLaunchIntent, wireDecodeComponentLaunchIntent, wireEqualComponentLaunchIntent),          // projectile.LaunchIntent
+		wire.GeneratedCodec(0xca0e9cc11b1f7b86, wireAppendComponentProjectile, wireDecodeComponentProjectile, wireEqualComponentProjectile),                // projectile.Projectile
+		wire.GeneratedCodec(0xd68a0a01c46aaa8e, wireAppendProjectileProjectileSync, wireDecodeProjectileProjectileSync, wireEqualProjectileProjectileSync), // projectile.ProjectileSync
+	}
+}
+
+func wireAppendAbilityAbilityState(b []byte, v *ability.AbilityState) []byte {
+	b = wire.AppendUint(b, 1, v.Body)
+	b = wire.AppendUint(b, 2, v.Slot)
+	b = wire.AppendString(b, 3, v.Ability)
+	b = wire.AppendUint(b, 4, v.ReadyTick)
+
+	return b
+}
+
+func wireAppendAbilityAbilitySync(b []byte, v *ability.AbilitySync) []byte {
+	b = wire.AppendString(b, 1, v.To)
+	b = wire.AppendUint(b, 2, v.Tick)
+	b = wireFieldListOfAbilityAbilityState(b, 3, &v.Abilities)
+
+	return b
+}
+
+func wireAppendCastCooldown(b []byte, v *cast.Cooldown) []byte {
+	b = wire.AppendString(b, 1, v.Ability)
+	b = wire.AppendUint(b, 2, v.ReadyTick)
+
+	return b
+}
+
+func wireAppendComponentAbilities(b []byte, v *component.Abilities) []byte {
+	b = wireFieldListOfCastCooldown(b, 1, &v.Cooldowns)
+
+	return b
+}
+
+func wireAppendComponentArea(b []byte, v *component2.Area) []byte {
+	b = wire.AppendString(b, 1, v.Kind)
+	b = wire.AppendUint(b, 2, v.Start)
+
+	return b
+}
+
+func wireAppendComponentCause(b []byte, v *component.Cause) []byte {
+	b = wire.AppendFixed64(b, 1, v.Caster)
+	b = wire.AppendString(b, 2, v.Ability)
+	b = wire.AppendUint(b, 3, v.Tick)
+	b = wire.AppendUint(b, 4, v.Seq)
+
+	return b
+}
+
+func wireAppendComponentChampion(b []byte, v *component6.Champion) []byte {
+	b = wire.AppendString(b, 1, v.ID)
+
+	return b
+}
+
+func wireAppendComponentDamageIntent(b []byte, v *component3.DamageIntent) []byte {
+	var s0 int
+
+	b = wire.AppendFixed64(b, 1, v.Target)
+	b = wire.AppendFixed64(b, 2, v.Credit)
+	b, s0 = wire.BeginMessage(b, 3)
+	b = wireAppendComponentCause(b, &v.Cause)
+	b = wire.EndField(b, 3, s0)
+	b = wire.AppendFloat64(b, 4, v.Amount)
+	b = wire.AppendFloat64(b, 5, v.Until)
+
+	return b
+}
+
+func wireAppendComponentDownable(b []byte, v *component3.Downable) []byte {
+	return b
+}
+
+func wireAppendComponentEcho(b []byte, v *component4.Echo) []byte {
+	b = wire.AppendUint(b, 1, v.PlayerID)
+
+	return b
+}
+
+func wireAppendComponentEffectIntent(b []byte, v *component5.EffectIntent) []byte {
+	b = wire.AppendUint(b, 1, v.Target)
+	b = wire.AppendString(b, 2, v.Kind)
+	b = wire.AppendUint(b, 3, v.Ticks)
+	b = wire.AppendSint(b, 4, v.Value)
+	b = wire.AppendFloat64(b, 5, v.VelX)
+	b = wire.AppendFloat64(b, 6, v.VelY)
+	b = wire.AppendUint(b, 7, v.Source)
+
+	return b
+}
+
+func wireAppendComponentEffects(b []byte, v *component5.Effects) []byte {
+	b = wire.AppendUint(b, 1, v.Next)
+	b = wireFieldListOfStatusEntry(b, 2, &v.List)
+
+	return b
+}
+
+func wireAppendComponentHealIntent(b []byte, v *component3.HealIntent) []byte {
+	var s0 int
+
+	b = wire.AppendFixed64(b, 1, v.Target)
+	b = wire.AppendFixed64(b, 2, v.Credit)
+	b, s0 = wire.BeginMessage(b, 3)
+	b = wireAppendComponentCause(b, &v.Cause)
+	b = wire.EndField(b, 3, s0)
+	b = wire.AppendFloat64(b, 4, v.Amount)
+
+	return b
+}
+
+func wireAppendComponentHealth(b []byte, v *component3.Health) []byte {
+	b = wire.AppendFloat64(b, 1, v.HP)
+	b = wire.AppendFloat64(b, 2, v.MaxHP)
+
+	return b
+}
+
+func wireAppendComponentInputFrame(b []byte, v *component6.InputFrame) []byte {
+	b = wire.AppendUint(b, 1, v.Seq)
+	b = wire.AppendFloat64(b, 2, v.MoveX)
+	b = wire.AppendFloat64(b, 3, v.MoveY)
+	b = wire.AppendFloat64(b, 4, v.AimX)
+	b = wire.AppendFloat64(b, 5, v.AimY)
+	b = wire.AppendUint(b, 6, v.Buttons)
+	b = wire.AppendFloat64(b, 7, v.ViewTick)
+
+	return b
+}
+
+func wireAppendComponentInputQueue(b []byte, v *component6.InputQueue) []byte {
+	var s0 int
+
+	b = wire.AppendUint(b, 1, v.Session)
+	b = wireFieldListOfComponentInputFrame(b, 2, &v.Pending)
+	b, s0 = wire.BeginMessage(b, 3)
+	b = wireAppendComponentInputFrame(b, &v.Last)
+	b = wire.EndField(b, 3, s0)
+	b = wire.AppendUint(b, 4, v.LastTick)
+	b = wire.AppendFloat64(b, 5, v.ViewFloor)
+	b = wire.AppendSint(b, 6, v.Target)
+	b = wire.AppendUint(b, 7, v.Coasted)
+	b, s0 = wire.BeginMessage(b, 8)
+	b = wireAppendInputHealth(b, &v.Health)
+	b = wire.EndField(b, 8, s0)
+
+	return b
+}
+
+func wireAppendComponentLaunchIntent(b []byte, v *component7.LaunchIntent) []byte {
+	var s0 int
+
+	b = wire.AppendString(b, 1, v.Shot)
+	b, s0 = wire.BeginMessage(b, 2)
+	b = wireAppendComponentCause(b, &v.Cause)
+	b = wire.EndField(b, 2, s0)
+	b = wire.AppendUint(b, 3, v.Launch)
+	b = wire.AppendFixed64(b, 4, v.Owner)
+	b = wire.AppendUint(b, 5, v.Team)
+	b, s0 = wire.BeginMessage(b, 6)
+	b = wireAppendPhysicsVec2(b, &v.From)
+	b = wire.EndField(b, 6, s0)
+	b, s0 = wire.BeginMessage(b, 7)
+	b = wireAppendPhysicsVec2(b, &v.Dir)
+	b = wire.EndField(b, 7, s0)
+
+	return b
+}
+
+func wireAppendComponentMoveSpeed(b []byte, v *component6.MoveSpeed) []byte {
+	b = wire.AppendFloat64(b, 1, v.Value)
+
+	return b
+}
+
+func wireAppendComponentPathHistory(b []byte, v *component4.PathHistory) []byte {
+	b = wireFieldListOfPhysicsVec2(b, 1, &v.Poses)
+	b = wire.AppendSint(b, 2, v.Head)
+
+	return b
+}
+
+func wireAppendComponentPlayer(b []byte, v *component6.Player) []byte {
+	b = wire.AppendUint(b, 1, v.ID)
+	b = wire.AppendString(b, 2, v.Persona)
+	b = wire.AppendString(b, 3, v.Nickname)
+
+	return b
+}
+
+func wireAppendComponentProjectile(b []byte, v *component7.Projectile) []byte {
+	var s0 int
+
+	b = wire.AppendString(b, 1, v.Type)
+	b, s0 = wire.BeginMessage(b, 2)
+	b = wireAppendComponentCause(b, &v.Cause)
+	b = wire.EndField(b, 2, s0)
+	b = wire.AppendUint(b, 3, v.Launch)
+	b = wire.AppendBool(b, 4, v.Predicted)
+	b, s0 = wire.BeginMessage(b, 5)
+	b = wireAppendPhysicsVec2(b, &v.Velocity)
+	b = wire.EndField(b, 5, s0)
+	b, s0 = wire.BeginMessage(b, 6)
+	b = wireAppendPhysicsVec2(b, &v.Prev)
+	b = wire.EndField(b, 6, s0)
+	b = wire.AppendFloat64(b, 7, v.Radius)
+	b = wire.AppendFloat64(b, 8, v.Damage)
+	b = wire.AppendFloat64(b, 9, v.Remaining)
+
+	return b
+}
+
+func wireAppendEchoEchoState(b []byte, v *echo.EchoState) []byte {
+	b = wire.AppendUint(b, 1, v.EntityID)
+	b = wire.AppendUint(b, 2, v.PlayerID)
+	b = wireFieldListOfStatusShown(b, 3, &v.Effects)
+	b = wire.AppendFloat64(b, 4, v.HP)
+	b = wire.AppendFloat64(b, 5, v.MaxHP)
+
+	return b
+}
+
+func wireAppendEchoEchoSync(b []byte, v *echo.EchoSync) []byte {
+	b = wire.AppendString(b, 1, v.To)
+	b = wire.AppendUint(b, 2, v.Tick)
+	b = wireFieldListOfEchoEchoState(b, 3, &v.Echoes)
+
+	return b
+}
+
+func wireAppendInputHealth(b []byte, v *input.Health) []byte {
+	b = wire.AppendUint(b, 1, v.Coasts)
+	b = wire.AppendUint(b, 2, v.DroppedFrames)
+	b = wire.AppendUint(b, 3, v.OversizedInputs)
+	b = wire.AppendUint(b, 4, v.FlooredViews)
+
+	return b
+}
+
+func wireAppendPhysicsVec2(b []byte, v *physics.Vec2) []byte {
+	b = wire.AppendFloat64(b, 1, v.X)
+	b = wire.AppendFloat64(b, 2, v.Y)
+
+	return b
+}
+
+func wireAppendPlayerBodyState(b []byte, v *player.BodyState) []byte {
+	b = wire.AppendUint(b, 1, v.EntityID)
+	b = wire.AppendUint(b, 2, v.PlayerID)
+	b = wire.AppendString(b, 3, v.Nickname)
+	b = wire.AppendString(b, 4, v.Champion)
+	b = wireFieldListOfStatusShown(b, 5, &v.Effects)
+	b = wire.AppendFloat64(b, 6, v.HP)
+	b = wire.AppendFloat64(b, 7, v.MaxHP)
+
+	return b
+}
+
+func wireAppendPlayerBodySync(b []byte, v *player.BodySync) []byte {
+	var s0 int
+
+	b = wire.AppendString(b, 1, v.To)
+	b = wire.AppendUint(b, 2, v.Tick)
+	b = wire.AppendFloat64(b, 3, v.TickSeconds)
+	b = wire.AppendString(b, 4, v.SimVersion)
+	b = wire.AppendString(b, 5, v.MapID)
+	b, s0 = wire.BeginMessage(b, 6)
+	b = wireAppendPlayerYouState(b, &v.You)
+	b = wire.EndField(b, 6, s0)
+	b = wireFieldListOfPlayerBodyState(b, 7, &v.Bodies)
+
+	return b
+}
+
+func wireAppendPlayerInput(b []byte, v *player.Input) []byte {
+	b = wire.AppendUint(b, 1, v.Session)
+	b = wireFieldListOfComponentInputFrame(b, 2, &v.Frames)
+
+	return b
+}
+
+func wireAppendPlayerShotState(b []byte, v *player.ShotState) []byte {
+	b = wire.AppendString(b, 1, v.Type)
+	b = wire.AppendString(b, 2, v.Ability)
+	b = wire.AppendUint(b, 3, v.Seq)
+	b = wire.AppendUint(b, 4, v.Launch)
+	b = wire.AppendFloat64(b, 5, v.PrevX)
+	b = wire.AppendFloat64(b, 6, v.PrevY)
+	b = wire.AppendFloat64(b, 7, v.X)
+	b = wire.AppendFloat64(b, 8, v.Y)
+	b = wire.AppendFloat64(b, 9, v.VelX)
+	b = wire.AppendFloat64(b, 10, v.VelY)
+	b = wire.AppendFloat64(b, 11, v.Radius)
+	b = wire.AppendFloat64(b, 12, v.Remaining)
+
+	return b
+}
+
+func wireAppendPlayerYouState(b []byte, v *player.YouState) []byte {
+	var s0 int
+
+	b = wire.AppendUint(b, 1, v.Body)
+	b = wire.AppendUint(b, 2, v.Team)
+	b = wire.AppendFloat64(b, 3, v.X)
+	b = wire.AppendFloat64(b, 4, v.Y)
+	b = wire.AppendFloat64(b, 5, v.Radius)
+	b = wire.AppendUint(b, 6, v.InputSession)
+	b = wire.AppendUint(b, 7, v.InputAck)
+	b = wire.AppendUint(b, 8, v.InputQueued)
+	b = wire.AppendUint(b, 9, v.InputCap)
+	b = wire.AppendUint(b, 10, v.InputTarget)
+	b, s0 = wire.BeginMessage(b, 11)
+	b = wireAppendInputHealth(b, &v.InputHealth)
+	b = wire.EndField(b, 11, s0)
+	b = wire.AppendFloat64(b, 12, v.MoveSpeed)
+	b = wire.AppendFloat64(b, 13, v.SnapSeconds)
+	b = wire.AppendFloat64(b, 14, v.FadeSeconds)
+	b = wire.AppendString(b, 15, v.Champion)
+	b = wireFieldListOfCastCooldown(b, 16, &v.Cooldowns)
+	b = wireFieldListOfStatusEntry(b, 17, &v.Effects)
+	b = wire.AppendUint(b, 18, v.EffectsNext)
+	b = wireFieldListOfPlayerShotState(b, 19, &v.Shots)
+	b = wire.AppendUint(b, 20, v.EchoDelay)
+	b = wire.AppendUint(b, 21, v.Echo)
+	b = wireFieldListOfPhysicsVec2(b, 22, &v.EchoPath)
+
+	return b
+}
+
+func wireAppendProjectileProjectileState(b []byte, v *projectile.ProjectileState) []byte {
+	b = wire.AppendUint(b, 1, v.EntityID)
+	b = wire.AppendString(b, 2, v.Type)
+	b = wire.AppendUint(b, 3, v.Caster)
+	b = wire.AppendUint(b, 4, v.Team)
+	b = wire.AppendFloat64(b, 5, v.PrevX)
+	b = wire.AppendFloat64(b, 6, v.PrevY)
+	b = wire.AppendFloat64(b, 7, v.X)
+	b = wire.AppendFloat64(b, 8, v.Y)
+	b = wire.AppendFloat64(b, 9, v.Radius)
+	b = wire.AppendFloat64(b, 10, v.Until)
+	b = wire.AppendBool(b, 11, v.Ended)
+	b = wire.AppendBool(b, 12, v.OnTarget)
+	b = wire.AppendUint(b, 13, v.Target)
+	b = wire.AppendFloat64(b, 14, v.OffsetX)
+	b = wire.AppendFloat64(b, 15, v.OffsetY)
+
+	return b
+}
+
+func wireAppendProjectileProjectileSync(b []byte, v *projectile.ProjectileSync) []byte {
+	b = wire.AppendString(b, 1, v.To)
+	b = wire.AppendUint(b, 2, v.Tick)
+	b = wireFieldListOfProjectileProjectileState(b, 3, &v.Projectiles)
+
+	return b
+}
+
+func wireAppendStatusEntry(b []byte, v *status.Entry) []byte {
+	b = wire.AppendString(b, 1, v.Kind)
+	b = wire.AppendUint(b, 2, v.Tags)
+	b = wire.AppendUint(b, 3, v.Pass)
+	b = wire.AppendUint(b, 4, v.Stat)
+	b = wire.AppendSint(b, 5, v.Value)
+	b = wire.AppendFloat64(b, 6, v.VelX)
+	b = wire.AppendFloat64(b, 7, v.VelY)
+	b = wire.AppendUint(b, 8, v.Source)
+	b = wire.AppendUint(b, 9, v.Start)
+	b = wire.AppendUint(b, 10, v.End)
+	b = wire.AppendUint(b, 11, v.Serial)
+	b = wire.AppendUint(b, 12, v.Stacking)
+
+	return b
+}
+
+func wireAppendStatusShown(b []byte, v *status.Shown) []byte {
+	b = wire.AppendString(b, 1, v.Kind)
+	b = wire.AppendUint(b, 2, v.End)
+
+	return b
+}
+
+func wireDecodeAbilityAbilityState(r *wire.Reader, v *ability.AbilityState) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Body = wire.ReadUint[uint64](r)
+		case 2:
+			v.Slot = wire.ReadUint[uint32](r)
+		case 3:
+			v.Ability = wire.ReadString[string](r)
+		case 4:
+			v.ReadyTick = wire.ReadUint[uint64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeAbilityAbilitySync(r *wire.Reader, v *ability.AbilitySync) {
+	var items3 []ability.AbilityState
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.To = wire.ReadString[world.Identity](r)
+		case 2:
+			v.Tick = wire.ReadUint[uint64](r)
+		case 3:
+			items3 = wireReadListOfAbilityAbilityState(r, items3)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items3) > 0 && r.Err() == nil {
+		v.Abilities.Append(items3...)
+	}
+}
+
+func wireDecodeCastCooldown(r *wire.Reader, v *cast.Cooldown) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Ability = wire.ReadString[string](r)
+		case 2:
+			v.ReadyTick = wire.ReadUint[uint64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentAbilities(r *wire.Reader, v *component.Abilities) {
+	var items1 []cast.Cooldown
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			items1 = wireReadListOfCastCooldown(r, items1)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items1) > 0 && r.Err() == nil {
+		v.Cooldowns.Append(items1...)
+	}
+}
+
+func wireDecodeComponentArea(r *wire.Reader, v *component2.Area) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Kind = wire.ReadString[string](r)
+		case 2:
+			v.Start = wire.ReadUint[uint64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentCause(r *wire.Reader, v *component.Cause) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Caster = wire.ReadFixed64[world.Entity](r)
+		case 2:
+			v.Ability = wire.ReadString[string](r)
+		case 3:
+			v.Tick = wire.ReadUint[uint64](r)
+		case 4:
+			v.Seq = wire.ReadUint[uint32](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentChampion(r *wire.Reader, v *component6.Champion) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.ID = wire.ReadString[string](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentDamageIntent(r *wire.Reader, v *component3.DamageIntent) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Target = wire.ReadFixed64[world.Entity](r)
+		case 2:
+			v.Credit = wire.ReadFixed64[world.Entity](r)
+		case 3:
+			sub := r.Message()
+			wireDecodeComponentCause(&sub, &v.Cause)
+			r.Fail(sub.Err())
+		case 4:
+			v.Amount = wire.ReadFloat64[float64](r)
+		case 5:
+			v.Until = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentDownable(r *wire.Reader, v *component3.Downable) {
+	for r.Next() {
+		r.Skip()
+	}
+}
+
+func wireDecodeComponentEcho(r *wire.Reader, v *component4.Echo) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.PlayerID = wire.ReadUint[uint32](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentEffectIntent(r *wire.Reader, v *component5.EffectIntent) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Target = wire.ReadUint[uint64](r)
+		case 2:
+			v.Kind = wire.ReadString[string](r)
+		case 3:
+			v.Ticks = wire.ReadUint[uint64](r)
+		case 4:
+			v.Value = wire.ReadSint[int32](r)
+		case 5:
+			v.VelX = wire.ReadFloat64[float64](r)
+		case 6:
+			v.VelY = wire.ReadFloat64[float64](r)
+		case 7:
+			v.Source = wire.ReadUint[uint64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentEffects(r *wire.Reader, v *component5.Effects) {
+	var items2 []status.Entry
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Next = wire.ReadUint[uint32](r)
+		case 2:
+			items2 = wireReadListOfStatusEntry(r, items2)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items2) > 0 && r.Err() == nil {
+		v.List.Append(items2...)
+	}
+}
+
+func wireDecodeComponentHealIntent(r *wire.Reader, v *component3.HealIntent) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Target = wire.ReadFixed64[world.Entity](r)
+		case 2:
+			v.Credit = wire.ReadFixed64[world.Entity](r)
+		case 3:
+			sub := r.Message()
+			wireDecodeComponentCause(&sub, &v.Cause)
+			r.Fail(sub.Err())
+		case 4:
+			v.Amount = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentHealth(r *wire.Reader, v *component3.Health) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.HP = wire.ReadFloat64[float64](r)
+		case 2:
+			v.MaxHP = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentInputFrame(r *wire.Reader, v *component6.InputFrame) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Seq = wire.ReadUint[uint32](r)
+		case 2:
+			v.MoveX = wire.ReadFloat64[float64](r)
+		case 3:
+			v.MoveY = wire.ReadFloat64[float64](r)
+		case 4:
+			v.AimX = wire.ReadFloat64[float64](r)
+		case 5:
+			v.AimY = wire.ReadFloat64[float64](r)
+		case 6:
+			v.Buttons = wire.ReadUint[uint32](r)
+		case 7:
+			v.ViewTick = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentInputQueue(r *wire.Reader, v *component6.InputQueue) {
+	var items2 []component6.InputFrame
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Session = wire.ReadUint[uint32](r)
+		case 2:
+			items2 = wireReadListOfComponentInputFrame(r, items2)
+		case 3:
+			sub := r.Message()
+			wireDecodeComponentInputFrame(&sub, &v.Last)
+			r.Fail(sub.Err())
+		case 4:
+			v.LastTick = wire.ReadUint[uint64](r)
+		case 5:
+			v.ViewFloor = wire.ReadFloat64[float64](r)
+		case 6:
+			v.Target = wire.ReadSint[int](r)
+		case 7:
+			v.Coasted = wire.ReadUint[uint64](r)
+		case 8:
+			sub := r.Message()
+			wireDecodeInputHealth(&sub, &v.Health)
+			r.Fail(sub.Err())
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items2) > 0 && r.Err() == nil {
+		v.Pending.Append(items2...)
+	}
+}
+
+func wireDecodeComponentLaunchIntent(r *wire.Reader, v *component7.LaunchIntent) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Shot = wire.ReadString[string](r)
+		case 2:
+			sub := r.Message()
+			wireDecodeComponentCause(&sub, &v.Cause)
+			r.Fail(sub.Err())
+		case 3:
+			v.Launch = wire.ReadUint[uint32](r)
+		case 4:
+			v.Owner = wire.ReadFixed64[world.Entity](r)
+		case 5:
+			v.Team = wire.ReadUint[uint8](r)
+		case 6:
+			sub := r.Message()
+			wireDecodePhysicsVec2(&sub, &v.From)
+			r.Fail(sub.Err())
+		case 7:
+			sub := r.Message()
+			wireDecodePhysicsVec2(&sub, &v.Dir)
+			r.Fail(sub.Err())
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentMoveSpeed(r *wire.Reader, v *component6.MoveSpeed) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Value = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentPathHistory(r *wire.Reader, v *component4.PathHistory) {
+	var items1 []physics.Vec2
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			items1 = wireReadListOfPhysicsVec2(r, items1)
+		case 2:
+			v.Head = wire.ReadSint[int](r)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items1) > 0 && r.Err() == nil {
+		v.Poses.Append(items1...)
+	}
+}
+
+func wireDecodeComponentPlayer(r *wire.Reader, v *component6.Player) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.ID = wire.ReadUint[uint32](r)
+		case 2:
+			v.Persona = wire.ReadString[world.Identity](r)
+		case 3:
+			v.Nickname = wire.ReadString[string](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeComponentProjectile(r *wire.Reader, v *component7.Projectile) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Type = wire.ReadString[string](r)
+		case 2:
+			sub := r.Message()
+			wireDecodeComponentCause(&sub, &v.Cause)
+			r.Fail(sub.Err())
+		case 3:
+			v.Launch = wire.ReadUint[uint32](r)
+		case 4:
+			v.Predicted = wire.ReadBool[bool](r)
+		case 5:
+			sub := r.Message()
+			wireDecodePhysicsVec2(&sub, &v.Velocity)
+			r.Fail(sub.Err())
+		case 6:
+			sub := r.Message()
+			wireDecodePhysicsVec2(&sub, &v.Prev)
+			r.Fail(sub.Err())
+		case 7:
+			v.Radius = wire.ReadFloat64[float64](r)
+		case 8:
+			v.Damage = wire.ReadFloat64[float64](r)
+		case 9:
+			v.Remaining = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeEchoEchoState(r *wire.Reader, v *echo.EchoState) {
+	var items3 []status.Shown
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.EntityID = wire.ReadUint[uint64](r)
+		case 2:
+			v.PlayerID = wire.ReadUint[uint32](r)
+		case 3:
+			items3 = wireReadListOfStatusShown(r, items3)
+		case 4:
+			v.HP = wire.ReadFloat64[float64](r)
+		case 5:
+			v.MaxHP = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items3) > 0 && r.Err() == nil {
+		v.Effects.Append(items3...)
+	}
+}
+
+func wireDecodeEchoEchoSync(r *wire.Reader, v *echo.EchoSync) {
+	var items3 []echo.EchoState
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.To = wire.ReadString[world.Identity](r)
+		case 2:
+			v.Tick = wire.ReadUint[uint64](r)
+		case 3:
+			items3 = wireReadListOfEchoEchoState(r, items3)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items3) > 0 && r.Err() == nil {
+		v.Echoes.Append(items3...)
+	}
+}
+
+func wireDecodeInputHealth(r *wire.Reader, v *input.Health) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Coasts = wire.ReadUint[uint32](r)
+		case 2:
+			v.DroppedFrames = wire.ReadUint[uint32](r)
+		case 3:
+			v.OversizedInputs = wire.ReadUint[uint32](r)
+		case 4:
+			v.FlooredViews = wire.ReadUint[uint32](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodePhysicsVec2(r *wire.Reader, v *physics.Vec2) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.X = wire.ReadFloat64[float64](r)
+		case 2:
+			v.Y = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodePlayerBodyState(r *wire.Reader, v *player.BodyState) {
+	var items5 []status.Shown
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.EntityID = wire.ReadUint[uint64](r)
+		case 2:
+			v.PlayerID = wire.ReadUint[uint32](r)
+		case 3:
+			v.Nickname = wire.ReadString[string](r)
+		case 4:
+			v.Champion = wire.ReadString[string](r)
+		case 5:
+			items5 = wireReadListOfStatusShown(r, items5)
+		case 6:
+			v.HP = wire.ReadFloat64[float64](r)
+		case 7:
+			v.MaxHP = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items5) > 0 && r.Err() == nil {
+		v.Effects.Append(items5...)
+	}
+}
+
+func wireDecodePlayerBodySync(r *wire.Reader, v *player.BodySync) {
+	var items7 []player.BodyState
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.To = wire.ReadString[world.Identity](r)
+		case 2:
+			v.Tick = wire.ReadUint[uint64](r)
+		case 3:
+			v.TickSeconds = wire.ReadFloat64[float64](r)
+		case 4:
+			v.SimVersion = wire.ReadString[string](r)
+		case 5:
+			v.MapID = wire.ReadString[string](r)
+		case 6:
+			sub := r.Message()
+			wireDecodePlayerYouState(&sub, &v.You)
+			r.Fail(sub.Err())
+		case 7:
+			items7 = wireReadListOfPlayerBodyState(r, items7)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items7) > 0 && r.Err() == nil {
+		v.Bodies.Append(items7...)
+	}
+}
+
+func wireDecodePlayerInput(r *wire.Reader, v *player.Input) {
+	var items2 []component6.InputFrame
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Session = wire.ReadUint[uint32](r)
+		case 2:
+			items2 = wireReadListOfComponentInputFrame(r, items2)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items2) > 0 && r.Err() == nil {
+		v.Frames.Append(items2...)
+	}
+}
+
+func wireDecodePlayerShotState(r *wire.Reader, v *player.ShotState) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Type = wire.ReadString[string](r)
+		case 2:
+			v.Ability = wire.ReadString[string](r)
+		case 3:
+			v.Seq = wire.ReadUint[uint32](r)
+		case 4:
+			v.Launch = wire.ReadUint[uint32](r)
+		case 5:
+			v.PrevX = wire.ReadFloat64[float64](r)
+		case 6:
+			v.PrevY = wire.ReadFloat64[float64](r)
+		case 7:
+			v.X = wire.ReadFloat64[float64](r)
+		case 8:
+			v.Y = wire.ReadFloat64[float64](r)
+		case 9:
+			v.VelX = wire.ReadFloat64[float64](r)
+		case 10:
+			v.VelY = wire.ReadFloat64[float64](r)
+		case 11:
+			v.Radius = wire.ReadFloat64[float64](r)
+		case 12:
+			v.Remaining = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodePlayerYouState(r *wire.Reader, v *player.YouState) {
+	var (
+		items16 []cast.Cooldown
+		items17 []status.Entry
+		items19 []player.ShotState
+		items22 []physics.Vec2
+	)
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Body = wire.ReadUint[uint64](r)
+		case 2:
+			v.Team = wire.ReadUint[uint8](r)
+		case 3:
+			v.X = wire.ReadFloat64[float64](r)
+		case 4:
+			v.Y = wire.ReadFloat64[float64](r)
+		case 5:
+			v.Radius = wire.ReadFloat64[float64](r)
+		case 6:
+			v.InputSession = wire.ReadUint[uint32](r)
+		case 7:
+			v.InputAck = wire.ReadUint[uint32](r)
+		case 8:
+			v.InputQueued = wire.ReadUint[uint32](r)
+		case 9:
+			v.InputCap = wire.ReadUint[uint32](r)
+		case 10:
+			v.InputTarget = wire.ReadUint[uint32](r)
+		case 11:
+			sub := r.Message()
+			wireDecodeInputHealth(&sub, &v.InputHealth)
+			r.Fail(sub.Err())
+		case 12:
+			v.MoveSpeed = wire.ReadFloat64[float64](r)
+		case 13:
+			v.SnapSeconds = wire.ReadFloat64[float64](r)
+		case 14:
+			v.FadeSeconds = wire.ReadFloat64[float64](r)
+		case 15:
+			v.Champion = wire.ReadString[string](r)
+		case 16:
+			items16 = wireReadListOfCastCooldown(r, items16)
+		case 17:
+			items17 = wireReadListOfStatusEntry(r, items17)
+		case 18:
+			v.EffectsNext = wire.ReadUint[uint32](r)
+		case 19:
+			items19 = wireReadListOfPlayerShotState(r, items19)
+		case 20:
+			v.EchoDelay = wire.ReadUint[uint32](r)
+		case 21:
+			v.Echo = wire.ReadUint[uint64](r)
+		case 22:
+			items22 = wireReadListOfPhysicsVec2(r, items22)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items16) > 0 && r.Err() == nil {
+		v.Cooldowns.Append(items16...)
+	}
+
+	if len(items17) > 0 && r.Err() == nil {
+		v.Effects.Append(items17...)
+	}
+
+	if len(items19) > 0 && r.Err() == nil {
+		v.Shots.Append(items19...)
+	}
+
+	if len(items22) > 0 && r.Err() == nil {
+		v.EchoPath.Append(items22...)
+	}
+}
+
+func wireDecodeProjectileProjectileState(r *wire.Reader, v *projectile.ProjectileState) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.EntityID = wire.ReadUint[uint64](r)
+		case 2:
+			v.Type = wire.ReadString[string](r)
+		case 3:
+			v.Caster = wire.ReadUint[uint64](r)
+		case 4:
+			v.Team = wire.ReadUint[uint8](r)
+		case 5:
+			v.PrevX = wire.ReadFloat64[float64](r)
+		case 6:
+			v.PrevY = wire.ReadFloat64[float64](r)
+		case 7:
+			v.X = wire.ReadFloat64[float64](r)
+		case 8:
+			v.Y = wire.ReadFloat64[float64](r)
+		case 9:
+			v.Radius = wire.ReadFloat64[float64](r)
+		case 10:
+			v.Until = wire.ReadFloat64[float64](r)
+		case 11:
+			v.Ended = wire.ReadBool[bool](r)
+		case 12:
+			v.OnTarget = wire.ReadBool[bool](r)
+		case 13:
+			v.Target = wire.ReadUint[uint64](r)
+		case 14:
+			v.OffsetX = wire.ReadFloat64[float64](r)
+		case 15:
+			v.OffsetY = wire.ReadFloat64[float64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeProjectileProjectileSync(r *wire.Reader, v *projectile.ProjectileSync) {
+	var items3 []projectile.ProjectileState
+
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.To = wire.ReadString[world.Identity](r)
+		case 2:
+			v.Tick = wire.ReadUint[uint64](r)
+		case 3:
+			items3 = wireReadListOfProjectileProjectileState(r, items3)
+		default:
+			r.Skip()
+		}
+	}
+
+	if len(items3) > 0 && r.Err() == nil {
+		v.Projectiles.Append(items3...)
+	}
+}
+
+func wireDecodeStatusEntry(r *wire.Reader, v *status.Entry) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Kind = wire.ReadString[string](r)
+		case 2:
+			v.Tags = wire.ReadUint[interact.Tags](r)
+		case 3:
+			v.Pass = wire.ReadUint[interact.Kind](r)
+		case 4:
+			v.Stat = wire.ReadUint[status.Stat](r)
+		case 5:
+			v.Value = wire.ReadSint[int32](r)
+		case 6:
+			v.VelX = wire.ReadFloat64[float64](r)
+		case 7:
+			v.VelY = wire.ReadFloat64[float64](r)
+		case 8:
+			v.Source = wire.ReadUint[uint64](r)
+		case 9:
+			v.Start = wire.ReadUint[uint64](r)
+		case 10:
+			v.End = wire.ReadUint[uint64](r)
+		case 11:
+			v.Serial = wire.ReadUint[uint32](r)
+		case 12:
+			v.Stacking = wire.ReadUint[status.Stacking](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireDecodeStatusShown(r *wire.Reader, v *status.Shown) {
+	for r.Next() {
+		switch r.Num() {
+		case 1:
+			v.Kind = wire.ReadString[string](r)
+		case 2:
+			v.End = wire.ReadUint[uint64](r)
+		default:
+			r.Skip()
+		}
+	}
+}
+
+func wireEqualAbilityAbilitySync(a, b *ability.AbilitySync) bool {
+	return a.To == b.To &&
+		a.Tick == b.Tick &&
+		a.Abilities.EqualFunc(b.Abilities, wireSameAbilityAbilityState)
+}
+
+func wireEqualComponentAbilities(a, b *component.Abilities) bool {
+	return a.Cooldowns.EqualFunc(b.Cooldowns, wireSameCastCooldown)
+}
+
+func wireEqualComponentArea(a, b *component2.Area) bool {
+	return *a == *b
+}
+
+func wireEqualComponentChampion(a, b *component6.Champion) bool {
+	return *a == *b
+}
+
+func wireEqualComponentDamageIntent(a, b *component3.DamageIntent) bool {
+	return a.Target == b.Target &&
+		a.Credit == b.Credit &&
+		a.Cause == b.Cause &&
+		wire.EqualFloat64(a.Amount, b.Amount) &&
+		wire.EqualFloat64(a.Until, b.Until)
+}
+
+func wireEqualComponentDownable(a, b *component3.Downable) bool {
+	return *a == *b
+}
+
+func wireEqualComponentEcho(a, b *component4.Echo) bool {
+	return *a == *b
+}
+
+func wireEqualComponentEffectIntent(a, b *component5.EffectIntent) bool {
+	return a.Target == b.Target &&
+		a.Kind == b.Kind &&
+		a.Ticks == b.Ticks &&
+		a.Value == b.Value &&
+		wire.EqualFloat64(a.VelX, b.VelX) &&
+		wire.EqualFloat64(a.VelY, b.VelY) &&
+		a.Source == b.Source
+}
+
+func wireEqualComponentEffects(a, b *component5.Effects) bool {
+	return a.Next == b.Next &&
+		a.List.EqualFunc(b.List, wireSameStatusEntry)
+}
+
+func wireEqualComponentHealIntent(a, b *component3.HealIntent) bool {
+	return a.Target == b.Target &&
+		a.Credit == b.Credit &&
+		a.Cause == b.Cause &&
+		wire.EqualFloat64(a.Amount, b.Amount)
+}
+
+func wireEqualComponentHealth(a, b *component3.Health) bool {
+	return wire.EqualFloat64(a.HP, b.HP) &&
+		wire.EqualFloat64(a.MaxHP, b.MaxHP)
+}
+
+func wireEqualComponentInputFrame(a, b *component6.InputFrame) bool {
+	return a.Seq == b.Seq &&
+		wire.EqualFloat64(a.MoveX, b.MoveX) &&
+		wire.EqualFloat64(a.MoveY, b.MoveY) &&
+		wire.EqualFloat64(a.AimX, b.AimX) &&
+		wire.EqualFloat64(a.AimY, b.AimY) &&
+		a.Buttons == b.Buttons &&
+		wire.EqualFloat64(a.ViewTick, b.ViewTick)
+}
+
+func wireEqualComponentInputQueue(a, b *component6.InputQueue) bool {
+	return a.Session == b.Session &&
+		a.Pending.EqualFunc(b.Pending, wireSameComponentInputFrame) &&
+		wireEqualComponentInputFrame(&a.Last, &b.Last) &&
+		a.LastTick == b.LastTick &&
+		wire.EqualFloat64(a.ViewFloor, b.ViewFloor) &&
+		a.Target == b.Target &&
+		a.Coasted == b.Coasted &&
+		a.Health == b.Health
+}
+
+func wireEqualComponentLaunchIntent(a, b *component7.LaunchIntent) bool {
+	return a.Shot == b.Shot &&
+		a.Cause == b.Cause &&
+		a.Launch == b.Launch &&
+		a.Owner == b.Owner &&
+		a.Team == b.Team &&
+		wireEqualPhysicsVec2(&a.From, &b.From) &&
+		wireEqualPhysicsVec2(&a.Dir, &b.Dir)
+}
+
+func wireEqualComponentMoveSpeed(a, b *component6.MoveSpeed) bool {
+	return wire.EqualFloat64(a.Value, b.Value)
+}
+
+func wireEqualComponentPathHistory(a, b *component4.PathHistory) bool {
+	return a.Poses.EqualFunc(b.Poses, wireSamePhysicsVec2) &&
+		a.Head == b.Head
+}
+
+func wireEqualComponentPlayer(a, b *component6.Player) bool {
+	return *a == *b
+}
+
+func wireEqualComponentProjectile(a, b *component7.Projectile) bool {
+	return a.Type == b.Type &&
+		a.Cause == b.Cause &&
+		a.Launch == b.Launch &&
+		a.Predicted == b.Predicted &&
+		wireEqualPhysicsVec2(&a.Velocity, &b.Velocity) &&
+		wireEqualPhysicsVec2(&a.Prev, &b.Prev) &&
+		wire.EqualFloat64(a.Radius, b.Radius) &&
+		wire.EqualFloat64(a.Damage, b.Damage) &&
+		wire.EqualFloat64(a.Remaining, b.Remaining)
+}
+
+func wireEqualEchoEchoState(a, b *echo.EchoState) bool {
+	return a.EntityID == b.EntityID &&
+		a.PlayerID == b.PlayerID &&
+		a.Effects.EqualFunc(b.Effects, wireSameStatusShown) &&
+		wire.EqualFloat64(a.HP, b.HP) &&
+		wire.EqualFloat64(a.MaxHP, b.MaxHP)
+}
+
+func wireEqualEchoEchoSync(a, b *echo.EchoSync) bool {
+	return a.To == b.To &&
+		a.Tick == b.Tick &&
+		a.Echoes.EqualFunc(b.Echoes, wireSameEchoEchoState)
+}
+
+func wireEqualPhysicsVec2(a, b *physics.Vec2) bool {
+	return wire.EqualFloat64(a.X, b.X) &&
+		wire.EqualFloat64(a.Y, b.Y)
+}
+
+func wireEqualPlayerBodyState(a, b *player.BodyState) bool {
+	return a.EntityID == b.EntityID &&
+		a.PlayerID == b.PlayerID &&
+		a.Nickname == b.Nickname &&
+		a.Champion == b.Champion &&
+		a.Effects.EqualFunc(b.Effects, wireSameStatusShown) &&
+		wire.EqualFloat64(a.HP, b.HP) &&
+		wire.EqualFloat64(a.MaxHP, b.MaxHP)
+}
+
+func wireEqualPlayerBodySync(a, b *player.BodySync) bool {
+	return a.To == b.To &&
+		a.Tick == b.Tick &&
+		wire.EqualFloat64(a.TickSeconds, b.TickSeconds) &&
+		a.SimVersion == b.SimVersion &&
+		a.MapID == b.MapID &&
+		wireEqualPlayerYouState(&a.You, &b.You) &&
+		a.Bodies.EqualFunc(b.Bodies, wireSamePlayerBodyState)
+}
+
+func wireEqualPlayerInput(a, b *player.Input) bool {
+	return a.Session == b.Session &&
+		a.Frames.EqualFunc(b.Frames, wireSameComponentInputFrame)
+}
+
+func wireEqualPlayerShotState(a, b *player.ShotState) bool {
+	return a.Type == b.Type &&
+		a.Ability == b.Ability &&
+		a.Seq == b.Seq &&
+		a.Launch == b.Launch &&
+		wire.EqualFloat64(a.PrevX, b.PrevX) &&
+		wire.EqualFloat64(a.PrevY, b.PrevY) &&
+		wire.EqualFloat64(a.X, b.X) &&
+		wire.EqualFloat64(a.Y, b.Y) &&
+		wire.EqualFloat64(a.VelX, b.VelX) &&
+		wire.EqualFloat64(a.VelY, b.VelY) &&
+		wire.EqualFloat64(a.Radius, b.Radius) &&
+		wire.EqualFloat64(a.Remaining, b.Remaining)
+}
+
+func wireEqualPlayerYouState(a, b *player.YouState) bool {
+	return a.Body == b.Body &&
+		a.Team == b.Team &&
+		wire.EqualFloat64(a.X, b.X) &&
+		wire.EqualFloat64(a.Y, b.Y) &&
+		wire.EqualFloat64(a.Radius, b.Radius) &&
+		a.InputSession == b.InputSession &&
+		a.InputAck == b.InputAck &&
+		a.InputQueued == b.InputQueued &&
+		a.InputCap == b.InputCap &&
+		a.InputTarget == b.InputTarget &&
+		a.InputHealth == b.InputHealth &&
+		wire.EqualFloat64(a.MoveSpeed, b.MoveSpeed) &&
+		wire.EqualFloat64(a.SnapSeconds, b.SnapSeconds) &&
+		wire.EqualFloat64(a.FadeSeconds, b.FadeSeconds) &&
+		a.Champion == b.Champion &&
+		a.Cooldowns.EqualFunc(b.Cooldowns, wireSameCastCooldown) &&
+		a.Effects.EqualFunc(b.Effects, wireSameStatusEntry) &&
+		a.EffectsNext == b.EffectsNext &&
+		a.Shots.EqualFunc(b.Shots, wireSamePlayerShotState) &&
+		a.EchoDelay == b.EchoDelay &&
+		a.Echo == b.Echo &&
+		a.EchoPath.EqualFunc(b.EchoPath, wireSamePhysicsVec2)
+}
+
+func wireEqualProjectileProjectileState(a, b *projectile.ProjectileState) bool {
+	return a.EntityID == b.EntityID &&
+		a.Type == b.Type &&
+		a.Caster == b.Caster &&
+		a.Team == b.Team &&
+		wire.EqualFloat64(a.PrevX, b.PrevX) &&
+		wire.EqualFloat64(a.PrevY, b.PrevY) &&
+		wire.EqualFloat64(a.X, b.X) &&
+		wire.EqualFloat64(a.Y, b.Y) &&
+		wire.EqualFloat64(a.Radius, b.Radius) &&
+		wire.EqualFloat64(a.Until, b.Until) &&
+		a.Ended == b.Ended &&
+		a.OnTarget == b.OnTarget &&
+		a.Target == b.Target &&
+		wire.EqualFloat64(a.OffsetX, b.OffsetX) &&
+		wire.EqualFloat64(a.OffsetY, b.OffsetY)
+}
+
+func wireEqualProjectileProjectileSync(a, b *projectile.ProjectileSync) bool {
+	return a.To == b.To &&
+		a.Tick == b.Tick &&
+		a.Projectiles.EqualFunc(b.Projectiles, wireSameProjectileProjectileState)
+}
+
+func wireEqualStatusEntry(a, b *status.Entry) bool {
+	return a.Kind == b.Kind &&
+		a.Tags == b.Tags &&
+		a.Pass == b.Pass &&
+		a.Stat == b.Stat &&
+		a.Value == b.Value &&
+		wire.EqualFloat64(a.VelX, b.VelX) &&
+		wire.EqualFloat64(a.VelY, b.VelY) &&
+		a.Source == b.Source &&
+		a.Start == b.Start &&
+		a.End == b.End &&
+		a.Serial == b.Serial &&
+		a.Stacking == b.Stacking
+}
+
+func wireFieldListOfAbilityAbilityState(b []byte, num uint32, v *world.List[ability.AbilityState]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendAbilityAbilityState(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfCastCooldown(b []byte, num uint32, v *world.List[cast.Cooldown]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendCastCooldown(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfComponentInputFrame(b []byte, num uint32, v *world.List[component6.InputFrame]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendComponentInputFrame(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfEchoEchoState(b []byte, num uint32, v *world.List[echo.EchoState]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendEchoEchoState(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfPhysicsVec2(b []byte, num uint32, v *world.List[physics.Vec2]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendPhysicsVec2(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfPlayerBodyState(b []byte, num uint32, v *world.List[player.BodyState]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendPlayerBodyState(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfPlayerShotState(b []byte, num uint32, v *world.List[player.ShotState]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendPlayerShotState(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfProjectileProjectileState(b []byte, num uint32, v *world.List[projectile.ProjectileState]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendProjectileProjectileState(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfStatusEntry(b []byte, num uint32, v *world.List[status.Entry]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendStatusEntry(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireFieldListOfStatusShown(b []byte, num uint32, v *world.List[status.Shown]) []byte {
+	var s0 int
+
+	for e := range v.Values() {
+		b, s0 = wire.BeginMessage(b, num)
+		b = wireAppendStatusShown(b, &e)
+		b = wire.EndMessage(b, s0)
+	}
+
+	return b
+}
+
+func wireReadListOfAbilityAbilityState(r *wire.Reader, items []ability.AbilityState) []ability.AbilityState {
+	var e ability.AbilityState
+
+	sub := r.Message()
+	wireDecodeAbilityAbilityState(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfCastCooldown(r *wire.Reader, items []cast.Cooldown) []cast.Cooldown {
+	var e cast.Cooldown
+
+	sub := r.Message()
+	wireDecodeCastCooldown(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfComponentInputFrame(r *wire.Reader, items []component6.InputFrame) []component6.InputFrame {
+	var e component6.InputFrame
+
+	sub := r.Message()
+	wireDecodeComponentInputFrame(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfEchoEchoState(r *wire.Reader, items []echo.EchoState) []echo.EchoState {
+	var e echo.EchoState
+
+	sub := r.Message()
+	wireDecodeEchoEchoState(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfPhysicsVec2(r *wire.Reader, items []physics.Vec2) []physics.Vec2 {
+	var e physics.Vec2
+
+	sub := r.Message()
+	wireDecodePhysicsVec2(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfPlayerBodyState(r *wire.Reader, items []player.BodyState) []player.BodyState {
+	var e player.BodyState
+
+	sub := r.Message()
+	wireDecodePlayerBodyState(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfPlayerShotState(r *wire.Reader, items []player.ShotState) []player.ShotState {
+	var e player.ShotState
+
+	sub := r.Message()
+	wireDecodePlayerShotState(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfProjectileProjectileState(r *wire.Reader, items []projectile.ProjectileState) []projectile.ProjectileState {
+	var e projectile.ProjectileState
+
+	sub := r.Message()
+	wireDecodeProjectileProjectileState(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfStatusEntry(r *wire.Reader, items []status.Entry) []status.Entry {
+	var e status.Entry
+
+	sub := r.Message()
+	wireDecodeStatusEntry(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireReadListOfStatusShown(r *wire.Reader, items []status.Shown) []status.Shown {
+	var e status.Shown
+
+	sub := r.Message()
+	wireDecodeStatusShown(&sub, &e)
+	r.Fail(sub.Err())
+
+	return append(items, e)
+}
+
+func wireSameAbilityAbilityState(x, y ability.AbilityState) bool {
+	return x == y
+}
+
+func wireSameCastCooldown(x, y cast.Cooldown) bool {
+	return x == y
+}
+
+func wireSameComponentInputFrame(x, y component6.InputFrame) bool {
+	return wireEqualComponentInputFrame(&x, &y)
+}
+
+func wireSameEchoEchoState(x, y echo.EchoState) bool {
+	return wireEqualEchoEchoState(&x, &y)
+}
+
+func wireSamePhysicsVec2(x, y physics.Vec2) bool {
+	return wireEqualPhysicsVec2(&x, &y)
+}
+
+func wireSamePlayerBodyState(x, y player.BodyState) bool {
+	return wireEqualPlayerBodyState(&x, &y)
+}
+
+func wireSamePlayerShotState(x, y player.ShotState) bool {
+	return wireEqualPlayerShotState(&x, &y)
+}
+
+func wireSameProjectileProjectileState(x, y projectile.ProjectileState) bool {
+	return wireEqualProjectileProjectileState(&x, &y)
+}
+
+func wireSameStatusEntry(x, y status.Entry) bool {
+	return wireEqualStatusEntry(&x, &y)
+}
+
+func wireSameStatusShown(x, y status.Shown) bool {
+	return x == y
 }

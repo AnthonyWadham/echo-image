@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
@@ -163,6 +164,24 @@ func TestWireFixtures(t *testing.T) {
 // finds modules by reading source, so a module it can't see (a method's, say) leaves its types out of
 // the lock, and only a bind like the server's shows it.
 func TestShardMatchesItsLock(t *testing.T) { catalogOf(t) }
+
+// Every type the game declares that leaves the tick is coded by the codec `world gen` wrote for it, not
+// by reflection. Gen writes a module's codecs into the package that declares it, and Definition gives
+// the server only the shard package's, so a game type declared in a feature's own module goes
+// uncoded. A signal never leaves its tick, so gen writes it none; pkg/ and World's types sit outside
+// the shard tree gen writes into.
+func TestEveryGameTypeHasAGeneratedCodec(t *testing.T) {
+	generated := map[reflect.Type]bool{}
+	for _, g := range shard.WireCodecs() {
+		generated[g.Type()] = true
+	}
+	for _, e := range newWorld(t, withFiles(content.FS)).Schema() {
+		game := strings.HasPrefix(e.Type.PkgPath(), "echo_image/shards/game/")
+		if game && e.Kind != world.KindSignal && !generated[e.Type] {
+			t.Errorf("%s has no generated codec: declare it in shard/types.go, then run `go tool world gen`", e.Name)
+		}
+	}
+}
 
 // catalogOf binds the shipped shard's types to its world.lock and generated codecs, as the server does
 // before it serves anything.

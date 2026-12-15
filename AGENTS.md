@@ -117,8 +117,9 @@ agents: read the file before changing that system.
 
 - **A module** (`world.Module(name, parts...)`) declares types (`world.Component[T]()`, `Singleton`,
   `Command`, `Signal`, `Queue`, `Event` with `world.To`, `Resource`) and systems
-  (`world.Stage(stage, world.System(S{...}), world.Init(...))`). Each feature's `Module()` declares
-  its types; `shard.Modules` lists the modules. Systems run by stage, then module, then list order.
+  (`world.Stage(stage, world.System(S{...}), world.Init(...))`). `shard/types.go` declares each
+  feature's types, so `world gen` writes every codec into `shard`; `shard.Modules` lists the modules.
+  Systems run by stage, then module, then list order.
 - **Systems** are structs with `Run(t world.Tick)` (`t.Number` is the tick; the first is 1). World
   binds the handle fields when the game starts; any other field is config, set in `shard.go`
   (content `Tuning`, metrics). Log through a `world.Log` field.

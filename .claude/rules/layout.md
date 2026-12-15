@@ -12,8 +12,9 @@ shards/game/
   shard/     package shard       the manifest: Modules and Stages, which tests boot as main does
     shard.go                    the module list ONLY, in schedule order
     catalog.go                  every content file, loaded at boot, and the IDs across files checked
-    wire.gen.go, shard.proto,   written by `go tool world gen` from shard.go: Definition, the wire
-    world.lock                    codecs, and the pinned schema; committed, never edited
+    types.go                    every feature's types, one module each, named after the feature
+    wire.gen.go, shard.proto,   written by `go tool world gen` from shard.go and types.go: Definition,
+    world.lock                    every wire codec, and the pinned schema; committed, never edited
   test/      package test        the world tests (only _test.go files) and their testdata
   content/   package content     embedded JSON config (go:embed), namespaced content/<feature>/*.json,
                                   and Load, the one strict loader
@@ -163,10 +164,13 @@ name their JSON file by path string in `JSONFile()`.
    *ownership*; a feature's OWN `component/` leaf is a different, deliberately-early split — see File
    layout rule 2.)
 5. **`shard.go` is the module list only:** modules and systems in schedule order, no logic.
-6. **Each feature declares its own types** in `register.go`: `Module()` returns a module of every
-   component (including its `component/` leaf's), command, signal, queue and event the feature owns.
-   `shard.Modules` lists each feature's module before the `game` module of systems. A module
-   constructor is a package-level function, never a method, so `world gen` finds it.
+6. **A feature's types are declared in `shard/types.go`,** in a module named after the feature
+   (`playerTypes()` is module `player`): every component (including its `component/` leaf's), command,
+   signal, queue and event it owns. `world gen` writes a module's codecs into the package that declares
+   it, and `Definition` gives the server only the `shard` package's, so a feature that declares its own
+   module goes coded by reflection (`TestEveryGameTypeHasAGeneratedCodec`). `shard.Modules` lists the
+   type modules before the `game` module of systems. A module constructor is a package-level function,
+   never a method, so `world gen` finds it.
 
 ### File layout within a package
 
@@ -198,7 +202,7 @@ can read another's data without risking an import cycle.
    - **Cross-importing two features' components** takes a one-word import alias (both are `package
      component`): `import playercomp "…/player/component"`. That alias lives in the importing *system*
      file — `shard.go` imports feature packages, never their component leaves, so its only aliases are
-     `<name>plugin`.
+     `<name>plugin`. `types.go` is the shard file that imports the leaves, as `<feature>comp`.
    - **Plugins (`pkg/`) are imported directly, never re-exported.** An Echo package declares only its own
      words and the generic bindings it needs (`interact.Filter`); callers import the plugin for the rest.
      When a plugin shares a name with an Echo package (`history`, `interact`), Echo code imports it as
