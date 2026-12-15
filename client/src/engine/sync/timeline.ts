@@ -133,7 +133,7 @@ export class Timelines {
     this.#onReset.push(listener)
   }
 
-  /** Forgets everything learned from the server: after a reconnect or a server restart. */
+  /** Forgets everything learned from the server: after a reconnect, a server restart or a run reset. */
   reset(): void {
     for (const timeline of this.#all) timeline.clear()
     this.#renderTime = NaN

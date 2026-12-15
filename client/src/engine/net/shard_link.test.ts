@@ -87,6 +87,28 @@ test('sends only while connected', async () => {
   expect(shard.sent).toEqual(['a', 'b'])
 })
 
+test('passes on each frame that ends the run once the session is open, and no other frame', async () => {
+  const shard = fakeShard()
+  let frame: (tick: bigint, reset: boolean) => void = () => {}
+  let resets = 0
+  const link = new ShardLink({
+    open: (_, onFrame) => {
+      frame = onFrame
+      onFrame(1n, true) // before connect resolves: nothing is subscribed yet
+      return Promise.resolve(shard)
+    },
+    subscribe: () => {},
+    onRunReset: () => resets++,
+  })
+  await vi.waitFor(() => expect(link.status.state).toBe('connected'))
+  expect(resets).toBe(0)
+  frame(2n, false)
+  expect(resets).toBe(0)
+  frame(3n, true)
+  frame(4n, false)
+  expect(resets).toBe(1)
+})
+
 test('a session that ends stays ended, with its reason', async () => {
   vi.useFakeTimers()
   const shard = fakeShard()

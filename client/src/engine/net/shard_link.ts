@@ -15,10 +15,18 @@ export type LinkStatus =
 
 /** How a ShardLink opens its session. */
 export interface LinkOptions<S> {
-  /** Opens one session (the generated connect), passing the SDK's status calls to onStatus. */
-  open: (onStatus: (status: 'connected' | 'reconnecting') => void) => Promise<S>
+  /** Opens one session (the generated connect), passing it the SDK's status and frame calls. */
+  open: (
+    onStatus: (status: 'connected' | 'reconnecting') => void,
+    onFrame: (tick: bigint, reset: boolean) => void,
+  ) => Promise<S>
   /** Gets the session once it opens, before the status says connected: subscribe to events here. */
   subscribe: (shard: S) => void
+  /**
+   * Called after a frame that ends the run (World's reset), once its events are handled: every entity is
+   * gone and entity IDs start again, but ticks go on.
+   */
+  onRunReset?: () => void
   /** How long to wait after a failed try. Default 1 s. */
   retryMs?: number
 }
@@ -55,14 +63,18 @@ export class ShardLink<S extends Session> {
     command(this.#shard).catch((error: unknown) => this.#warnOnce(error))
   }
 
-  async #open({ open, subscribe, retryMs = 1000 }: LinkOptions<S>): Promise<void> {
+  async #open({ open, subscribe, onRunReset, retryMs = 1000 }: LinkOptions<S>): Promise<void> {
     // The SDK says connected before connect resolves, when there is no session to send on yet.
     const onStatus = (status: 'connected' | 'reconnecting') => {
       if (this.#shard) this.#set({ state: status })
     }
+    // Before connect resolves nothing is subscribed, so there is nothing to forget.
+    const onFrame = (_tick: bigint, reset: boolean) => {
+      if (reset && this.#shard) onRunReset?.()
+    }
     for (;;) {
       try {
-        this.#shard = await open(onStatus)
+        this.#shard = await open(onStatus, onFrame)
         break
       } catch (error) {
         this.#set({ state: 'connecting', error: messageOf(error) })

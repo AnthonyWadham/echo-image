@@ -62,7 +62,9 @@ paths:
   keys views and blends by `EntityID`, the predictor keys each thing's rows by it, and a hit names
   its target (`flight.Hit.Target`). A stored link (`Cause.Caster`, `team.Owner`) to an entity that
   ended stops resolving, never naming a newer one. On the wire an ID is a `uint64`: a `bigint` in
-  the client, a decimal string into the predictor.
+  the client, a decimal string into the predictor. Within a run, that is: `world reset` starts IDs
+  again while ticks go on, so on the frame that says so (`ShardLink`'s `onRunReset`) the client forgets
+  its timelines and predictor rows, as on a reconnect, and joins again (`LocalPlayer.onRunReset`).
 - **Each thing's state is sent once.** A Body's or Echo's row in `TargetSync` is its only spot, size,
   team, owner, tags and `Until`. `BodyState` and `EchoState` send only what rows lack (player, look,
   HP), joined to the row by `EntityID`. Your own row comes in `You` too (`Team`, `X`, `Y`, `Radius`),

@@ -276,6 +276,29 @@ describe('LocalPlayer', () => {
     expect(player.input.unacked.map((f) => f.Seq)).toEqual([3])
   })
 
+  test('a run reset starts everything over and joins the new run, while the stream stays up', () => {
+    expect(newPlayer().onRunReset({ x: 1, y: 0 })).toBeUndefined() // not connected: the connect joins
+    const seen: string[] = []
+    const timelines = new Timelines(0.1)
+    const echoes = timelines.create<string>()
+    const player = newPlayer(timelines, seen)
+    player.setConnected(true, { x: 0, y: 0 })
+    player.onBodySync(bodySync(100))
+    player.onTargetSync({ Tick: 100n, Targets: [] })
+    timelines.add(echoes, 100n, 'e100')
+    player.inputsToSend(0.05, still)
+    expect(player.input.unacked).toHaveLength(1)
+
+    expect(player.onRunReset({ x: 1, y: 0 })?.Frames).toEqual([
+      { Seq: 3, MoveX: 1, MoveY: 0, AimX: 0, AimY: 0, Buttons: 0, ViewTick: 0 },
+    ])
+    expect(player.playing).toBe(false)
+    expect([player.bodies.size, player.targets.size, echoes.size]).toEqual([0, 0, 0])
+    expect(player.input.unacked).toEqual([])
+    expect(seen).toEqual(['targets 100', 'forget'])
+    expect(player.inputsToSend(0.05, { ...still, move: { x: 1, y: 0 } })).toEqual([]) // the join sent this move
+  })
+
   test('a tick going backwards in any sync event starts over', () => {
     const timelines = new Timelines(0.1)
     const echoes = timelines.create<string>()
@@ -342,6 +365,20 @@ describe('Body and Echo views', () => {
     expect(drawn(bodies)).toEqual([8, 2])
     const [newer, other] = bodies.children as Mesh[]
     expect(newer?.material).toBe(other?.material) // not lighter, as yours is
+  })
+
+  test("after a run reset, a new Body under your old Body's ID is drawn from its own rows alone", () => {
+    const player = scene()
+    player.onRunReset({ x: 0, y: 0 })
+    // IDs start again but ticks go on: Body 1 is now another player's, at x = 40.
+    for (const tick of [101n, 102n]) player.onTargetSync({ Tick: tick, Targets: [row(BodyKind, 1, 1, 40)] })
+    const bodies = new Group()
+    const views = newBodyViews(bodies, player)
+    views.draw(100.5)
+    expect(drawn(bodies)).toEqual([]) // no blend from the last run's rows at tick 100
+    views.draw(101.5)
+    expect(drawn(bodies)).toEqual([40]) // not where you predicted your old Body
+    expect(player.isYou(1n)).toBe(false)
   })
 
   test('says which thing you predict by its whole EntityID alone', () => {
