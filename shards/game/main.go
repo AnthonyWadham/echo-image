@@ -23,7 +23,7 @@ func main() {
 		if err != nil {
 			panic(err.Error())
 		}
-		opts.TickRate, opts.Stages = rate, shard.Stages
+		opts.TickRate, opts.Stages, opts.Interest = rate, shard.Stages, shard.Interest
 	}))
 }
 

@@ -10,6 +10,7 @@ paths:
   - "pkg/history/**"
   - "shards/game/internal/player/**"
   - "shards/game/**/sync_system.go"
+  - "shards/game/shard/interest.go"
   - "shards/game/test/prediction_test.go"
   - "client/src/**"
 ---
@@ -80,6 +81,12 @@ paths:
   ability cooldowns — enemies never receive them).
 - **Never `Broadcast` game state.** Any client can subscribe to any event name, so a broadcast is
   public. Anything the server sends, a cheater can read.
+- **No session sees an entity** (`shard.Interest`, set in `main.go`). World's physics module makes
+  `Transform2D` and `Velocity2D` Public, and a game can't declare them again, so any other Interest
+  sends every client every Body's, Echo's and shot's exact pose each tick, beside the syncs. `To`
+  events, Owner rows and replies don't go through an Interest. `TestClientsGetNoPhysicsRows` drives
+  World's frame builder, since `worldtest` runs no Interest. Phase 4 replaces it with a per-team
+  Interest built on `seenBy`.
 - **Hidden info is decided in one place, `netsync.seenBy(entity, team)`** (invisibility, line of
   sight; today everything is seen). Lists are built per team, since allies share vision. An item goes
   to a team only if it sees the entity and every entity the state gives away, which `Add` lists (a

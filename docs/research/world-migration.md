@@ -178,7 +178,8 @@ would first need three things the port doesn't:
   and frames can skip ticks
 - **A rule for entities that end mid-tick**: a destroyed row leaves in that tick's frame
 
-World's physics tables already replicate to every client (`docs/backlog.md`).
+World's physics tables are Public, so `shard.Interest` shows no session an entity until then
+(`docs/backlog.md`).
 
 Decide after phase 3, with numbers from the running game.
 

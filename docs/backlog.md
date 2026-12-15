@@ -115,14 +115,17 @@ back in `scripts/check.sh`, and turn mutation runs back on.
 
 ## Every client receives every Body's physics tables
 
-- **Status:** idea
+- **Status:** done (the phase 4 follow-up is open)
 - **Added:** 2026-12-15
 - **Today:** World's physics module (`world/physics/module.go`) declares `Transform2D` and
-  `Velocity2D` as `world.Public`, so World sends every physics entity's pose and velocity to every
-  client, as tables, beside echo's syncs. `client/src/generated/shard.gen.ts` lists them; the
-  client reads neither. That breaks "never broadcast game state" (`.claude/rules/netsync.md`) once
-  `netsync.seenBy` hides anything (invisibility, line of sight), and it costs bandwidth now.
+  `Velocity2D` as `world.Public`, and a game can't declare them again. Under World's default
+  Interest it sent every physics entity's pose and velocity to every client, as tables, beside
+  echo's syncs: about 364 B a tick per client in a 3v3, read by nothing, and a wallhack once
+  `netsync.seenBy` hides anything. `shard.Interest` now shows each session no entity, so only the
+  `To` syncs reach a client (`TestClientsGetNoPhysicsRows`).
 
-**Options:** ask upstream to let a game choose the physics tables' visibility, or declare echo's own
-pose component and keep Box2D's private. Decide with phase 4 of
-[`docs/research/world-migration.md`](research/world-migration.md), which decides replicated tables.
+**Follow-up:** if phase 4 of [`docs/research/world-migration.md`](research/world-migration.md)
+replicates tables, replace `shard.Interest` with a per-team Interest built on `netsync.seenBy`. An
+Interest picks entities, not tables, so it would send the physics rows of every entity it shows.
+Options then: ask upstream to let a game choose the physics tables' visibility, or declare echo's
+own pose component and keep Box2D's private.

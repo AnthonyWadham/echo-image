@@ -16,7 +16,8 @@
   "bake": "go test ./pkg/level/bake",
   "queue": "go test ./pkg/queue",
   "order": "go test ./shards/game/test -run TestSendersRunBeforeTheirReceivers",
-  "mover": "go test ./shards/game/internal/physics/mover"
+  "mover": "go test ./shards/game/internal/physics/mover",
+  "interest": "go test ./shards/game/test -run TestClientsGetNoPhysicsRows"
  },
  "mutants": [
   {
@@ -5302,6 +5303,18 @@
      "file": "shards/game/internal/physics/mover/planes.go",
      "old": "\t\t\tp.push = clamp(p.push+push, 0, p.pushLimit)\n",
      "new": "\t\t\tp.push = clamp(p.push+push, -p.pushLimit, p.pushLimit)\n"
+    }
+   ]
+  },
+  {
+   "id": "WM-V1",
+   "breaks": "every session sees every entity, so World sends each client every Body's, Echo's and shot's physics rows",
+   "check": "interest",
+   "edits": [
+    {
+     "file": "shards/game/shard/interest.go",
+     "old": "func Interest(*world.World) replica.Interest { return noEntities{} }",
+     "new": "func Interest(*world.World) replica.Interest { return replica.Everything{} }"
     }
    ]
   }
