@@ -27,7 +27,7 @@ func (t Tuning) Fly(world *box2d.World, def Shot, f Flight, a past.Actor, scene 
 		var room [4]past.Contact
 		if c := scene.Cast(a, q, meet, room[:0]); len(c) > 0 {
 			h := hit{fraction: c[0].Fraction, rule: c[0].Rank, kind: interact.Kind(c[0].Row.Kind), target: c[0].ID,
-				serial: c[0].Serial, center: c[0].Row.Center, meet: t.rule(def, c[0].Rank)}
+				center: c[0].Row.Center, meet: t.rule(def, c[0].Rank)}
 			if !found || h.before(first) {
 				first, found = h, true
 			}

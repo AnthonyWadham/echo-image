@@ -59,7 +59,7 @@ func main() {
 					"Type": e.Type, "Seq": e.Seq, "Ability": e.Ability, "Launch": e.Launch,
 					"X": e.End.At.X, "Y": e.End.At.Y, "PrevX": e.Pos.X, "PrevY": e.Pos.Y,
 					"Radius": e.Radius, "Until": e.End.Until, "OnTarget": e.End.Hit.OnTarget(),
-					"TargetSerial": strconv.FormatUint(e.End.Hit.Serial, 10), "OffsetX": e.End.Hit.Offset.X,
+					"Target": strconv.FormatUint(e.End.Hit.Target, 10), "OffsetX": e.End.Hit.Offset.X,
 					"OffsetY": e.End.Hit.Offset.Y,
 				})
 			}
@@ -156,8 +156,7 @@ func sights(list js.Value) []past.Sight {
 	for i := range list.Length() {
 		v := list.Index(i)
 		out = append(out, past.Sight{
-			ID:     uint64Of(v.Get("EntityID")),
-			Serial: uint64Of(v.Get("Serial")),
+			ID: uint64Of(v.Get("EntityID")),
 			Row: past.Row{
 				Kind:   uint64Of(v.Get("Kind")),
 				Side:   interactplugin.Side{Owner: uint64Of(v.Get("Owner")), Team: uint8(v.Get("Team").Int())},
@@ -185,7 +184,7 @@ func state(v js.Value) predict.State {
 		Champion:    v.Get("Champion").String(),
 		EffectsNext: uint32(v.Get("EffectsNext").Int()),
 		EchoDelay:   uint32(v.Get("EchoDelay").Int()),
-		EchoSerial:  uint64Of(v.Get("EchoSerial")),
+		Echo:        uint64Of(v.Get("Echo")),
 	}
 	path := v.Get("EchoPath")
 	for i := range path.Length() {

@@ -13,7 +13,6 @@ import (
 // so any feature can react to a shot's end without importing projectile's systems.
 type ShotEnded struct {
 	Shot      cardinal.EntityID
-	Serial    uint64 // the shot's ref.Spawn serial: it is gone before the syncs read this
 	Type      string // shot type ID
 	Cause     abilitycomp.Cause
 	Predicted bool

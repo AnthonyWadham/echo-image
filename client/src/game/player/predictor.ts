@@ -35,13 +35,12 @@ export interface PredictedEcho {
 
 /**
  * One of your shots that ended in the newest tick: X, Y is where it ended, Until (0 to 1) through the
- * tick. One that met a Body or Echo (OnTarget) did so Offset from the center of the one with serial
- * TargetSerial.
+ * tick. One that met a Body or Echo (OnTarget) did so Offset from the center of Target.
  */
 export interface EndedShot extends PredictedShot {
   Until: number
   OnTarget: boolean
-  TargetSerial: bigint
+  Target: bigint
   OffsetX: number
   OffsetY: number
 }
@@ -91,7 +90,7 @@ interface Exports {
   seeTargets(sync: object): void
   forget(): void
   peek(moveX: number, moveY: number): Vec2
-  step(frame: InputFrame): Vec2 & { ended: (Omit<EndedShot, 'TargetSerial'> & { TargetSerial: string })[] }
+  step(frame: InputFrame): Vec2 & { ended: (Omit<EndedShot, 'Target'> & { Target: string })[] }
   shots(): PredictedShot[]
   echo(): PredictedEcho | null
   kit(): PredictedKit
@@ -115,7 +114,7 @@ export async function loadPredictor(wasm?: BufferSource, content?: Record<string
   // A uint64 goes as a decimal string, since a number can't hold every one.
   const stateOf = (sync: BodySync) => {
     const { Body, Team, X, Y, Radius, MoveSpeed, Champion, Cooldowns, Effects, EffectsNext, Shots } = sync.You
-    const { EchoDelay, EchoSerial, EchoPath } = sync.You
+    const { EchoDelay, Echo, EchoPath } = sync.You
     return {
       Tick: String(sync.Tick),
       Map: sync.MapID,
@@ -138,7 +137,7 @@ export async function loadPredictor(wasm?: BufferSource, content?: Record<string
       EffectsNext,
       Shots,
       EchoDelay,
-      EchoSerial: String(EchoSerial),
+      Echo: String(Echo),
       EchoPath,
     }
   }
@@ -153,7 +152,6 @@ export async function loadPredictor(wasm?: BufferSource, content?: Record<string
         Targets: sync.Targets.map((t) => ({
           ...t,
           EntityID: String(t.EntityID),
-          Serial: String(t.Serial),
           Kind: String(t.Kind),
           Owner: String(t.Owner),
           Tags: String(t.Tags),
@@ -163,7 +161,7 @@ export async function loadPredictor(wasm?: BufferSource, content?: Record<string
     peek: (moveX, moveY) => exports.peek(moveX, moveY),
     step: (frame) => {
       const { x, y, ended } = exports.step(frame)
-      return { at: { x, y }, ended: ended.map((e) => ({ ...e, TargetSerial: BigInt(e.TargetSerial) })) }
+      return { at: { x, y }, ended: ended.map((e) => ({ ...e, Target: BigInt(e.Target) })) }
     },
     shots: () => exports.shots(),
     echo: () => exports.echo() ?? undefined,

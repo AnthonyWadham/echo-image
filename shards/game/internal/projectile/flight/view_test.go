@@ -193,7 +193,7 @@ func sceneOf(back bool, things ...thing) *past.Scene {
 		row := func(tick uint64, at box2d.Vec2) past.Row {
 			return past.Row{Tick: tick, Kind: uint64(th.kind), Side: th.side, Center: at, Radius: 0.5, Until: 1}
 		}
-		scene.Add(past.Thing{ID: uint64(10 + i), Serial: uint64(10 + i), Now: row(judged+3, th.now), From: th.now,
+		scene.Add(past.Thing{ID: uint64(10 + i), Now: row(judged+3, th.now), From: th.now,
 			To: th.now}, []past.Row{row(judged, th.from), row(judged+1, th.to)})
 	}
 	scene.Build()
@@ -223,7 +223,7 @@ func TestFlyMeetsTargetsWhereverTheyWent(t *testing.T) {
 	next.Tick++
 	scene := past.NewScene(window)
 	scene.Reset(judged + 3)
-	scene.Add(past.Thing{ID: 10, Serial: 10, Now: now, From: now.Center, To: now.Center}, []past.Row{then, next})
+	scene.Add(past.Thing{ID: 10, Now: now, From: now.Center, To: now.Center}, []past.Row{then, next})
 	scene.Build()
 	f := Flight{Pos: box2d.Vec2{X: -2}, Velocity: box2d.Vec2{X: 40}, Radius: 0.15, Remaining: 20}
 	def := Shot{Speed: 40, Range: 20, Radius: 0.15}

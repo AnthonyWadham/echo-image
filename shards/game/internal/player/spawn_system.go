@@ -6,7 +6,6 @@ import (
 
 	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/levelstate"
-	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/arena"
@@ -22,7 +21,6 @@ import (
 // Downable: its Health, which claim gives it, goes down at 0 rather than dying (EliminationSystem puts
 // it out).
 type bodyRow struct {
-	Spawn     ref.Spawn
 	Player    component.Player
 	Champion  component.Champion
 	Team      team.Team
@@ -63,7 +61,6 @@ func spawnBody(w *cardinal.World, tuning MovementTuning, champion string, id uin
 ) {
 	def := tuning.Champions[champion]
 	b := w.Create[bodyRow]()
-	b.Set(ref.Spawn{Serial: ref.Next(w)})
 	// Persona left empty: the Body is unclaimed until the first Input command from a persona claims it
 	// (see InputSystem). Real matchmaking will assign the persona at spawn instead.
 	b.Set(component.Player{ID: id, Nickname: nickname})

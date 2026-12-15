@@ -47,8 +47,8 @@ export function newEchoViews(
     player.targets,
     (r) => echoView(looks.get(r.Team)),
     (view, r, x, y, tick) => {
-      const at = player.drawnOwn(r.Serial)
-      const e = echoes.sample(tick)?.to.find((s) => s.Serial === r.Serial)
+      const at = player.drawnOwn(r.EntityID)
+      const e = echoes.sample(tick)?.to.find((s) => s.EntityID === r.EntityID)
       view.shape.material = looks.get(r.Team)
       view.root.position.set(at?.x ?? x, at?.y ?? y, 0)
       view.hp.scale.setX(e && e.MaxHP > 0 ? Math.min(Math.max(e.HP / e.MaxHP, 0), 1) : 0)

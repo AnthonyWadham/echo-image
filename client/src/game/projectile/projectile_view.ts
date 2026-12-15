@@ -27,7 +27,7 @@ export function newProjectileViews(
   stage: Stage,
   shots: Timeline<ProjectileState[]>,
   player: LocalPlayer,
-  targetAt: (serial: bigint) => Vec2 | undefined,
+  targetAt: (id: bigint) => Vec2 | undefined,
 ): { draw(tick: number | undefined): void } {
   const looks = new TeamLooks((c) => lit(mix(c, Yellow, 0.5)))
   const end = (e: TargetEnd) => endOn(e, targetAt)

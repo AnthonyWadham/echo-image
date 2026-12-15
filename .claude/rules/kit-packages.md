@@ -12,9 +12,9 @@ paths:
   - `queue`: `cardinal`. `queue/queuetest` adds `queue` and OpenTelemetry's test recorder.
   - `interact`: the standard library and go-json, so the predictor builds it for wasm.
   - `timestep`: `math`.
-  - `ref`: `cardinal`. `team`: `cardinal` and `interact`. `netsync`: `cardinal` and `team`.
+  - `team`: `cardinal` and `interact`. `netsync`: `cardinal` and `team`.
   - `history/past`: `box2d`, `interact` and `timestep`, so the predictor builds it for wasm.
-  - `history`: `cardinal`, physics2d, `history/past`, `netsync`, `ref` and `team`.
+  - `history`: `cardinal`, physics2d, `history/past`, `netsync` and `team`.
   - `input`: `cardinal`.
   - `predict`: the standard library only, so the predictor builds it for wasm.
 - **History carries a game's bits, never reads them.** `past.Row.Kind` and `Tags` are plain `uint64`;

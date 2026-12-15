@@ -51,7 +51,7 @@ export class Hud {
     }
     for (const e of echoes.newest ?? []) {
       const hp = `${Math.round(e.HP)}/${Math.round(e.MaxHP)} HP`
-      const team = player.targets.newest?.find((r) => r.Serial === e.Serial)?.Team
+      const team = player.targets.newest?.find((r) => r.EntityID === e.EntityID)?.Team
       lines.push(`Echo of P${e.PlayerID} (team ${team ?? '?'}): ${hp}`)
     }
     // Your kit is predicted, so a cast starts its countdown at once.

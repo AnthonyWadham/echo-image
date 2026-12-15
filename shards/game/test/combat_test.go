@@ -41,7 +41,7 @@ func TestHealthStaysBetweenZeroAndMaxHP(t *testing.T) {
 	want := map[uint64]float64{e.EntityID: 0.5, mine.EntityID: 1}
 	for other := range sentTo[echo.EchoSync](t, w, "alice").Echoes.Values() {
 		if until, ok := want[other.EntityID]; ok {
-			if row := rowOf(t, w, "alice", other.Serial); other.HP != 0 || row.Until != until {
+			if row := rowOf(t, w, "alice", other.EntityID); other.HP != 0 || row.Until != until {
 				t.Fatalf("dead Echo %d sent at %v HP until %v, want 0 HP until %v", other.EntityID, other.HP, row.Until, until)
 			}
 			delete(want, other.EntityID)

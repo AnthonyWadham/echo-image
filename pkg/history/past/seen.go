@@ -10,21 +10,20 @@ import (
 	"echo_image/pkg/interact"
 )
 
-// Sight is a thing as one target sync showed it: its entity and serial, and its row.
+// Sight is a thing as one target sync showed it: its entity and its row.
 type Sight struct {
 	Row
 
-	ID     uint64
-	Serial uint64
+	ID uint64
 }
 
 // Seen is a client predictor's copy of what the target syncs showed, kept as the server keeps each
-// thing's History: each thing's rows by serial, as many ticks as the window keeps (KeptRows). Look
+// thing's History: each thing's rows by entity, as many ticks as the window keeps (KeptRows). Look
 // builds from it the scene the client's own actions meet, as the server's judges build theirs. It is
 // not safe for concurrent use.
 type Seen struct {
 	window Window
-	things []seenThing // by serial
+	things []seenThing // by entity
 	synced []uint64    // the kept syncs' ticks: a ring, tick t at t % KeptRows, math.MaxUint64 for none
 	newest uint64      // the newest tick seen
 	scene  *Scene      // what Look returns
@@ -34,10 +33,9 @@ type Seen struct {
 // seenThing is one thing's rows from the kept syncs: a ring, tick t's at t % KeptRows. A slot of
 // another tick holds none of it.
 type seenThing struct {
-	id     uint64
-	serial uint64
-	last   uint64 // the newest tick a sync showed it
-	rows   ring
+	id   uint64
+	last uint64 // the newest tick a sync showed it
+	rows ring
 }
 
 // ring is a Ring over a slice.
@@ -55,7 +53,7 @@ func NewSeen(w Window) *Seen {
 }
 
 // See keeps what the target sync of tick showed, so an action can meet each thing across the views it
-// is drawn over: each one's row by serial, as many ticks as the server keeps rows (Window.KeptRows). A
+// is drawn over: each one's row by entity, as many ticks as the server keeps rows (Window.KeptRows). A
 // sync older than those is dropped. The newest sync says which things are still there: those that lived
 // its whole tick, since the server removes one that ended at the end of its tick, before any later
 // frame acts. O(T log T) for T things, with no allocations but a new thing's ring.
@@ -69,12 +67,12 @@ func (s *Seen) See(tick uint64, sights []Sight) {
 	for _, sight := range sights {
 		sight.Tick = tick
 
-		i, ok := slices.BinarySearchFunc(s.things, sight.Serial, func(t seenThing, serial uint64) int {
-			return cmp.Compare(t.serial, serial)
+		i, ok := slices.BinarySearchFunc(s.things, sight.ID, func(t seenThing, id uint64) int {
+			return cmp.Compare(t.id, id)
 		})
 		if !ok { // sized at its first row: every other slot holds it, at a tick not its own
 			rows := slices.Repeat(ring{sight.Row}, len(s.synced))
-			s.things = slices.Insert(s.things, i, seenThing{id: sight.ID, serial: sight.Serial, rows: rows})
+			s.things = slices.Insert(s.things, i, seenThing{id: sight.ID, rows: rows})
 		}
 
 		t := &s.things[i]
@@ -98,7 +96,7 @@ func (s *Seen) Forget() {
 // predicts it now. No scene when a target sync of the view's ticks isn't here: then the action meets no
 // thing, and the client can't trust what it did. The scene is reused by the next Look.
 func (s *Seen) Look(side interact.Side, view float64, tick uint64,
-	predicted func(id uint64, serial uint64) (from, to box2d.Vec2, ok bool),
+	predicted func(id uint64) (from, to box2d.Vec2, ok bool),
 ) (Actor, *Scene) {
 	a := Actor{Side: side, View: s.window.Clamp(view, tick), Predicted: true}
 
@@ -119,8 +117,8 @@ func (s *Seen) Look(side interact.Side, view float64, tick uint64,
 			continue
 		}
 
-		th := Thing{ID: t.id, Serial: t.serial, Now: now, From: now.Center, To: now.Center}
-		if from, to, moved := predicted(t.id, t.serial); moved {
+		th := Thing{ID: t.id, Now: now, From: now.Center, To: now.Center}
+		if from, to, moved := predicted(t.id); moved {
 			th.Predicted, th.From, th.To = true, from, to
 		}
 

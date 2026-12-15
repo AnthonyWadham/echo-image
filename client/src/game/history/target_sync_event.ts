@@ -19,8 +19,7 @@ export interface TargetSync {
 
 /** history.TargetState: a recorded thing's row this tick, the record the server's shots meet it by. */
 export interface TargetState {
-  EntityID: bigint // uint64: names it in this tick's syncs
-  Serial: bigint // uint64: names it across ticks, as a newer entity can take its EntityID
+  EntityID: bigint // uint64: names it across ticks: a newer entity never takes it
   Kind: bigint // interact.Kind: a Body or an Echo
   Owner: bigint // uint64: its owner's Body; a Body owns itself
   Team: number // uint8

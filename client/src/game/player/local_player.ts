@@ -32,7 +32,7 @@ export class LocalPlayer {
   readonly prediction: Prediction
   /** body_sync events received. */
   received = 0
-  /** Your Body's EntityID, from the newest body_sync; undefined before one, since 0 is a Body too. */
+  /** Your Body's EntityID, from the newest body_sync; undefined before one. */
   you: bigint | undefined
   /** Your team, from the newest body_sync. */
   team: number | undefined
@@ -49,7 +49,7 @@ export class LocalPlayer {
   #connected = false
   #playing = false
   #sameSim = false // the newest body_sync since connecting says the shard runs your sim
-  #own: { body?: bigint; echo?: bigint } = {} // the serials of what you predict, from the newest body_sync
+  #own: { body?: bigint; echo?: bigint } = {} // the EntityIDs of what you predict, from the newest body_sync
 
   constructor(timelines: Timelines, session: number, predictor: Predictor) {
     this.#timelines = timelines
@@ -87,15 +87,15 @@ export class LocalPlayer {
     return this.#playing ? this.prediction.echo(this.#alpha) : undefined
   }
 
-  /** Whether serial names your Body. */
-  isYou(serial: bigint): boolean {
-    return serial === this.#own.body
+  /** Whether id names your Body. */
+  isYou(id: bigint): boolean {
+    return id === this.#own.body
   }
 
-  /** Where to draw serial's thing while playing, if it is your Body or Echo: by serial, never kind or owner. */
-  drawnOwn(serial: bigint): Vec2 | undefined {
-    if (serial === this.#own.body) return this.drawn
-    if (serial === this.#own.echo) return this.drawnEcho
+  /** Where to draw id's thing while playing, if it is your Body or Echo: by EntityID, never kind or owner. */
+  drawnOwn(id: bigint): Vec2 | undefined {
+    if (id === this.#own.body) return this.drawn
+    if (id === this.#own.echo) return this.drawnEcho
     return undefined
   }
 
@@ -143,7 +143,7 @@ export class LocalPlayer {
     this.mapID = s.MapID
     this.inputHealth = s.You.InputHealth
     this.tickSeconds = s.TickSeconds
-    this.#own = { body: this.me?.Serial, echo: s.You.EchoSerial > 0n ? s.You.EchoSerial : undefined }
+    this.#own = { body: this.me?.EntityID, echo: s.You.Echo > 0n ? s.You.Echo : undefined }
     this.input.ack(s.You, s.TickSeconds)
     if (!(this.tickSeconds > 0 && this.me)) return
     this.#playing = true

@@ -57,7 +57,7 @@ Update the matching file when we make a new decision.
 - `shards/game/content/<feature>/*.json` = embedded data; `shards/game/test/` = the world tests, one harness.
 - `shards/game/predictor/` = the wasm predictor; `client/` = the three.js client.
 - `pkg/` = plugins: no game words, built to move to world-engine (`history`, `input`, `interact`, `level`,
-  `levelstate`, `netsync`, `predict`, `queue`, `ref`, `team`, `timestep`).
+  `levelstate`, `netsync`, `predict`, `queue`, `team`, `timestep`).
 - Full tree, dependency direction and file-layout rules: `.claude/rules/layout.md`.
 
 ## Rules that hold everywhere (detail in the file named)

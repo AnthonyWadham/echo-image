@@ -354,7 +354,7 @@ func echoOf(t *testing.T, w *cardinal.TestWorld, viewer string, owner body) echo
 	t.Helper()
 	for _, e := range sentTo[echo.EchoSync](t, w, viewer).Echoes.All() {
 		if e.PlayerID == owner.PlayerID {
-			r := rowOf(t, w, viewer, e.Serial)
+			r := rowOf(t, w, viewer, e.EntityID)
 			return echoSeen{EchoState: e, Owner: r.Owner, Team: r.Team, X: r.X, Y: r.Y, Radius: r.Radius, Tags: interact.Tags(r.Tags),
 				Until: r.Until}
 		}
@@ -363,15 +363,15 @@ func echoOf(t *testing.T, w *cardinal.TestWorld, viewer string, owner body) echo
 	return echoSeen{}
 }
 
-// rowOf is the row viewer's target_sync shows of the Body or Echo with serial.
-func rowOf(t *testing.T, w *cardinal.TestWorld, viewer string, serial uint64) historyplugin.TargetState {
+// rowOf is the row viewer's target_sync shows of the Body or Echo id.
+func rowOf(t *testing.T, w *cardinal.TestWorld, viewer string, id uint64) historyplugin.TargetState {
 	t.Helper()
 	for r := range sentTo[historyplugin.TargetSync](t, w, viewer).Targets.Values() {
-		if r.Serial == serial {
+		if r.EntityID == id {
 			return r
 		}
 	}
-	t.Fatalf("%s's target_sync has no row of serial %d", viewer, serial)
+	t.Fatalf("%s's target_sync has no row of entity %d", viewer, id)
 	return historyplugin.TargetState{}
 }
 

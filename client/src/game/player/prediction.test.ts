@@ -41,7 +41,7 @@ function predictor(): Predictor {
       at = { x: at.x + f.MoveX, y: at.y + f.MoveY }
       const end = ({ Type, Seq, Ability, Launch, X, Y, Radius }: PredictedShot): EndedShot => ({
         ...{ Type, Seq, Ability, Launch, X, Y: Y + 0.5, PrevX: X, PrevY: Y, Radius, Until: 0.5 },
-        ...{ OnTarget: true, TargetSerial: 2n, OffsetX: 0, OffsetY: -0.75 },
+        ...{ OnTarget: true, Target: 2n, OffsetX: 0, OffsetY: -0.75 },
       })
       const ended = f.ViewTick > 0 ? shots.map(end) : []
       if (f.ViewTick > 0) shots = []
@@ -61,7 +61,6 @@ function predictor(): Predictor {
 
 const you: BodyState = {
   EntityID: 1n,
-  Serial: 1n,
   PlayerID: 1,
   Nickname: 'P1',
   Champion: 'starter',
@@ -95,7 +94,7 @@ const sync = (x: number): BodySync => ({
     EffectsNext: 0,
     Shots: [],
     EchoDelay: 0,
-    EchoSerial: 0n,
+    Echo: 0n,
     EchoPath: [],
   },
   Bodies: [you],
@@ -310,7 +309,7 @@ describe('Prediction', () => {
     p.reconcile(sync(0), [])
     p.step(move(0, 1, 1), tickSeconds) // the shot flies up to y = 1
     p.step({ ...move(0, 0, 2), ViewTick: 97.5 }, tickSeconds) // and ends on Body 2, half way through the tick
-    const end = (s: EndedShot) => (s.OnTarget && s.TargetSerial === 2n ? { X: 3, Y: 4 } : undefined)
+    const end = (s: EndedShot) => (s.OnTarget && s.Target === 2n ? { X: 3, Y: 4 } : undefined)
     expect(p.shots(0.25, end)).toEqual([{ Type: 'bolt', X: 1.5, Y: 2.5, Radius: 0.25 }])
     expect(p.shots(0.25)).toEqual([{ Type: 'bolt', X: 0, Y: 1.25, Radius: 0.25 }])
   })

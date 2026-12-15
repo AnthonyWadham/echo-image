@@ -242,7 +242,7 @@
    "edits": [
     {
      "file": "shards/game/internal/predict/predict.go",
-     "old": "\t\t\tcase hasEcho && serial == s.EchoSerial:",
+     "old": "\t\t\tcase hasEcho && id == s.Echo:",
      "new": "\t\t\tcase false && hasEcho:"
     }
    ]
@@ -385,18 +385,6 @@
    ]
   },
   {
-   "id": "LC3-C1",
-   "breaks": "Client ignores the serial",
-   "check": "go",
-   "edits": [
-    {
-     "file": "pkg/history/past/scene.go",
-     "old": "\tif !ok || s.clients[i].serial != serial {\n",
-     "new": "\tif !ok {\n"
-    }
-   ]
-  },
-  {
    "id": "LC3-P1",
    "breaks": "Present at T, not T - 1",
    "check": "go",
@@ -439,7 +427,7 @@
    "edits": [
     {
      "file": "pkg/history/past/scene.go",
-     "old": "cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.ID, b.ID),\n\t\tcmp.Compare(a.Serial, b.Serial))",
+     "old": "cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.ID, b.ID))",
      "new": "cmp.Compare(a.Rank, b.Rank))"
     }
    ]
@@ -707,25 +695,25 @@
   },
   {
    "id": "LC5-O1",
-   "breaks": "draw-own ignores EchoSerial: every Echo you own is drawn as predicted",
+   "breaks": "draw-own ignores You.Echo: every Echo you own is drawn as predicted",
    "check": "ts",
    "edits": [
     {
      "file": "client/src/game/echo/echo_view.ts",
-     "old": "const at = player.drawnOwn(r.Serial)",
+     "old": "const at = player.drawnOwn(r.EntityID)",
      "new": "const at = r.Owner === player.you ? player.drawnEcho : undefined"
     }
    ]
   },
   {
    "id": "LC5-O2",
-   "breaks": "draw-own by EntityID: a newer Body with your Body's ID is drawn as yours",
+   "breaks": "draw-own by slot: a newer Body in your Body's slot is drawn as yours",
    "check": "ts",
    "edits": [
     {
      "file": "client/src/game/player/body_view.ts",
-     "old": "const at = player.drawnOwn(b.Serial)",
-     "new": "const at = b.EntityID === player.you ? player.drawn : undefined"
+     "old": "const at = player.drawnOwn(b.EntityID)",
+     "new": "const at = player.drawnOwn(b.EntityID & 0xffffffffn)"
     }
    ]
   },
@@ -755,49 +743,49 @@
   },
   {
    "id": "LC5-G1",
-   "breaks": "the client glue drops EchoSerial: your Echo is placed from its rows",
+   "breaks": "the client glue drops You.Echo: your Echo is placed from its rows",
    "check": "ts",
    "edits": [
     {
      "file": "client/src/game/player/predictor.ts",
-     "old": "      EchoSerial: String(EchoSerial),\n",
-     "new": "      EchoSerial: '0',\n"
+     "old": "      Echo: String(Echo),\n",
+     "new": "      Echo: '0',\n"
     }
    ]
   },
   {
    "id": "LC5-G2",
-   "breaks": "the wasm glue drops EchoSerial",
+   "breaks": "the wasm glue drops You.Echo",
    "check": "ts",
    "edits": [
     {
      "file": "shards/game/predictor/main.go",
-     "old": "\t\tEchoSerial:  uint64Of(v.Get(\"EchoSerial\")),\n",
+     "old": "\t\tEcho:        uint64Of(v.Get(\"Echo\")),\n",
      "new": ""
     }
    ]
   },
   {
    "id": "LC5-O4",
-   "breaks": "your Body's look by EntityID: a newer Body with your ID is drawn lighter",
+   "breaks": "your Body's look by slot: a newer Body in your Body's slot is drawn lighter",
    "check": "ts",
    "edits": [
     {
      "file": "client/src/game/player/body_view.ts",
-     "old": "return player.isYou(b.Serial) ? look.you : look.body",
-     "new": "return b.EntityID === player.you ? look.you : look.body"
+     "old": "return player.isYou(b.EntityID) ? look.you : look.body",
+     "new": "return player.isYou(b.EntityID & 0xffffffffn) ? look.you : look.body"
     }
    ]
   },
   {
    "id": "LC5-O5",
-   "breaks": "your Body's serial taken as its EntityID",
+   "breaks": "your Body drawn from its rows, not as predicted",
    "check": "ts",
    "edits": [
     {
      "file": "client/src/game/player/local_player.ts",
-     "old": "this.#own = { body: this.me?.Serial,",
-     "new": "this.#own = { body: this.you === undefined ? undefined : BigInt(this.you),"
+     "old": "this.#own = { body: this.me?.EntityID,",
+     "new": "this.#own = { body: undefined,"
     }
    ]
   },
@@ -808,7 +796,7 @@
    "edits": [
     {
      "file": "client/src/game/player/body_view.ts",
-     "old": "return player.isYou(b.Serial) ? look.you : look.body",
+     "old": "return player.isYou(b.EntityID) ? look.you : look.body",
      "new": "return look.body"
     }
    ]
@@ -1506,163 +1494,50 @@
    ]
   },
   {
-   "id": "8-G1",
-   "breaks": "Next never counts",
-   "check": "go",
-   "edits": [
-    {
-     "file": "pkg/ref/ref.go",
-     "old": "n := e.Get[serials]().Last + 1",
-     "new": "n := e.Get[serials]().Last"
-    }
-   ]
-  },
-  {
-   "id": "8-G2",
-   "breaks": "shot unstamped",
-   "check": "go",
-   "edits": [
-    {
-     "file": "shards/game/internal/projectile/launch_system.go",
-     "old": "\te.Set(ref.Spawn{Serial: ref.Next(w)})\n",
-     "new": ""
-    }
-   ]
-  },
-  {
-   "id": "8-G3",
-   "breaks": "Echo unstamped",
-   "check": "go",
-   "edits": [
-    {
-     "file": "shards/game/internal/echo/spawn_system.go",
-     "old": "\te.Set(ref.Spawn{Serial: ref.Next(w)})\n",
-     "new": ""
-    }
-   ]
-  },
-  {
-   "id": "8-G4",
-   "breaks": "Body unstamped",
-   "check": "go",
-   "edits": [
-    {
-     "file": "shards/game/internal/player/spawn_system.go",
-     "old": "\tb.Set(ref.Spawn{Serial: ref.Next(w)})\n",
-     "new": ""
-    }
-   ]
-  },
-  {
-   "id": "8-G5",
-   "breaks": "ended serial lost",
-   "check": "go",
-   "edits": [
-    {
-     "file": "shards/game/internal/projectile/flight_system.go",
-     "old": "Serial: shot.Get[ref.Spawn]().Serial, ",
-     "new": ""
-    },
-    {
-     "file": "shards/game/internal/projectile/flight_system.go",
-     "old": "\t\"echo_image/pkg/ref\"\n",
-     "new": ""
-    }
-   ]
-  },
-  {
-   "id": "8-G6",
-   "breaks": "flying serial not sent",
-   "check": "go",
-   "edits": [
-    {
-     "file": "shards/game/internal/projectile/sync_system.go",
-     "old": "\t\t\tSerial:   serial,\n",
-     "new": "\t\t\tSerial:   serial * 0,\n"
-    }
-   ]
-  },
-  {
-   "id": "8-G7",
-   "breaks": "Body serial not sent",
-   "check": "go",
-   "edits": [
-    {
-     "file": "shards/game/internal/player/sync_system.go",
-     "old": "\t\t\tSerial:   e.Get[ref.Spawn]().Serial,\n",
-     "new": ""
-    }
-   ]
-  },
-  {
-   "id": "8-G8",
-   "breaks": "Echo serial not sent",
-   "check": "go",
-   "edits": [
-    {
-     "file": "shards/game/internal/echo/sync_system.go",
-     "old": "\t\t\tSerial:   e.Get[ref.Spawn]().Serial,\n",
-     "new": ""
-    }
-   ]
-  },
-  {
    "id": "8-G9",
-   "breaks": "contacts name no serial",
+   "breaks": "contacts name no thing",
    "check": "go",
    "edits": [
     {
      "file": "pkg/history/past/scene.go",
-     "old": "\t\t\tfirst.ID, first.Serial = t.ID, t.Serial\n",
-     "new": "\t\t\tfirst.ID = t.ID\n"
+     "old": "\t\t\tfirst.ID = t.ID\n",
+     "new": ""
     }
    ]
   },
   {
    "id": "8-G10",
-   "breaks": "server hits name no serial",
+   "breaks": "the server's scene names things by slot, not the whole ID",
    "check": "go",
    "edits": [
     {
      "file": "pkg/history/scene_system.go",
-     "old": "Serial: e.Get[ref.Spawn]().Serial, Now: now,",
-     "new": "Now: now,"
+     "old": "s.Scene.Add(past.Thing{ID: uint64(e.ID()), Now: now,",
+     "new": "s.Scene.Add(past.Thing{ID: uint64(uint32(e.ID())), Now: now,"
     }
    ]
   },
   {
    "id": "8-G11",
-   "breaks": "hit drops serial",
+   "breaks": "a hit names no target",
    "check": "go",
    "edits": [
     {
      "file": "shards/game/internal/projectile/flight/flight.go",
-     "old": "Serial: h.serial, ",
-     "new": ""
+     "old": "r := Hit{Kind: h.kind, Target: h.target, Meet: h.meet}",
+     "new": "r := Hit{Kind: h.kind, Meet: h.meet}"
     }
    ]
   },
   {
    "id": "8-G12",
-   "breaks": "rows paired by ID",
+   "breaks": "the predictor pairs rows by slot: a new thing is drawn from the rows of the one whose slot it took",
    "check": "go",
    "edits": [
     {
      "file": "pkg/history/past/seen.go",
-     "old": "i, ok := slices.BinarySearchFunc(s.things, sight.Serial, func(t seenThing, serial uint64) int {\n\t\t\treturn cmp.Compare(t.serial, serial)",
-     "new": "i, ok := slices.BinarySearchFunc(s.things, sight.ID, func(t seenThing, id uint32) int {\n\t\t\treturn cmp.Compare(t.id, id)"
-    }
-   ]
-  },
-  {
-   "id": "8-G13",
-   "breaks": "things named by ID",
-   "check": "go",
-   "edits": [
-    {
-     "file": "pkg/history/past/seen.go",
-     "old": "seenThing{id: sight.ID, serial: sight.Serial, rows: rows}",
-     "new": "seenThing{id: sight.ID, serial: uint64(sight.ID), rows: rows}"
+     "old": "i, ok := slices.BinarySearchFunc(s.things, sight.ID, func(t seenThing, id uint64) int {\n\t\t\treturn cmp.Compare(t.id, id)",
+     "new": "i, ok := slices.BinarySearchFunc(s.things, sight.ID, func(t seenThing, id uint64) int {\n\t\t\treturn cmp.Compare(uint32(t.id), uint32(id))"
     }
    ]
   },
@@ -1680,26 +1555,14 @@
    "survives": "own passes every shot by default and no test rule stops one on its caster, so where the predictor puts your own Body can't be seen"
   },
   {
-   "id": "8-G15",
-   "breaks": "wasm sights drop serial",
-   "check": "ts",
-   "edits": [
-    {
-     "file": "shards/game/predictor/main.go",
-     "old": "\t\t\tSerial: uint64Of(v.Get(\"Serial\")),\n",
-     "new": ""
-    }
-   ]
-  },
-  {
    "id": "8-G16",
-   "breaks": "wasm ended drops serial",
+   "breaks": "the wasm glue drops an ended shot's target",
    "check": "ts",
    "edits": [
     {
      "file": "shards/game/predictor/main.go",
-     "old": "\"TargetSerial\": strconv.FormatUint(e.End.Hit.Serial, 10)",
-     "new": "\"TargetSerial\": \"0\""
+     "old": "\"Target\": strconv.FormatUint(e.End.Hit.Target, 10)",
+     "new": "\"Target\": \"0\""
     }
    ]
   },
@@ -1710,7 +1573,7 @@
    "edits": [
     {
      "file": "client/src/engine/render/entity_views.ts",
-     "old": "blend(start ?? before.get(s.Serial) ?? s,",
+     "old": "blend(start ?? before.get(s.EntityID) ?? s,",
      "new": "blend(start ?? from[0] ?? s,"
     }
    ]
@@ -1722,7 +1585,7 @@
    "edits": [
     {
      "file": "client/src/engine/render/entity_views.ts",
-     "old": "const found = this.#views.get(s.Serial)",
+     "old": "const found = this.#views.get(s.EntityID)",
      "new": "const found = this.#views.values().next().value"
     }
    ]
@@ -1734,32 +1597,20 @@
    "edits": [
     {
      "file": "client/src/game/projectile/end_on.ts",
-     "old": "targetAt(e.TargetSerial)",
+     "old": "targetAt(e.Target)",
      "new": "targetAt(0n)"
     }
    ]
   },
   {
    "id": "8-T4",
-   "breaks": "ended serial stays string",
+   "breaks": "an ended shot's target stays a string",
    "check": "ts",
    "edits": [
     {
      "file": "client/src/game/player/predictor.ts",
-     "old": "TargetSerial: BigInt(e.TargetSerial)",
-     "new": "TargetSerial: e.TargetSerial as unknown as bigint"
-    }
-   ]
-  },
-  {
-   "id": "8-T5",
-   "breaks": "sights sent without serial",
-   "check": "ts",
-   "edits": [
-    {
-     "file": "client/src/game/player/predictor.ts",
-     "old": "          Serial: String(t.Serial),\n",
-     "new": ""
+     "old": "Target: BigInt(e.Target)",
+     "new": "Target: e.Target as unknown as bigint"
     }
    ]
   },
@@ -2978,7 +2829,7 @@
    "edits": [
     {
      "file": "shards/game/internal/projectile/sync_system.go",
-     "old": "if by, ok := predictor[s.Serial]; !ok || by != body {",
+     "old": "if by, ok := predictor[s.EntityID]; !ok || by != body {",
      "new": "if true {"
     }
    ]
@@ -2990,8 +2841,8 @@
    "edits": [
     {
      "file": "shards/game/internal/projectile/sync_system.go",
-     "old": "if by, ok := predictor[s.Serial]; !ok || by != body {",
-     "new": "if _, ok := predictor[s.Serial]; !ok {"
+     "old": "if by, ok := predictor[s.EntityID]; !ok || by != body {",
+     "new": "if _, ok := predictor[s.EntityID]; !ok {"
     }
    ]
   },
@@ -3002,7 +2853,7 @@
    "edits": [
     {
      "file": "shards/game/internal/projectile/sync_system.go",
-     "old": "\t\tif ev.Predicted {\n\t\t\tpredictor[ev.Serial] = ev.Cause.Caster\n\t\t}\n",
+     "old": "\t\tif ev.Predicted {\n\t\t\tpredictor[uint64(ev.Shot)] = ev.Cause.Caster\n\t\t}\n",
      "new": ""
     }
    ]

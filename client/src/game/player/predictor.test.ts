@@ -95,7 +95,7 @@ test('agrees with a body_sync only where its own step left your Body', () => {
   const [s, next] = [run[0]!, run[1]!] // the server applied s's frame, with no surprise
   for (const [sync, agrees] of [
     [{ ...next.Sync, You: { ...next.Sync.You, X: next.Sync.You.X + 1e-9 } }, false],
-    [{ ...next.Sync, You: { ...next.Sync.You, EchoSerial: next.Sync.You.EchoSerial + 1n } }, false],
+    [{ ...next.Sync, You: { ...next.Sync.You, Echo: next.Sync.You.Echo + 1n } }, false],
     [next.Sync, true],
   ] as const) {
     predictor.forget()
@@ -138,7 +138,7 @@ test('an Echo is hit where your screen drew it, unless it died before your frame
   // cast in are drawn from, drawn alive. It lived all of the middle tick, or died halfway through it: then
   // the server removed it at that tick's end, before your frame's tick, and the newest sync lacks it.
   const echo = {
-    ...{ EntityID: 99n, Serial: 99n, Kind: 4n /* interact.Echo */, Owner: 98n, Team: 1 - you.Team },
+    ...{ EntityID: 99n, Kind: 4n /* interact.Echo */, Owner: 98n, Team: 1 - you.Team },
     ...{ X: you.X + 0.5, Y: you.Y, Radius: 0.5, Tags: 0n },
   }
   const older = first.Sync.Tick - 2n

@@ -13,13 +13,11 @@ export interface ProjectileSync {
 /**
  * projectile.ProjectileState. It flew this tick from PrevX, PrevY (its launch point on its first tick) to
  * X, Y, and Until is the part of the tick that took: 1 in flight, and for an Ended shot when it got
- * there. An Ended shot that met a Body or Echo (OnTarget) ends on the one with serial TargetSerial,
- * Offset from its center, where each screen draws it (endOn). Your own predicted shots aren't sent to
- * you: your predictor draws them.
+ * there. An Ended shot that met a Body or Echo (OnTarget) ends on Target, Offset from its center, where
+ * each screen draws it (endOn). Your own predicted shots aren't sent to you: your predictor draws them.
  */
 export interface ProjectileState {
-  EntityID: bigint // uint64: names it in this tick's syncs
-  Serial: bigint // uint64: names it across ticks, as a newer shot can take its EntityID
+  EntityID: bigint // uint64: names it across ticks: a newer shot never takes it
   Type: string // shot type ID, for its look
   Caster: bigint // uint64 EntityID: the Body or Echo that cast it
   Team: number // uint8
@@ -31,7 +29,7 @@ export interface ProjectileState {
   Until: number
   Ended: boolean // it ended this tick at X, Y; the next sync drops it
   OnTarget: boolean
-  TargetSerial: bigint // uint64
+  Target: bigint // uint64 EntityID: the Body or Echo it met
   OffsetX: number
   OffsetY: number
 }

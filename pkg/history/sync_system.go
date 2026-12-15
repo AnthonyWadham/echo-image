@@ -4,12 +4,10 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
 	"echo_image/pkg/netsync"
-	"echo_image/pkg/ref"
 )
 
 // syncRow is a recorded thing players may be sent.
 type syncRow struct {
-	Spawn   ref.Spawn
 	History History
 }
 
@@ -37,7 +35,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		}
 
 		targets.Add(e, netsync.Everyone, TargetState{
-			EntityID: uint64(e.ID()), Serial: e.Get[ref.Spawn]().Serial, Kind: r.Kind, Owner: r.Side.Owner,
+			EntityID: uint64(e.ID()), Kind: r.Kind, Owner: r.Side.Owner,
 			Team: r.Side.Team, X: r.Center.X, Y: r.Center.Y, Radius: r.Radius, Tags: r.Tags, Until: r.Until,
 		})
 	}

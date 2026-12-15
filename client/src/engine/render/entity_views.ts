@@ -3,13 +3,13 @@ import type { Vec2 } from '../math/vec2'
 import type { Timeline } from '../sync/timeline'
 
 /**
- * What a view needs of an entity's state. Serial names it across ticks: an EntityID can name a newer
- * entity a tick later, a serial never. Until is the part of the tick it lived, 1 if unset: one that ended
- * in it is at X, Y. PrevX, PrevY, if set, is where it was as the tick began: it is drawn from there, not
+ * What a view needs of an entity's state. EntityID names it across ticks: a newer entity can take its
+ * slot, never its whole ID. Until is the part of the tick it lived, 1 if unset: one that ended in it is
+ * at X, Y. PrevX, PrevY, if set, is where it was as the tick began: it is drawn from there, not
  * from its older state, so it leaves where it was made.
  */
 export interface Placed {
-  Serial: bigint
+  EntityID: bigint
   PrevX?: number
   PrevY?: number
   X: number
@@ -44,7 +44,7 @@ export interface EntityViewsOptions<S> {
 }
 
 /**
- * One kind of entity's views, by serial, drawn from its timeline. A view is made when its entity shows
+ * One kind of entity's views, by EntityID, drawn from its timeline. A view is made when its entity shows
  * up, and removed once it ended (blend) or the server stops reporting it. place gets the render tick too,
  * to find the entity's other states.
  */
@@ -73,9 +73,9 @@ export class EntityViews<S extends Placed, V extends EntityView> {
     this.#end = end
   }
 
-  /** Where the last draw put the entity with serial, or undefined if it didn't draw it. */
-  at(serial: bigint): Vec2 | undefined {
-    const view = this.#views.get(serial)
+  /** Where the last draw put entity id, or undefined if it didn't draw it. */
+  at(id: bigint): Vec2 | undefined {
+    const view = this.#views.get(id)
     return view && { x: view.root.position.x, y: view.root.position.y }
   }
 
@@ -85,27 +85,27 @@ export class EntityViews<S extends Placed, V extends EntityView> {
     const sample = tick === undefined ? undefined : this.#timeline.sample(tick)
     if (sample && tick !== undefined) {
       const { from, to, t } = sample
-      const before = new Map(from.map((s): [bigint, S] => [s.Serial, s]))
+      const before = new Map(from.map((s): [bigint, S] => [s.EntityID, s]))
       for (const s of to) {
         if (this.#shows && !this.#shows(s)) continue
         const start = s.PrevX === undefined || s.PrevY === undefined ? undefined : { X: s.PrevX, Y: s.PrevY }
-        const at = blend(start ?? before.get(s.Serial) ?? s, this.#end?.(s) ?? s, t, s.Until)
+        const at = blend(start ?? before.get(s.EntityID) ?? s, this.#end?.(s) ?? s, t, s.Until)
         if (at) this.#place(this.#view(s), s, at.x, at.y, tick)
       }
     }
-    for (const [serial, view] of this.#views) {
-      if (this.#seen.has(serial)) continue
+    for (const [id, view] of this.#views) {
+      if (this.#seen.has(id)) continue
       this.#parent.remove(view.root)
-      this.#views.delete(serial)
+      this.#views.delete(id)
     }
   }
 
   #view(s: S): V {
-    this.#seen.add(s.Serial)
-    const found = this.#views.get(s.Serial)
+    this.#seen.add(s.EntityID)
+    const found = this.#views.get(s.EntityID)
     if (found) return found
     const view = this.#create(s)
-    this.#views.set(s.Serial, view)
+    this.#views.set(s.EntityID, view)
     this.#parent.add(view.root)
     return view
   }

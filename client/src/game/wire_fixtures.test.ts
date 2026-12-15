@@ -87,7 +87,7 @@ const bodySync: BodySync = {
       },
     ],
     EchoDelay: 100,
-    EchoSerial: 9007199254740993n,
+    Echo: 9007199254740993n,
     EchoPath: [
       { X: -3.5, Y: 0.25 },
       { X: -3.25, Y: 0.5 },
@@ -95,11 +95,11 @@ const bodySync: BodySync = {
   },
   Bodies: [
     {
-      ...{ EntityID: 1n, Serial: 1n, PlayerID: 1, Nickname: 'Player One', Champion: 'starter', Effects: [] },
+      ...{ EntityID: 1n, PlayerID: 1, Nickname: 'Player One', Champion: 'starter', Effects: [] },
       ...{ HP: 62.5, MaxHP: 100 },
     },
     {
-      ...{ EntityID: 2n, Serial: 9007199254740993n, PlayerID: 2, Nickname: 'Échø ✦', Champion: 'rook', HP: 0, MaxHP: 0 },
+      ...{ EntityID: 9007199254740993n, PlayerID: 2, Nickname: 'Échø ✦', Champion: 'rook', HP: 0, MaxHP: 0 },
       Effects: [
         { Kind: 'out', End: 18446744073709551615n },
         { Kind: 'stun', End: 13n },
@@ -110,8 +110,8 @@ const bodySync: BodySync = {
 const echoSync: EchoSync = {
   Tick: 7n,
   Echoes: [
-    { EntityID: 3n, Serial: 3n, PlayerID: 1, Effects: [{ Kind: 'phase', End: 9007199254740993n }], HP: 62.5, MaxHP: 100 },
-    { EntityID: 4n, Serial: 4n, PlayerID: 2, Effects: [], HP: 0, MaxHP: 100 },
+    { EntityID: 3n, PlayerID: 1, Effects: [{ Kind: 'phase', End: 9007199254740993n }], HP: 62.5, MaxHP: 100 },
+    { EntityID: 4n, PlayerID: 2, Effects: [], HP: 0, MaxHP: 100 },
   ],
 }
 const abilitySync: AbilitySync = {
@@ -122,14 +122,14 @@ const projectileSync: ProjectileSync = {
   Tick: 8n,
   Projectiles: [
     {
-      ...{ EntityID: 9n, Serial: 18446744073709551615n, Type: 'bolt', Caster: 4294967295n, Team: 1 },
+      ...{ EntityID: 18446744073709551615n, Type: 'bolt', Caster: 4294967295n, Team: 1 },
       ...{ PrevX: -0.5, PrevY: -6.75, X: 0.125, Y: -7.5, Radius: 0.15, Until: 1, Ended: false },
-      ...{ OnTarget: false, TargetSerial: 0n, OffsetX: 0, OffsetY: 0 },
+      ...{ OnTarget: false, Target: 0n, OffsetX: 0, OffsetY: 0 },
     },
     {
-      ...{ EntityID: 10n, Serial: 12n, Type: 'bolt', Caster: 3n, Team: 0 },
+      ...{ EntityID: 10n, Type: 'bolt', Caster: 3n, Team: 0 },
       ...{ PrevX: 2.25, PrevY: 0.5, X: 2.5, Y: 1, Radius: 0.15, Until: 0.375, Ended: true },
-      ...{ OnTarget: true, TargetSerial: 4n, OffsetX: -0.625, OffsetY: 0.125 },
+      ...{ OnTarget: true, Target: 4n, OffsetX: -0.625, OffsetY: 0.125 },
     },
   ],
 }
@@ -137,9 +137,9 @@ const projectileSyncEmpty: ProjectileSync = { Tick: 9n, Projectiles: [] }
 const targetSync: TargetSync = {
   Tick: 9007199254740993n,
   Targets: [
-    { EntityID: 0n, Serial: 1n, Kind: BodyKind, Owner: 0n, Team: 0, X: 1.5, Y: -2, Radius: 0.5, Tags: 3n, Until: 1 },
-    { EntityID: 4n, Serial: 18446744073709551615n, Kind: EchoKind, Owner: 2n, Team: 1, X: 3, Y: -1.25, Radius: 0.5,
-      Tags: 0n, Until: 0.625 },
+    { EntityID: 1n, Kind: BodyKind, Owner: 0n, Team: 0, X: 1.5, Y: -2, Radius: 0.5, Tags: 3n, Until: 1 },
+    { EntityID: 18446744073709551615n, Kind: EchoKind, Owner: 2n, Team: 1, X: 3, Y: -1.25, Radius: 0.5, Tags: 0n,
+      Until: 0.625 },
   ],
 }
 const input: Input = {

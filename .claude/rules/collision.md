@@ -39,8 +39,8 @@ paths:
   shields.
 - **Credit vs cause.** An intent's `Credit` is the Body credited with it (kills, lifesteal): the
   `team.Owner` of what dealt it. Its `Cause` is the cast that started it
-  (`ability/component.Cause{Caster, CasterSerial, Ability, Tick, Seq}`, which `AbilityCast` embeds),
-  carried by shots. `CasterSerial` tells the caster from a newer entity with its ID. `Seq` is the input
+  (`ability/component.Cause{Caster, Ability, Tick, Seq}`, which `AbilityCast` embeds), carried by
+  shots. `Caster` never names a newer entity: its ID stops resolving once it ends. `Seq` is the input
   frame that cast it, or 0 for a cast no frame made (an Echo's). A reflect
   would change the shot's Owner and keep Cause. An area's damage has no cause.
 - **Shots don't use physics contacts.** A projectile has no Box2D body. `projectile.FlightSystem` moves
@@ -92,8 +92,8 @@ paths:
   - Each recorded thing is where the views drew it (its `History`, `past.Across`). `history.SceneSystem`
     builds one `past.Scene` a tick, before every judge: each thing's kept rows and its row now, one
     Box2D tree box around all of them, so no speed bound (a dash, blink or landing stays in its box),
-    and each client's view, held once. A judge acts as an actor: `Scene.Client(id, serial, side)` for
-    a client while its Body is still the one with that serial (`Cause.CasterSerial`), else
+    and each client's view, held once. A judge acts as an actor: `Scene.Client(id, side)` for a
+    client while its Body (`Cause.Caster`) is still there, else
     `Scene.Present(side)`, this tick as every screen draws it. It queries the scene (`Scene.Cast`),
     never the tree.
   - **One placement rule** (`Scene.spans`): a thing its owner's client predicts (`History.Predicted`)

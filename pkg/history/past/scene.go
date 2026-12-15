@@ -12,7 +12,6 @@ import (
 // Thing is one recorded thing in a scene.
 type Thing struct {
 	ID        uint64
-	Serial    uint64
 	Now       Row        // its newest row: live at the scene's tick (server), or the newest sync's (predictor)
 	Predicted bool       // its owner's client predicts it
 	From, To  box2d.Vec2 // if Predicted, where its owner's screen draws it as the tick starts and ends
@@ -39,7 +38,6 @@ type Meet func(r Row) (rank int, ok bool)
 // Contact is a query's first touch with a thing, as its actor saw the thing.
 type Contact struct {
 	ID       uint64
-	Serial   uint64
 	Row      Row     // the thing as placed, Center where it was at the touch
 	Fraction float64 // of the query's path
 	Rank     int
@@ -49,8 +47,7 @@ type Contact struct {
 func (c Contact) Before(o Contact) bool { return compareContacts(c, o) < 0 }
 
 func compareContacts(a, b Contact) int {
-	return cmp.Or(cmp.Compare(a.Fraction, b.Fraction), cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.ID, b.ID),
-		cmp.Compare(a.Serial, b.Serial))
+	return cmp.Or(cmp.Compare(a.Fraction, b.Fraction), cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.ID, b.ID))
 }
 
 // Scene is the recorded things one tick's judges meet: each one's rows over the window, one Box2D tree
@@ -77,9 +74,8 @@ type placed struct {
 
 // client is a client's view as the tick began, held by the window.
 type client struct {
-	id     uint64
-	serial uint64
-	view   float64
+	id   uint64
+	view float64
 }
 
 // NewScene returns an empty scene whose clients' views w holds.
@@ -105,9 +101,9 @@ func (s *Scene) Add(t Thing, kept []Row) {
 	s.things = append(s.things, placed{Thing: t, first: first, count: len(s.rows) - first, proxy: -1})
 }
 
-// AddClient adds the client playing thing id with serial, whose screen showed view as the tick began.
-func (s *Scene) AddClient(id uint64, serial uint64, view float64) {
-	s.clients = append(s.clients, client{id: id, serial: serial, view: s.window.Clamp(view, s.tick)})
+// AddClient adds the client playing thing id, whose screen showed view as the tick began.
+func (s *Scene) AddClient(id uint64, view float64) {
+	s.clients = append(s.clients, client{id: id, view: s.window.Clamp(view, s.tick)})
 }
 
 // Build sorts the clients and boxes each thing once Add is done: one tree box over its rows (and From and
@@ -135,10 +131,10 @@ func (s *Scene) Build() {
 }
 
 // Client is the actor of the client playing thing id, judged at its view: false when id has no client,
-// or is now another thing than the one with serial.
-func (s *Scene) Client(id uint64, serial uint64, side interact.Side) (Actor, bool) {
+// as when it has ended.
+func (s *Scene) Client(id uint64, side interact.Side) (Actor, bool) {
 	i, ok := slices.BinarySearchFunc(s.clients, id, func(c client, id uint64) int { return cmp.Compare(c.id, id) })
-	if !ok || s.clients[i].serial != serial {
+	if !ok {
 		return Actor{}, false
 	}
 
@@ -173,7 +169,7 @@ func (s *Scene) Cast(a Actor, q Query, meet Meet, out []Contact) []Contact {
 		}
 
 		if met {
-			first.ID, first.Serial = t.ID, t.Serial
+			first.ID = t.ID
 			out = append(out, first)
 		}
 	}

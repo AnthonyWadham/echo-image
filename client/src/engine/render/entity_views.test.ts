@@ -6,11 +6,11 @@ import { EntityViews, blend } from './entity_views'
 import type { Placed } from './entity_views'
 
 // TestViewFixture's (shards/game/test/wire_test.go): targets over a few ticks of syncs, and where the server's
-// past.RowTicks and AtView have each at views across them, by serial. Your shots meet them there. It's
-// JSON, so serials come as numbers.
+// past.RowTicks and AtView have each at views across them, by EntityID. Your shots meet them there. It's
+// JSON, so IDs come as numbers: each fits in one, as none passes 2^53.
 interface ViewFixture {
-  Syncs: { Tick: number; Targets: (Omit<Placed, 'Serial'> & { Serial: number })[] }[]
-  Views: { View: number; Drawn: { Serial: number; X: number; Y: number }[] }[]
+  Syncs: { Tick: number; Targets: (Omit<Placed, 'EntityID'> & { EntityID: number })[] }[]
+  Views: { View: number; Drawn: { EntityID: number; X: number; Y: number }[] }[]
 }
 const viewFixture = new URL('../../../../shards/game/test/testdata/view.json', import.meta.url)
 
@@ -37,8 +37,8 @@ describe('blend', () => {
 describe('EntityViews', () => {
   test('draws an entity that ended in the newer tick up to its end, then removes its view', () => {
     const shots = new Timeline<Placed[]>()
-    shots.add(10, [{ Serial: 1n, X: 0, Y: 0 }])
-    shots.add(11, [{ Serial: 1n, X: 1, Y: 0, Until: 0.5 }])
+    shots.add(10, [{ EntityID: 1n, X: 0, Y: 0 }])
+    shots.add(11, [{ EntityID: 1n, X: 1, Y: 0, Until: 0.5 }])
     const parent = new Group()
     const views = new EntityViews(
       parent,
@@ -56,8 +56,8 @@ describe('EntityViews', () => {
 
   test('draws an end where end puts it, and says where it drew each entity', () => {
     const shots = new Timeline<Placed[]>()
-    shots.add(10, [{ Serial: 1n, X: 0, Y: 0 }])
-    shots.add(11, [{ Serial: 1n, X: 1, Y: 0, Until: 0.5 }])
+    shots.add(10, [{ EntityID: 1n, X: 0, Y: 0 }])
+    shots.add(11, [{ EntityID: 1n, X: 1, Y: 0, Until: 0.5 }])
     const views = new EntityViews(
       new Group(),
       shots,
@@ -74,10 +74,10 @@ describe('EntityViews', () => {
 
   test('draws a state from where it says it began, not from an older state', () => {
     const shots = new Timeline<Placed[]>()
-    shots.add(10, [{ Serial: 1n, X: 5, Y: 5 }])
+    shots.add(10, [{ EntityID: 1n, X: 5, Y: 5 }])
     shots.add(11, [
-      { Serial: 1n, PrevX: 0, PrevY: 0, X: 1, Y: 0 }, // it began the tick at (0, 0): it bounced, say
-      { Serial: 2n, PrevX: 0, PrevY: 1, X: 1, Y: 1 }, // one in its first tick
+      { EntityID: 1n, PrevX: 0, PrevY: 0, X: 1, Y: 0 }, // it began the tick at (0, 0): it bounced, say
+      { EntityID: 2n, PrevX: 0, PrevY: 1, X: 1, Y: 1 }, // one in its first tick
     ])
     const views = new EntityViews(
       new Group(),
@@ -92,44 +92,45 @@ describe('EntityViews', () => {
     ])
   })
 
-  test("gives a new serial its own view, never another's state", () => {
+  test("gives a new entity its own view, never another's state, though it takes the other's slot", () => {
+    const next = (1n << 32n) | 1n // slot 1, the next generation
     const states = new Timeline<Placed[]>()
-    states.add(9, [{ Serial: 1n, X: 0, Y: 0 }])
-    states.add(10, [{ Serial: 1n, X: 0, Y: 0, Until: 0.5 }]) // it ends
-    states.add(11, [{ Serial: 2n, X: 4, Y: 0 }]) // a new one, which can have its EntityID
+    states.add(9, [{ EntityID: 1n, X: 0, Y: 0 }])
+    states.add(10, [{ EntityID: 1n, X: 0, Y: 0, Until: 0.5 }]) // it ends
+    states.add(11, [{ EntityID: next, X: 4, Y: 0 }]) // a new one in its slot
     const made: bigint[] = []
     const views = new EntityViews(
       new Group(),
       states,
       (s) => {
-        made.push(s.Serial)
+        made.push(s.EntityID)
         return { root: new Object3D() }
       },
       (view, _s, x, y) => view.root.position.set(x, y, 0),
     )
     views.draw(9.5)
     views.draw(10.5)
-    expect([views.at(1n), views.at(2n)]).toEqual([undefined, { x: 4, y: 0 }])
-    expect(made).toEqual([1n, 2n])
+    expect([views.at(1n), views.at(next)]).toEqual([undefined, { x: 4, y: 0 }])
+    expect(made).toEqual([1n, next])
   })
 
   test('draws each target where the server has it at each view, to the bit', () => {
     const fixture = JSON.parse(readFileSync(viewFixture, 'utf8')) as ViewFixture
     const targets = new Timeline<Placed[]>()
-    for (const s of fixture.Syncs) targets.add(s.Tick, s.Targets.map((t) => ({ ...t, Serial: BigInt(t.Serial) })))
+    for (const s of fixture.Syncs) targets.add(s.Tick, s.Targets.map((t) => ({ ...t, EntityID: BigInt(t.EntityID) })))
     const views = new EntityViews(
       new Group(),
       targets,
       () => ({ root: new Object3D() }),
       (view, _s, x, y) => view.root.position.set(x, y, 0),
     )
-    const serials = [...new Set(fixture.Syncs.flatMap((s) => s.Targets.map((t) => t.Serial)))].sort((a, b) => a - b)
+    const ids = [...new Set(fixture.Syncs.flatMap((s) => s.Targets.map((t) => t.EntityID)))].sort((a, b) => a - b)
     expect(fixture.Views.filter((v) => v.Drawn.length > 0).length).toBeGreaterThan(5)
     for (const v of fixture.Views) {
       views.draw(v.View)
-      const drawn = serials.flatMap((serial) => {
-        const at = views.at(BigInt(serial))
-        return at ? [{ Serial: serial, X: at.x, Y: at.y }] : []
+      const drawn = ids.flatMap((id) => {
+        const at = views.at(BigInt(id))
+        return at ? [{ EntityID: id, X: at.x, Y: at.y }] : []
       })
       expect(drawn, `view ${v.View}`).toStrictEqual(v.Drawn)
     }

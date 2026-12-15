@@ -4,7 +4,7 @@
 // predictor's copy of the rows (Seen), so judges and a client predictor import only that.
 //
 // A recorded thing has a History, a physics2d body whose first shape is its circle, a team.Team and a
-// team.Owner, and a ref.Spawn. The game answers three questions through Game. A game whose things can
+// team.Owner. The game answers three questions through Game. A game whose things can
 // end partway through a tick runs RecordSystem.Record from its own system, with what ended. SyncSystem
 // sends each viewer the rows as target_sync.
 package history

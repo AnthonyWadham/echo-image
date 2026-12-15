@@ -14,12 +14,10 @@ func (ProjectileSync) Name() string { return "projectile_sync" }
 
 // ProjectileState is one shot. It flew this tick from PrevX, PrevY (its launch point on its first tick)
 // to X, Y, and Until is the part of the tick that took: 1 in flight, and for an Ended shot when it got
-// there. An Ended shot that met a Body or Echo (OnTarget) ends on the one with serial TargetSerial,
-// Offset from its center, where each screen draws it. Your own predicted shots aren't sent to you: your
-// predictor draws them.
+// there. An Ended shot that met a Body or Echo (OnTarget) ends on Target, Offset from its center, where
+// each screen draws it. Your own predicted shots aren't sent to you: your predictor draws them.
 type ProjectileState struct {
 	EntityID         uint64
-	Serial           uint64 // its ref.Spawn serial: a client keys it by this, as a newer shot may take its ID
 	Type             string // shot type ID, for its look
 	Caster           uint64 // the Body or Echo that cast it
 	Team             uint8
@@ -29,6 +27,6 @@ type ProjectileState struct {
 	Until            float64
 	Ended            bool
 	OnTarget         bool
-	TargetSerial     uint64
+	Target           uint64
 	OffsetX, OffsetY float64
 }

@@ -208,7 +208,7 @@ type endedPrediction struct {
 	Launch                            uint32
 	X, Y, PrevX, PrevY, Radius, Until float64
 	OnTarget                          bool
-	TargetSerial                      uint64
+	Target                            uint64
 	OffsetX, OffsetY                  float64
 }
 
@@ -255,7 +255,7 @@ func predictFrom(t *testing.T, s player.BodySync) predict.State {
 		Tick: got.Tick, Map: got.MapID, Body: you.Body, Team: you.Team, Center: box2d.Vec2{X: you.X, Y: you.Y},
 		Radius: you.Radius, MoveSpeed: you.MoveSpeed, Champion: you.Champion,
 		Cooldowns: slices.Collect(you.Cooldowns.Values()), Effects: slices.Collect(you.Effects.Values()),
-		EffectsNext: you.EffectsNext, EchoDelay: you.EchoDelay, EchoSerial: you.EchoSerial,
+		EffectsNext: you.EffectsNext, EchoDelay: you.EchoDelay, Echo: you.Echo,
 	}
 	for at := range you.EchoPath.Values() {
 		state.EchoPath = append(state.EchoPath, box2d.Vec2(at))
@@ -275,7 +275,7 @@ func see(t *testing.T, p *predict.Predictor, targets historyplugin.TargetSync) {
 	t.Helper()
 	var sights []past.Sight
 	for s := range overWire(t, targets).Targets.Values() {
-		sights = append(sights, past.Sight{ID: s.EntityID, Serial: s.Serial, Row: past.Row{
+		sights = append(sights, past.Sight{ID: s.EntityID, Row: past.Row{
 			Kind: s.Kind, Side: interactplugin.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
 			Radius: s.Radius, Tags: s.Tags, Until: s.Until,
 		}})
@@ -410,7 +410,7 @@ func record(p *predict.Predictor, sync player.BodySync, targets historyplugin.Ta
 		step.Ended = append(step.Ended, endedPrediction{
 			Type: e.Type, Seq: e.Seq, Ability: e.Ability, Launch: e.Launch,
 			X: e.End.At.X, Y: e.End.At.Y, PrevX: e.Pos.X, PrevY: e.Pos.Y, Radius: e.Radius, Until: e.End.Until,
-			OnTarget: hit.OnTarget(), TargetSerial: hit.Serial, OffsetX: hit.Offset.X, OffsetY: hit.Offset.Y,
+			OnTarget: hit.OnTarget(), Target: hit.Target, OffsetX: hit.Offset.X, OffsetY: hit.Offset.Y,
 		})
 	}
 	for _, c := range p.Kit() {
@@ -948,8 +948,8 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 	back := rules.History.Window.Ticks()
 	now := back + 4 // her state's tick: for her first frame the server keeps rows from tick 5
 	// The enemy stands on her shot's path, or farther on it, or 2 units up off it, or dies halfway
-	// through a tick there. A newer one can take its ID, never its serial.
-	enemy := past.Sight{ID: 7, Serial: 70, Row: past.Row{
+	// through a tick there. A newer one can take its slot, never its ID.
+	enemy := past.Sight{ID: 7, Row: past.Row{
 		Kind: uint64(interact.Body), Side: interactplugin.Side{Owner: 7, Team: 1},
 		Center: box2d.Vec2{X: 1}, Radius: 0.5, Until: 1}}
 	far, up, dying, newer := enemy, enemy, enemy, enemy
@@ -958,7 +958,7 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 	farUp.Center.Y = 3
 	up.Center.Y = 2
 	dying.Until = 0.5
-	newer.Serial = 71
+	newer.ID = 1<<32 | 7
 	diedUp := up
 	diedUp.Until = 0.5
 	// syncs is a sync of each tick from, showing each sight, or nothing for none.
@@ -1000,8 +1000,8 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 		{"drawn before the rows the server keeps, a step later", keptUp, 1.5, true},
 		// Held at the newest view whose tick's views have their rows, now - 1.
 		{"drawn after them", syncs(now-2, &far, &enemy, &enemy), float64(now) + 0.5, true},
-		// As the server does, it draws the newer one where its first row is, not from the one it took the ID of.
-		{"new with a dead one's ID", syncs(10, &diedUp, &newer, &newer), 10.25, true},
+		// As the server does, it draws the newer one where its first row is, not from the one whose slot it took.
+		{"new in a dead one's slot", syncs(10, &diedUp, &newer, &newer), 10.25, true},
 	} {
 		p := predict.New(rules)
 		for _, tick := range slices.Sorted(maps.Keys(c.syncs)) { // in tick order, as they arrive
@@ -1022,23 +1022,23 @@ func TestPredictorPlacesOnlyWhatSyncsShow(t *testing.T) {
 			}
 			ended = append(ended, stepEnded...)
 		}
-		if hit := len(ended) == 1 && ended[0].End.Hit.Target == enemy.ID; hit != c.hits || len(ended) > 1 {
-			t.Errorf("%s: ended %+v, want a hit on %d: %v", c.name, ended, enemy.ID, c.hits)
+		if hit := len(ended) == 1 && ended[0].End.Hit.OnTarget(); hit != c.hits || len(ended) > 1 {
+			t.Errorf("%s: ended %+v, want a hit: %v", c.name, ended, c.hits)
 			continue
 		}
 		if !c.hits {
 			continue
 		}
 		// Where her screen drew it when they met: at its tick's view, Until of the way on. It is the one the
-		// newest sync shows, by its serial.
+		// newest sync shows, by its ID.
 		e := ended[0]
-		if newest := c.syncs[slices.Max(slices.Collect(maps.Keys(c.syncs)))]; e.End.Hit.Serial != newest.Serial {
-			t.Errorf("%s: hit serial %d, want the newest sync's, %d", c.name, e.End.Hit.Serial, newest.Serial)
+		if newest := c.syncs[slices.Max(slices.Collect(maps.Keys(c.syncs)))]; e.End.Hit.Target != newest.ID {
+			t.Errorf("%s: hit %d, want the newest sync's, %d", c.name, e.End.Hit.Target, newest.ID)
 		}
 		met := view + e.End.Until
 		older, newer := past.RowTicks(met)
 		var o, n past.Row
-		if s := c.syncs[older]; s != nil && s.Serial == e.End.Hit.Serial {
+		if s := c.syncs[older]; s != nil && s.ID == e.End.Hit.Target {
 			o = s.Row
 		}
 		if s := c.syncs[newer]; s != nil {

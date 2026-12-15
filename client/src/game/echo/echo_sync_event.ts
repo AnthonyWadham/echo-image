@@ -16,8 +16,7 @@ export interface EchoSync {
  * and when it died in the tick.
  */
 export interface EchoState {
-  EntityID: bigint // uint64: names it in this tick's syncs
-  Serial: bigint // uint64: names it across ticks, as its row's
+  EntityID: bigint // uint64: names it across ticks, as its row's
   PlayerID: number // uint32
   Effects: ShownEffect[] // its effect kinds from the next tick on, for their visuals
   HP: number // 0 the tick it dies, when it's sent once more

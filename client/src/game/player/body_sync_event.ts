@@ -36,7 +36,7 @@ export interface YouState {
   EffectsNext: number // uint32: the last serial your Body's effect list gave out
   Shots: ShotState[] // the shots in flight your predictor flies: your frames cast them
   EchoDelay: number // uint32: ticks your Echo trails your Body; 0 with no Echo
-  EchoSerial: bigint // uint64: your Echo's serial, its row's in target_sync; 0 with no Echo
+  Echo: bigint // uint64: your Echo's EntityID, its row's in target_sync; 0 with no Echo
   EchoPath: { X: number; Y: number }[] // your Echo this tick, then its spot on each next tick
 }
 
@@ -88,8 +88,7 @@ export interface ShotState {
 
 /** player.BodyState: what a Body's row in target_sync lacks. Its row has its team, spot, size and tags. */
 export interface BodyState {
-  EntityID: bigint // uint64: names it in this tick's syncs
-  Serial: bigint // uint64: names it across ticks, as its row's
+  EntityID: bigint // uint64: names it across ticks, as its row's
   PlayerID: number // uint32
   Nickname: string
   Champion: string // what it looks like: visuals key by champion ID

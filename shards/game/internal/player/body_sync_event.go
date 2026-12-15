@@ -47,7 +47,7 @@ type YouState struct {
 	EffectsNext  uint32                        // the last serial your Body's effect list gave out
 	Shots        cardinal.Slice[ShotState]     // the shots in flight your predictor flies: your frames cast them
 	EchoDelay    uint32                        // ticks your Echo trails your Body: 0 with no Echo
-	EchoSerial   uint64                        // your Echo's serial, its row's in target_sync: 0 with no Echo
+	Echo         uint64                        // your Echo's EntityID, its row's in target_sync: 0 with no Echo
 	// EchoPath is your Echo's spot this tick, then where it will be on each next tick, up to
 	// echo_path_seconds ahead: your predictor draws it at your predicted tick. Empty the tick it dies.
 	EchoPath cardinal.Slice[physics2dcomp.Vec2]
@@ -72,7 +72,6 @@ type ShotState struct {
 // Its row has its team, spot, size and tags.
 type BodyState struct {
 	EntityID uint64
-	Serial   uint64 // its ref.Spawn serial, as its row's
 	PlayerID uint32
 	Nickname string
 	Champion string                       // what it looks like: a client keys its visuals by champion ID

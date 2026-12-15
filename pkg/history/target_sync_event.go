@@ -13,10 +13,9 @@ type TargetSync struct {
 // Name is the event name.
 func (TargetSync) Name() string { return "target_sync" }
 
-// TargetState is one recorded thing's row this tick (past.Row), with its entity and serial.
+// TargetState is one recorded thing's row this tick (past.Row), with its entity.
 type TargetState struct {
 	EntityID uint64
-	Serial   uint64 // its ref.Spawn serial: what tells it from a newer entity with its EntityID
 	Kind     uint64 // the game's kind bits
 	Owner    uint64 // its owner's entity: an owner owns itself
 	Team     uint8

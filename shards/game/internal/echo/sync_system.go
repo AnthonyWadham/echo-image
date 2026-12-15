@@ -4,7 +4,6 @@ import (
 	"github.com/argus-labs/world-engine/pkg/cardinal"
 
 	"echo_image/pkg/netsync"
-	"echo_image/pkg/ref"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/echo/component"
 	effectcomp "echo_image/shards/game/internal/effect/component"
@@ -13,7 +12,6 @@ import (
 
 // syncRow is what players see of an Echo beyond its row.
 type syncRow struct {
-	Spawn   ref.Spawn
 	Echo    component.Echo
 	Health  combatcomp.Health
 	Effects effectcomp.Effects
@@ -35,7 +33,6 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		h := e.Get[combatcomp.Health]()
 		echoes.Add(e, netsync.Everyone, EchoState{
 			EntityID: uint64(e.ID()),
-			Serial:   e.Get[ref.Spawn]().Serial,
 			PlayerID: e.Get[component.Echo]().PlayerID,
 			Effects:  e.Get[effectcomp.Effects]().Shown(next),
 			HP:       h.HP,

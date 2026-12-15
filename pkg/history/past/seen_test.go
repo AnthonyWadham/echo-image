@@ -10,7 +10,7 @@ import (
 )
 
 // A client's action meets what its syncs showed as the server's judges meet it: each thing the newest
-// sync showed for its whole tick, by serial, where its view drew it, and its own predicted things where
+// sync showed for its whole tick, by entity, where its view drew it, and its own predicted things where
 // it predicts them. A sync older than the rows it keeps changes nothing, and with a sync of its view
 // missing it meets no thing.
 func TestSeenLooksAsTheServerJudges(t *testing.T) {
@@ -18,15 +18,15 @@ func TestSeenLooksAsTheServerJudges(t *testing.T) {
 	me := interact.Side{Owner: 1, Team: 1}
 
 	enemy := past.Sight{
-		ID: 7, Serial: 70,
+		ID:   7,
 		Kind: ghost, Side: interact.Side{Owner: 9, Team: 2}, Center: box2d.Vec2{X: 5}, Radius: 0.5, Until: 1,
 	}
 	ending := enemy
-	ending.ID, ending.Serial, ending.Center = 8, 80, box2d.Vec2{X: -5}
+	ending.ID, ending.Center = 8, box2d.Vec2{X: -5}
 	mine := enemy
-	mine.ID, mine.Serial, mine.Side, mine.Center = 1, 10, me, box2d.Vec2{Y: 5}
-	before := enemy // another thing, which held the enemy's ID until the view's ticks
-	before.Serial, before.Center = 60, box2d.Vec2{X: 20}
+	mine.ID, mine.Side, mine.Center = 1, me, box2d.Vec2{Y: 5}
+	before := enemy // another thing, which ended before the view's ticks
+	before.ID, before.Center = 6, box2d.Vec2{X: 20}
 
 	seen := past.NewSeen(sceneWindow)
 	now := 3 * keep
@@ -47,8 +47,8 @@ func TestSeenLooksAsTheServerJudges(t *testing.T) {
 	// As old as the kept rows allow, and no older: it would take the ring slot of a sync the view needs.
 	seen.See(now-1-keep, []past.Sight{enemy})
 
-	predicted := func(_ uint64, serial uint64) (box2d.Vec2, box2d.Vec2, bool) {
-		if serial == mine.Serial {
+	predicted := func(id uint64) (box2d.Vec2, box2d.Vec2, bool) {
+		if id == mine.ID {
 			return box2d.Vec2{Y: -5}, box2d.Vec2{Y: -5}, true
 		}
 
@@ -63,16 +63,17 @@ func TestSeenLooksAsTheServerJudges(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		at   box2d.Vec2
-		want uint64 // its serial, 0 for no thing
+		want uint64 // its ID, 0 for no thing
 	}{
-		{"another player's thing", box2d.Vec2{X: 5}, 70},
+		{"another player's thing", box2d.Vec2{X: 5}, 7},
 		{"a thing that ended in the newest tick", box2d.Vec2{X: -5}, 0},
-		{"my own thing, where I predict it", box2d.Vec2{Y: -5}, 10},
+		{"a thing that ended before the newest tick", box2d.Vec2{X: 20}, 0},
+		{"my own thing, where I predict it", box2d.Vec2{Y: -5}, 1},
 		{"my own thing, where its rows are", box2d.Vec2{Y: 5}, 0},
 	} {
 		got := scene.Cast(a, circle(c.at), meetAll, nil)
-		if c.want == 0 && len(got) != 0 || c.want != 0 && (len(got) != 1 || got[0].Serial != c.want) {
-			t.Errorf("%s: met %+v, want serial %d", c.name, got, c.want)
+		if c.want == 0 && len(got) != 0 || c.want != 0 && (len(got) != 1 || got[0].ID != c.want) {
+			t.Errorf("%s: met %+v, want ID %d", c.name, got, c.want)
 		}
 	}
 

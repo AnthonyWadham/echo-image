@@ -6,7 +6,6 @@ import (
 
 	"echo_image/pkg/levelstate"
 	"echo_image/pkg/netsync"
-	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
@@ -20,7 +19,6 @@ import (
 
 // syncRow is what players see of a Body.
 type syncRow struct {
-	Spawn     ref.Spawn
 	Player    component.Player
 	Champion  component.Champion
 	Team      team.Team
@@ -42,7 +40,6 @@ type mapRow struct {
 
 // echoRow is an Echo's path, for its Body's YouState.
 type echoRow struct {
-	Spawn   ref.Spawn
 	Echo    echocomp.Echo
 	Owner   team.Owner
 	History echocomp.PathHistory
@@ -71,7 +68,6 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		}
 		bodies.Add(e, netsync.Everyone, BodyState{
 			EntityID: uint64(e.ID()),
-			Serial:   e.Get[ref.Spawn]().Serial,
 			PlayerID: p.ID,
 			Nickname: p.Nickname,
 			Champion: e.Get[component.Champion]().ID,
@@ -119,7 +115,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		if e, ok := echoes[v.Entity.ID()]; ok {
 			h := e.Get[echocomp.PathHistory]()
 			y.EchoDelay, y.EchoPath = uint32(h.Delay()), cardinal.SliceOf(h.Path(ahead)...)
-			y.EchoSerial = e.Get[ref.Spawn]().Serial
+			y.Echo = uint64(e.ID())
 		}
 		w.SendTo(v.Player, BodySync{
 			Tick:        w.TickHeight(),

@@ -32,7 +32,7 @@ func still(id uint64, side interact.Side, at box2d.Vec2, now uint64) (past.Thing
 
 	row.Tick = now
 
-	return past.Thing{ID: id, Serial: uint64(id) * 10, Now: row, From: at, To: at}, kept
+	return past.Thing{ID: id, Now: row, From: at, To: at}, kept
 }
 
 // crossing is a thing that moves from from at view's tick to to the tick after: as a client judged at
@@ -42,7 +42,7 @@ func crossing(id uint64, from, to box2d.Vec2, view uint64) (past.Thing, []past.R
 	a, b := row, row
 	a.Tick, a.Center, b.Tick, b.Center = view, from, view+1, to
 
-	return past.Thing{ID: id, Serial: uint64(id) * 10, Now: b, From: to, To: to}, []past.Row{a}
+	return past.Thing{ID: id, Now: b, From: to, To: to}, []past.Row{a}
 }
 
 // circle is a still query of radius 0.1 at at over the whole tick.
@@ -56,31 +56,28 @@ func circle(at box2d.Vec2) past.Query {
 func meetAll(past.Row) (int, bool) { return 0, true }
 
 // A client's actions are judged at its view, held by the window, and only while the thing it plays is
-// the one with its serial. An action no client predicts is judged at this tick, as every screen draws
-// it.
+// there. An action no client predicts is judged at this tick, as every screen draws it.
 func TestSceneJudgesEachActorAtItsView(t *testing.T) {
 	s := past.NewScene(sceneWindow)
 	s.Reset(10)
-	s.AddClient(2, 20, 99)
-	s.AddClient(1, 10, 7.5)
-	s.AddClient(3, 30, math.NaN())
+	s.AddClient(2, 99)
+	s.AddClient(1, 7.5)
+	s.AddClient(3, math.NaN())
 	s.Build()
 
 	side := interact.Side{Owner: 1, Team: 1}
 	for _, c := range []struct {
-		name   string
-		id     uint64
-		serial uint64
-		view   float64
-		ok     bool
+		name string
+		id   uint64
+		view float64
+		ok   bool
 	}{
-		{"its view", 1, 10, 7.5, true},
-		{"a view too new", 2, 20, 8, true},
-		{"a view that isn't a number", 3, 30, 8, true},
-		{"another thing with its ID", 1, 11, 0, false},
-		{"no client", 4, 40, 0, false},
+		{"its view", 1, 7.5, true},
+		{"a view too new", 2, 8, true},
+		{"a view that isn't a number", 3, 8, true},
+		{"no client", 4, 0, false},
 	} {
-		a, ok := s.Client(c.id, c.serial, side)
+		a, ok := s.Client(c.id, side)
 		if ok != c.ok || ok && a != (past.Actor{Side: side, View: c.view, Predicted: true}) {
 			t.Errorf("%s: Client = %+v, %v; want view %v, %v", c.name, a, ok, c.view, c.ok)
 		}
@@ -308,7 +305,7 @@ func TestSceneResetsEachTick(t *testing.T) {
 	s := past.NewScene(sceneWindow)
 	s.Reset(10)
 	s.Add(still(1, interact.Side{Owner: 9, Team: 2}, box2d.Vec2{}, 10))
-	s.AddClient(1, 10, 8)
+	s.AddClient(1, 8)
 	s.Build()
 	s.Reset(11)
 	s.Build()
@@ -318,7 +315,7 @@ func TestSceneResetsEachTick(t *testing.T) {
 		t.Errorf("a reset scene met %+v", got)
 	}
 
-	if _, ok := s.Client(1, 10, a.Side); ok {
+	if _, ok := s.Client(1, a.Side); ok {
 		t.Error("a reset scene kept last tick's client")
 	}
 }
@@ -350,7 +347,7 @@ func BenchmarkSceneBuild(b *testing.B) {
 		}
 
 		for i := range 6 {
-			s.AddClient(uint64(i), uint64(i)*10, 13)
+			s.AddClient(uint64(i), 13)
 		}
 
 		s.Build()

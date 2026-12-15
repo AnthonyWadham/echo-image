@@ -95,30 +95,30 @@ Plugins in `pkg/` (rules in `kit-packages.md`):
 - `netsync`: who may receive what (Items by audience and seenBy; no events of its own).
 - `predict`: prediction's client half (Steps, for agreeing with the server) and Version (which build a
   sim is).
-- `ref`: Spawn serials. `team`: Team, Owner, SideOf.
+- `team`: Team, Owner, SideOf.
 - `timestep`: the tick rate the server, the physics step and the predictor share.
 
 The repo root holds one Go package, `echoimage` (`sim.go`): `SimVersion`, which build of the sim a
 binary runs (`pkg/predict`'s `Version` of the source it embeds).
 
-Current dependency direction (must stay acyclic, from `go list`, 2026-11-22): a feature's behavior
+Current dependency direction (must stay acyclic, from `go list`, 2026-12-14): a feature's behavior
 package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**, and any
 **`<feature>/component`** leaves it reads — never another feature's behavior package:
 - `player → {physics, interact, viewer, arena, pkg/history, pkg/input, pkg/levelstate, pkg/netsync,
-  pkg/queue, pkg/ref, pkg/team, pkg/timestep, player/component, player/motion, ability/cast,
+  pkg/queue, pkg/team, pkg/timestep, player/component, player/motion, ability/cast,
   ability/component, combat/component, echo/component, effect/component, effect/status,
   projectile/component}`
 - `arena → {interact, pkg/level, physics/mover, player/motion}`
-- `ability → {viewer, pkg/netsync, pkg/queue, pkg/ref, pkg/team, ability/cast, ability/component,
+- `ability → {viewer, pkg/netsync, pkg/queue, pkg/team, ability/cast, ability/component,
   ability/hooks, effect/component, effect/status, player/component, projectile/component}`
-- `projectile → {physics, viewer, pkg/history/past, pkg/levelstate, pkg/netsync, pkg/queue, pkg/ref,
+- `projectile → {physics, viewer, pkg/history/past, pkg/levelstate, pkg/netsync, pkg/queue,
   pkg/team, combat/component, projectile/component, projectile/flight}`
-- `history → {viewer, pkg/history, pkg/history/past, pkg/ref, combat/component, effect/component,
+- `history → {viewer, pkg/history, pkg/history/past, combat/component, effect/component,
   player/component}`
 - `area → {physics, interact, pkg/interact, pkg/queue, pkg/team, area/component, combat/component,
   effect/component}`
 - `combat → {pkg/queue, combat/component}`
-- `echo → {physics, interact, viewer, pkg/history, pkg/netsync, pkg/queue, pkg/ref, pkg/team,
+- `echo → {physics, interact, viewer, pkg/history, pkg/netsync, pkg/queue, pkg/team,
   pkg/timestep, area/component, combat/component, echo/component, effect/component, effect/status,
   player/component}`
 - `effect → {pkg/queue, effect/component, effect/status}`

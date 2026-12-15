@@ -5,7 +5,6 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	"echo_image/pkg/netsync"
-	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/projectile/component"
 	"echo_image/shards/game/internal/viewer"
@@ -23,17 +22,15 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		return
 	}
 	var shots netsync.Items[ProjectileState]
-	predictor := map[uint64]cardinal.EntityID{} // by serial: the Body whose client predicts the shot
+	predictor := map[uint64]cardinal.EntityID{} // by shot: the Body whose client predicts it
 	for e := range w.Contains[projectileRow]().Iter() {
 		pos := e.Get[physics2d.Transform2D]().Position
 		p := e.Get[component.Projectile]()
-		serial := e.Get[ref.Spawn]().Serial
 		if p.Predicted {
-			predictor[serial] = p.Cause.Caster
+			predictor[uint64(e.ID())] = p.Cause.Caster
 		}
 		shots.Add(e, netsync.Everyone, ProjectileState{
 			EntityID: uint64(e.ID()),
-			Serial:   serial,
 			Type:     p.Type,
 			Caster:   uint64(p.Cause.Caster),
 			Team:     e.Get[team.Team]().ID,
@@ -47,7 +44,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 	}
 	for ev := range w.SystemEvents[component.ShotEnded]() {
 		if ev.Predicted {
-			predictor[ev.Serial] = ev.Cause.Caster
+			predictor[uint64(ev.Shot)] = ev.Cause.Caster
 		}
 		hit := ev.End.Hit
 		reveals := []cardinal.Entity{w.Entity(ev.Cause.Caster)}
@@ -56,10 +53,10 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		}
 		last := netsync.Last{Team: ev.Team, X: ev.End.At.X, Y: ev.End.At.Y}
 		shots.AddGone(last, netsync.Everyone, ProjectileState{
-			EntityID: uint64(ev.Shot), Serial: ev.Serial, Type: ev.Type, Caster: uint64(ev.Cause.Caster),
+			EntityID: uint64(ev.Shot), Type: ev.Type, Caster: uint64(ev.Cause.Caster),
 			Team: ev.Team, PrevX: ev.Prev.X, PrevY: ev.Prev.Y, X: ev.End.At.X, Y: ev.End.At.Y,
 			Radius: ev.Radius, Until: ev.End.Until, Ended: true,
-			OnTarget: hit.OnTarget(), TargetSerial: hit.Serial, OffsetX: hit.Offset.X, OffsetY: hit.Offset.Y,
+			OnTarget: hit.OnTarget(), Target: hit.Target, OffsetX: hit.Offset.X, OffsetY: hit.Offset.Y,
 		}, reveals...)
 	}
 	lists := shots.Lists(viewers)
@@ -74,7 +71,7 @@ func notPredictedBy(list cardinal.Slice[ProjectileState], predictor map[uint64]c
 ) cardinal.Slice[ProjectileState] {
 	var out []ProjectileState
 	for s := range list.Values() {
-		if by, ok := predictor[s.Serial]; !ok || by != body {
+		if by, ok := predictor[s.EntityID]; !ok || by != body {
 			out = append(out, s)
 		}
 	}

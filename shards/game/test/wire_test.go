@@ -66,38 +66,38 @@ func TestWireFixtures(t *testing.T) {
 					Type: "bolt", Ability: "bolt", Seq: 4294967295, Launch: 1, PrevX: -4.75, PrevY: 2.125, X: -4.25, Y: 1.5,
 					VelX: 9, VelY: -12, Radius: 0.15, Remaining: 17.75,
 				}),
-				EchoDelay:  100,
-				EchoSerial: 9007199254740993,
-				EchoPath:   cardinal.SliceOf(physics2d.Vec2{X: -3.5, Y: 0.25}, physics2d.Vec2{X: -3.25, Y: 0.5}),
+				EchoDelay: 100,
+				Echo:      9007199254740993,
+				EchoPath:  cardinal.SliceOf(physics2d.Vec2{X: -3.5, Y: 0.25}, physics2d.Vec2{X: -3.25, Y: 0.5}),
 			},
 			Bodies: cardinal.SliceOf(
-				player.BodyState{EntityID: 1, Serial: 1, PlayerID: 1, Nickname: "Player One", Champion: "starter",
+				player.BodyState{EntityID: 1, PlayerID: 1, Nickname: "Player One", Champion: "starter",
 					HP: 62.5, MaxHP: 100},
-				player.BodyState{EntityID: 2, Serial: 9007199254740993, PlayerID: 2, Nickname: "Échø ✦", Champion: "rook",
+				player.BodyState{EntityID: 9007199254740993, PlayerID: 2, Nickname: "Échø ✦", Champion: "rook",
 					Effects: cardinal.SliceOf(status.Shown{Kind: "out", End: 18446744073709551615},
 						status.Shown{Kind: "stun", End: 13})},
 			),
 		}},
 		{"echo_sync", echo.EchoSync{Tick: 7, Echoes: cardinal.SliceOf(
-			echo.EchoState{EntityID: 3, Serial: 3, PlayerID: 1,
+			echo.EchoState{EntityID: 3, PlayerID: 1,
 				Effects: cardinal.SliceOf(status.Shown{Kind: "phase", End: 9007199254740993}), HP: 62.5, MaxHP: 100},
-			echo.EchoState{EntityID: 4, Serial: 4, PlayerID: 2, MaxHP: 100},
+			echo.EchoState{EntityID: 4, PlayerID: 2, MaxHP: 100},
 		)}},
 		{"ability_sync", ability.AbilitySync{Tick: 7, Abilities: cardinal.SliceOf(
 			ability.AbilityState{Body: 1, Slot: 0, Ability: "bolt", ReadyTick: 18446744073709551615},
 		)}},
 		{"projectile_sync", projectile.ProjectileSync{Tick: 8, Projectiles: cardinal.SliceOf(
-			projectile.ProjectileState{EntityID: 9, Serial: 18446744073709551615, Type: "bolt", Caster: 4294967295,
+			projectile.ProjectileState{EntityID: 18446744073709551615, Type: "bolt", Caster: 4294967295,
 				Team: 1, PrevX: -0.5, PrevY: -6.75, X: 0.125, Y: -7.5, Radius: 0.15, Until: 1},
-			projectile.ProjectileState{EntityID: 10, Serial: 12, Type: "bolt", Caster: 3, Team: 0, PrevX: 2.25, PrevY: 0.5,
-				X: 2.5, Y: 1, Radius: 0.15, Until: 0.375, Ended: true, OnTarget: true, TargetSerial: 4, OffsetX: -0.625,
+			projectile.ProjectileState{EntityID: 10, Type: "bolt", Caster: 3, Team: 0, PrevX: 2.25, PrevY: 0.5,
+				X: 2.5, Y: 1, Radius: 0.15, Until: 0.375, Ended: true, OnTarget: true, Target: 4, OffsetX: -0.625,
 				OffsetY: 0.125},
 		)}},
 		{"projectile_sync_empty", projectile.ProjectileSync{Tick: 9}},
 		{"target_sync", historyplugin.TargetSync{Tick: 9007199254740993, Targets: cardinal.SliceOf(
-			historyplugin.TargetState{EntityID: 0, Serial: 1, Kind: uint64(interact.Body), Owner: 0, Team: 0, X: 1.5,
+			historyplugin.TargetState{EntityID: 1, Kind: uint64(interact.Body), Owner: 0, Team: 0, X: 1.5,
 				Y: -2, Radius: 0.5, Tags: uint64(interact.Stunned | interact.CC), Until: 1},
-			historyplugin.TargetState{EntityID: 4, Serial: 18446744073709551615, Kind: uint64(interact.Echo), Owner: 2,
+			historyplugin.TargetState{EntityID: 18446744073709551615, Kind: uint64(interact.Echo), Owner: 2,
 				Team: 1, X: 3, Y: -1.25, Radius: 0.5, Until: 0.625},
 		)}},
 		{"input", in},
@@ -161,7 +161,6 @@ type viewSync struct {
 
 type viewTarget struct {
 	EntityID uint64
-	Serial   uint64
 	X, Y     float64
 	Until    float64
 }
@@ -172,32 +171,33 @@ type viewDrawn struct {
 }
 
 type viewSpot struct {
-	Serial uint64
-	X, Y   float64
+	EntityID uint64
+	X, Y     float64
 }
 
 // TestViewFixture pins where a view draws each target, which the client's screen draws by too
 // (client/src/engine/render/entity_views.test.ts), to the bit: a frame's shots meet them there. A view
-// draws the syncs at past.RowTicks with past.AtView, by serial, and nothing without both syncs, as
+// draws the syncs at past.RowTicks with past.AtView, by entity, and nothing without both syncs, as
 // the predictor places them.
 func TestViewFixture(t *testing.T) {
-	at := func(id uint64, serial uint64, x, y, until float64) viewTarget {
-		return viewTarget{EntityID: id, Serial: serial, X: x, Y: y, Until: until}
+	at := func(id uint64, x, y, until float64) viewTarget {
+		return viewTarget{EntityID: id, X: x, Y: y, Until: until}
 	}
 	// 1 walks; 2 is new at tick 12; 3 dies 0.375 into tick 12; 4 dies as tick 11 begins, so it's never
-	// drawn, and a new target takes its ID at tick 12, drawn where it first is.
+	// drawn, and a new target takes its slot at tick 12, the next generation: drawn where it first is.
+	const next = 1<<32 | 4
 	fixture := viewFixture{Syncs: []viewSync{
-		{10, []viewTarget{at(1, 11, 0, 0, 1), at(3, 13, -1, 2, 1), at(4, 14, 7, 7, 1)}},
-		{11, []viewTarget{at(1, 11, 0.1, 0.7, 1), at(3, 13, -2.2, 2.5, 1), at(4, 14, 7, 7, 0)}},
-		{12, []viewTarget{at(1, 11, 2.5, 1.3, 1), at(2, 12, 5, 5, 1), at(3, 13, -3, 4.1, 0.375), at(4, 15, -6, 1, 1)}},
-		{13, []viewTarget{at(1, 11, 3, 3.3, 1), at(2, 12, 5.5, 4, 1), at(4, 15, -5.5, 1.5, 1)}},
+		{10, []viewTarget{at(1, 0, 0, 1), at(3, -1, 2, 1), at(4, 7, 7, 1)}},
+		{11, []viewTarget{at(1, 0.1, 0.7, 1), at(3, -2.2, 2.5, 1), at(4, 7, 7, 0)}},
+		{12, []viewTarget{at(1, 2.5, 1.3, 1), at(2, 5, 5, 1), at(3, -3, 4.1, 0.375), at(next, -6, 1, 1)}},
+		{13, []viewTarget{at(1, 3, 3.3, 1), at(2, 5.5, 4, 1), at(next, -5.5, 1.5, 1)}},
 	}}
 	syncAt := func(tick uint64) (map[uint64]past.Row, []viewTarget, bool) {
 		for _, s := range fixture.Syncs {
 			if s.Tick == tick {
 				rows := map[uint64]past.Row{}
 				for _, x := range s.Targets {
-					rows[x.Serial] = past.Row{Tick: tick, Center: box2d.Vec2{X: x.X, Y: x.Y}, Until: x.Until}
+					rows[x.EntityID] = past.Row{Tick: tick, Center: box2d.Vec2{X: x.X, Y: x.Y}, Until: x.Until}
 				}
 				return rows, s.Targets, true
 			}
@@ -214,9 +214,9 @@ func TestViewFixture(t *testing.T) {
 			targets = nil
 		}
 		for _, x := range targets {
-			o, ok := older[x.Serial]
-			if row, ok := past.AtView(o, ok, newer[x.Serial], view); ok {
-				drawn.Drawn = append(drawn.Drawn, viewSpot{Serial: x.Serial, X: row.Center.X, Y: row.Center.Y})
+			o, ok := older[x.EntityID]
+			if row, ok := past.AtView(o, ok, newer[x.EntityID], view); ok {
+				drawn.Drawn = append(drawn.Drawn, viewSpot{EntityID: x.EntityID, X: row.Center.X, Y: row.Center.Y})
 			}
 		}
 		fixture.Views = append(fixture.Views, drawn)

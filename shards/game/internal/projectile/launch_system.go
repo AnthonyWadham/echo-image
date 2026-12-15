@@ -8,7 +8,6 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	"echo_image/pkg/queue"
-	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/projectile/component"
 	"echo_image/shards/game/internal/projectile/flight"
@@ -16,7 +15,6 @@ import (
 
 // projectileRow is a shot in flight.
 type projectileRow struct {
-	Spawn      ref.Spawn
 	Projectile component.Projectile
 	Team       team.Team
 	Owner      team.Owner
@@ -48,7 +46,6 @@ func (s *LaunchSystem) Run(w *cardinal.World) {
 func launch(w *cardinal.World, in component.LaunchIntent, def flight.Shot) {
 	f := flight.Launch(def, box2d.Vec2(in.From), box2d.Vec2(in.Dir))
 	e := w.Create[projectileRow]()
-	e.Set(ref.Spawn{Serial: ref.Next(w)})
 	e.Set(component.Projectile{
 		Type:      in.Shot,
 		Cause:     in.Cause,

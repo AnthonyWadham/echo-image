@@ -19,14 +19,14 @@ export function newBodyViews(scene: Object3D, player: LocalPlayer): EntityViews<
   const looks = new TeamLooks((c) => ({ body: lit(c), you: lit(mix(c, White, 0.5)) }))
   const material = (b: TargetState) => {
     const look = looks.get(b.Team)
-    return player.isYou(b.Serial) ? look.you : look.body
+    return player.isYou(b.EntityID) ? look.you : look.body
   }
   return new EntityViews(
     scene,
     player.targets,
     (b): BodyView => ({ root: new Mesh(geometry, material(b)) }),
     (view, b, x, y) => {
-      const at = player.drawnOwn(b.Serial)
+      const at = player.drawnOwn(b.EntityID)
       view.root.material = material(b)
       view.root.position.set(at?.x ?? x, at?.y ?? y, b.Radius)
       view.root.scale.setScalar(b.Radius)

@@ -8,7 +8,6 @@ import (
 	"echo_image/pkg/history/past"
 	"echo_image/pkg/levelstate"
 	"echo_image/pkg/queue"
-	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/physics"
@@ -64,7 +63,7 @@ func fly(w *cardinal.World, world *box2d.World, tuning ProjectileTuning, scene *
 		Remaining: p.Remaining,
 	}
 	side := team.SideOf(shot)
-	a, ok := scene.Client(uint64(p.Cause.Caster), p.Cause.CasterSerial, side)
+	a, ok := scene.Client(uint64(p.Cause.Caster), side)
 	if !p.Predicted || !ok {
 		a = scene.Present(side)
 	}
@@ -82,7 +81,7 @@ func fly(w *cardinal.World, world *box2d.World, tuning ProjectileTuning, scene *
 		})
 	}
 	w.EmitSystemEvent(component.ShotEnded{
-		Shot: shot.ID(), Serial: shot.Get[ref.Spawn]().Serial, Type: p.Type, Cause: p.Cause, Predicted: p.Predicted,
+		Shot: shot.ID(), Type: p.Type, Cause: p.Cause, Predicted: p.Predicted,
 		Team: shot.Get[team.Team]().ID, Radius: p.Radius, Prev: f.Pos, End: end,
 	})
 	shot.Destroy()

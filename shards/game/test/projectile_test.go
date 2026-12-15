@@ -111,7 +111,7 @@ func TestKilledEchoLastsUntilTheShotReachesIt(t *testing.T) {
 		t.Fatalf("bob got his dying Echo %+v and shots ending %+v, want it at 0 HP until the shot touched it", got, ended)
 	}
 	if i := sentTo[historyplugin.TargetSync](t, w, "bob").Targets.IndexFunc(func(s historyplugin.TargetState) bool {
-		return s.Serial == got.Serial && s.Until == got.Until
+		return s.EntityID == got.EntityID && s.Until == got.Until
 	}); i < 0 {
 		t.Fatalf("bob's target_sync doesn't show his dying Echo until %v", got.Until)
 	}
@@ -194,10 +194,10 @@ func TestShotHitsWhereTheViewHadIt(t *testing.T) {
 		t.Fatalf("bob moved %.2f, want him off the path now", b.Y-to.Y)
 	}
 	// His screen draws him off the path, so his sync says the shot ended on his Body, and where on it.
-	if e := endedShots(t, w, "bob"); len(e) != 1 || !e[0].OnTarget || e[0].TargetSerial != to.Serial ||
+	if e := endedShots(t, w, "bob"); len(e) != 1 || !e[0].OnTarget || e[0].Target != to.EntityID ||
 		math.Abs(e[0].X-e[0].OffsetX-to.X) > 1e-9 || math.Abs(e[0].Y-e[0].OffsetY-to.Y) > 1e-9 {
-		t.Fatalf("bob's sync ended %+v, want it on his Body (serial %d), offset from where she saw him, (%v, %v)",
-			e, to.Serial, to.X, to.Y)
+		t.Fatalf("bob's sync ended %+v, want it on his Body (%d), offset from where she saw him, (%v, %v)",
+			e, to.EntityID, to.X, to.Y)
 	}
 }
 
@@ -374,9 +374,9 @@ func TestEchoShotHitsLive(t *testing.T) {
 		t.Fatalf("bob's Echo HP = %v with %d shots left, want %v and the shot gone", got.HP, n, got.MaxHP-shot.Damage)
 	}
 	if len(ended) != 1 || !touching(ended[0], target.X, target.Y, target.Radius) || !ended[0].OnTarget ||
-		ended[0].TargetSerial != target.Serial {
-		t.Fatalf("shots ended at %+v, want one on bob's Echo (serial %d), touching it at (%v, %v)", ended,
-			target.Serial, target.X, target.Y)
+		ended[0].Target != target.EntityID {
+		t.Fatalf("shots ended at %+v, want one on bob's Echo (%d), touching it at (%v, %v)", ended,
+			target.EntityID, target.X, target.Y)
 	}
 }
 
@@ -440,10 +440,10 @@ func TestShotExpiresAtRange(t *testing.T) {
 	}
 }
 
-// A shot launched the tick after another ended may take its slot, but never its ID: the slot's
-// generation moves on, so the ended shot's ID stops naming anything. Every synced entity has its own
-// serial too, which the new shot doesn't share.
-func TestNewShotTakesNeitherAnEndedOnesIDNorItsSerial(t *testing.T) {
+// A shot launched the tick after another ended takes its slot, but never its ID: the slot's generation
+// moves on, so the ended shot's ID stops naming anything, and a screen or predictor never takes the new
+// shot for the old one.
+func TestNewShotTakesAnEndedOnesSlotButNotItsID(t *testing.T) {
 	fx := &emitter{}
 	w := cardinal.NewTestWorld(t, withEmitter(withContent(t), fx))
 	claim(t, w)
@@ -463,19 +463,13 @@ func TestNewShotTakesNeitherAnEndedOnesIDNorItsSerial(t *testing.T) {
 	if len(first) != 1 || len(ended) != 1 || len(next) != 1 {
 		t.Fatalf("%d shots, then %d ended, then %d, want one each", len(first), len(ended), len(next))
 	}
-	if next[0].EntityID == first[0].EntityID {
-		t.Fatalf("the new shot took the ended one's ID %d", first[0].EntityID)
+	was, now := cardinal.EntityID(first[0].EntityID), cardinal.EntityID(next[0].EntityID)
+	if ended[0].EntityID != first[0].EntityID || uint32(now) != uint32(was) || now == was {
+		t.Fatalf("shot %v ended as %d, then shot %v; want the new one in its slot (the low 32 bits), with its own ID",
+			was, ended[0].EntityID, now)
 	}
-	serials := map[uint64]bool{ended[0].Serial: true}
-	for _, b := range bodiesFor(t, w, "alice").Bodies.All() {
-		serials[b.Serial] = true
-	}
-	for _, e := range sentTo[echo.EchoSync](t, w, "alice").Echoes.All() {
-		serials[e.Serial] = true
-	}
-	if ended[0].Serial != first[0].Serial || serials[next[0].Serial] || serials[0] || len(serials) != 5 {
-		t.Fatalf("serials: shot %d, ended %d, new %d; with Bodies and Echoes %v, want 5 others, none 0",
-			first[0].Serial, ended[0].Serial, next[0].Serial, serials)
+	if w.Entity(was).Has[projectilecomp.Projectile]() {
+		t.Fatalf("the ended shot's ID %v still names an entity", was)
 	}
 }
 

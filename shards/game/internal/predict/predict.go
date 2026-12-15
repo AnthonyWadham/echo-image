@@ -91,7 +91,7 @@ type State struct {
 	EffectsNext uint32 // the last serial its effect list gave out
 	Shots       []Shot // the shots it cast that are in flight
 	EchoDelay   uint32 // ticks its Echo trails it: 0 with no Echo
-	EchoSerial  uint64 // its Echo's serial: 0 with no Echo
+	Echo        uint64 // its Echo's EntityID: 0 with no Echo
 	// EchoPath is its Echo's spot at Tick, then where it will be on each next tick, as far as the server
 	// sent.
 	EchoPath []box2d.Vec2
@@ -158,11 +158,11 @@ func (p *Predictor) sceneAt(view float64, prev box2d.Vec2) (past.Actor, *past.Sc
 	s := &p.state
 	echo, echoPrev, hasEcho := p.Echo()
 	return p.Seen.Look(interactplugin.Side{Owner: s.Body, Team: s.Team}, view, s.Tick,
-		func(id uint64, serial uint64) (box2d.Vec2, box2d.Vec2, bool) {
+		func(id uint64) (box2d.Vec2, box2d.Vec2, bool) {
 			switch {
 			case id == s.Body:
 				return prev, s.Center, true
-			case hasEcho && serial == s.EchoSerial:
+			case hasEcho && id == s.Echo:
 				return echoPrev, echo, true
 			}
 			return box2d.Vec2{}, box2d.Vec2{}, false

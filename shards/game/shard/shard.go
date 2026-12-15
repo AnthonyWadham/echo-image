@@ -10,7 +10,6 @@ import (
 	echoimage "echo_image"
 	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/history/past"
-	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability"
@@ -40,7 +39,6 @@ func RegisterWith(world *cardinal.World, fsys fs.FS, meters metric.MeterProvider
 	world.RegisterPlugin(c.levels)
 
 	// Every type a system uses, before StartGame.
-	ref.RegisterTypes(world)
 	team.RegisterTypes(world)
 	player.RegisterTypes(world)
 	echo.RegisterTypes(world)

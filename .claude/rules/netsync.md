@@ -43,31 +43,28 @@ paths:
 - **A shot that ended on a Body or Echo ends on it on every screen.** The hit was judged where the
   shooter's view had the target, but the victim's screen draws their Body ahead, and others draw it
   later. `flight.Hit.Offset` is the end from the target's center as judged; `ProjectileState` sends it
-  (`OnTarget`, `TargetSerial`, `OffsetX`, `OffsetY`), and so does the predictor for your own shots. Each
+  (`OnTarget`, `Target`, `OffsetX`, `OffsetY`), and so does the predictor for your own shots. Each
   screen ends the shot at the target where it draws it this frame, plus the offset (`endOn`, from
   `EntityViews.at`; shots draw after Bodies and Echoes). A target the screen doesn't draw keeps `X, Y`.
 - **Every Body and Echo is drawn from one timeline, `LocalPlayer.targets`** (each `TargetSync`). Each
   kind's views pick their rows by kind (`EntityViews` `shows`), so a new kind of target is one more view,
-  with no new timeline or sync. Your own things are drawn as predicted by serial alone
-  (`LocalPlayer.drawnOwn`: your Body's from the same tick's body_sync, your Echo's `You.EchoSerial`),
-  never by kind, owner or EntityID: an older Echo of yours, or a newer Body that took your ID, is drawn
-  from its rows.
+  with no new timeline or sync. Your own things are drawn as predicted by EntityID alone
+  (`LocalPlayer.drawnOwn`: your Body's from the same tick's body_sync, your Echo's `You.Echo`), never
+  by kind or owner: an older Echo of yours, or a newer Body in your Body's slot, is drawn from its rows.
 - **A shot says where its flight this tick began** (`PrevX`, `PrevY`: its launch point on its first
   tick), in `ProjectileState` and `ShotState`. Every screen draws its tick from there, never from an
   older sync (`Placed.PrevX`), so a new shot leaves its launcher. Your predictor keeps it on a reset, so
   your shot flies on when nothing replays.
-- **An entity's serial names it across ticks; its EntityID only within one tick.** Cardinal gives a
-  freed ID out again at once, so a shot launched the tick after another ended takes its ID. Every
-  constructor stamps `ref.Spawn{Serial}` from the world's one counter (`ref.Next`, saved with the world,
-  from 1), and `TargetState`, `ProjectileState`, `BodyState` and `EchoState` carry it. `EntityViews`
-  keys views and blends by `Serial`, the predictor keys each thing's rows by it, and a hit names its
-  target's (`flight.Hit.Serial`). Links (`You.Body`, `Caster`, `Owner`) stay EntityIDs. `You.Body` is
-  same-tick, but a shot's `Cause.Caster` and a thing's `team.Owner` are stored for its life, so a
-  stale one can name a newer entity: F22 in `docs/research/foundation-review.md` (generational IDs
-  in Cardinal, outside this repo).
+- **An entity's EntityID names it across ticks, and never names another.** It is 64 bits: a slot in
+  the low 32, that slot's generation in the high 32. Cardinal gives a freed slot out again at once, so
+  a shot launched the tick after another ended takes its slot, but the generation moves on, and 0 is
+  never an entity. `EntityViews` keys views and blends by `EntityID`, the predictor keys each thing's
+  rows by it, and a hit names its target (`flight.Hit.Target`). A stored link (`Cause.Caster`,
+  `team.Owner`) to an entity that ended stops resolving, never naming a newer one. On the wire an ID is
+  a `uint64`: a `bigint` in the client, a decimal string into the predictor.
 - **Each thing's state is sent once.** A Body's or Echo's row in `TargetSync` is its only spot, size,
   team, owner, tags and `Until`. `BodyState` and `EchoState` send only what rows lack (player, look,
-  HP), joined to the row by `Serial`. Your own row comes in `You` too (`Team`, `X`, `Y`, `Radius`),
+  HP), joined to the row by `EntityID`. Your own row comes in `You` too (`Team`, `X`, `Y`, `Radius`),
   which your predictor starts from.
 - **Other screens get content IDs, not only rule bits.** `BodyState.Champion` names a Body's champion,
   and `BodyState.Effects` and `EchoState.Effects` list the kinds active from the next tick on, each
@@ -127,11 +124,11 @@ paths:
     (`past.Row`: kind, side, circle, tags and `Until`) is its one record: its `History` keeps its
     rows, and `TargetSync` sends each tick's, which is all your predictor reads to place targets. The
     predictor keeps as many ticks of them as the server keeps rows (`Window.KeptRows`), in a ring per
-    serial (`past.Seen.See`), and builds the same `past.Scene` on a step with a shot (`past.Seen.Look`), holding only
+    entity (`past.Seen.See`), and builds the same `past.Scene` on a step with a shot (`past.Seen.Look`), holding only
     targets that lived all of the newest sync's tick: one that died in it is gone on the server before
     your next frame. The render clock waits for `TargetSync` like any timeline
     (`LocalPlayer.targets`), and it feeds the predictor only once a body_sync says the shard runs your
-    sim. Shot code names no target kind: your Body (its ID) and your Echo (`You.EchoSerial`) are
+    sim. Shot code names no target kind: your Body (`You.Body`) and your Echo (`You.Echo`) are
     predicted things in the scene. Each step meets them across its `ViewTick` and the next
     (`past.Across`, from the rule `EntityViews` draws with), held by the server's rule
     (`past.Window.Clamp`), and your Body and Echo moving from where they were a step ago to where they

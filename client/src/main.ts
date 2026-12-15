@@ -57,7 +57,7 @@ async function play(playerId: string): Promise<void> {
   const bodyViews = newBodyViews(stage.scene, player)
   const echoViews = newEchoViews(stage.scene, echoes, player)
   // Shots draw last, so one that ended on a Body or Echo ends where this frame draws it.
-  const targetAt = (serial: bigint) => bodyViews.at(serial) ?? echoViews.at(serial)
+  const targetAt = (id: bigint) => bodyViews.at(id) ?? echoViews.at(id)
   const views = [bodyViews, echoViews, newProjectileViews(stage, shots, player, targetAt)]
   const controls = new Controls(stage.canvas)
   const hud = new Hud(hudElement, playerId, { player, echoes, abilities })

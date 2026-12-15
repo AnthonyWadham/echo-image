@@ -32,13 +32,12 @@ func Launch(def Shot, from, dir box2d.Vec2) Flight {
 	}
 }
 
-// Hit is what a shot ended at: its kind, and for a target its entity, serial and where the shot's
+// Hit is what a shot ended at: its kind, and for a target its entity and where the shot's
 // center was from the target's (Offset), so each screen can end the shot on the target where it draws
 // it. It is zero when the shot flew its range.
 type Hit struct {
 	Kind   interact.Kind
 	Target uint64
-	Serial uint64
 	Offset box2d.Vec2
 	Meet   Meet
 }
@@ -61,7 +60,6 @@ type hit struct {
 	rule     int // the index of the rule that met it
 	kind     interact.Kind
 	target   uint64
-	serial   uint64
 	center   box2d.Vec2 // a target's, when the cast met it
 	meet     Meet
 }
@@ -78,7 +76,7 @@ func (h hit) before(o hit) bool {
 
 // result is h for a shot that ended at at.
 func (h hit) result(at box2d.Vec2) Hit {
-	r := Hit{Kind: h.kind, Target: h.target, Serial: h.serial, Meet: h.meet}
+	r := Hit{Kind: h.kind, Target: h.target, Meet: h.meet}
 	if !h.onMap() {
 		r.Offset = box2d.Vec2{X: at.X - h.center.X, Y: at.Y - h.center.Y}
 	}

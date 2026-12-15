@@ -391,7 +391,7 @@ func TestBodyHasItsChampionsNumbers(t *testing.T) {
 		t.Fatalf("alice's Body has %+v, want her champion's %+v", got, want)
 	}
 	for b := range s.Bodies.Values() { // so clients draw each Body its size
-		if r := rowOf(t, w, "alice", b.Serial); r.Radius != want.Radius {
+		if r := rowOf(t, w, "alice", b.EntityID); r.Radius != want.Radius {
 			t.Fatalf("TargetSync sends Body %d with radius %v, want %v", b.EntityID, r.Radius, want.Radius)
 		}
 	}

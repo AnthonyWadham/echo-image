@@ -20,7 +20,6 @@ func (EchoSync) Name() string { return "echo_sync" }
 // its owner, team, spot, size, tags and when it died in the tick.
 type EchoState struct {
 	EntityID uint64
-	Serial   uint64 // its ref.Spawn serial, as its row's
 	PlayerID uint32
 	Effects  cardinal.Slice[status.Shown] // its effect kinds from the next tick on, for their visuals
 	HP       float64                      // 0 the tick it dies, when it's sent once more

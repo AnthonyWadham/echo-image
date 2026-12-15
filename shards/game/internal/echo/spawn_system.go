@@ -7,7 +7,6 @@ import (
 	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
 
 	historyplugin "echo_image/pkg/history"
-	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	areacomp "echo_image/shards/game/internal/area/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
@@ -34,7 +33,6 @@ type bodyRow struct {
 // BodyTypeManual means the replay owns the pose; the collider is the hurtbox projectile tests shots
 // against.
 type echoRow struct {
-	Spawn     ref.Spawn
 	Echo      component.Echo
 	Path      component.PathHistory
 	Health    combatcomp.Health
@@ -83,7 +81,6 @@ func spawnEcho(w *cardinal.World, tuning EchoTuning, body cardinal.Entity) {
 	hist := component.PathHistory{Poses: cardinal.SliceOf(slices.Repeat([]physics2d.Vec2{pose.Position}, delay+1)...)}
 
 	e := w.Create[echoRow]()
-	e.Set(ref.Spawn{Serial: ref.Next(w)})
 	e.Set(component.Echo{PlayerID: playerID})
 	e.Set(hist)
 	e.Set(body.Get[combatcomp.Health]())

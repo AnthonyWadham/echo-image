@@ -10,7 +10,6 @@ import (
 	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/history/past"
 	interactplugin "echo_image/pkg/interact"
-	"echo_image/pkg/ref"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/echo"
 	effectcomp "echo_image/shards/game/internal/effect/component"
@@ -40,9 +39,9 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 			}
 		}
 	}
-	predicted := func(what string, serial uint64) {
+	predicted := func(what string, id uint64) {
 		t.Helper()
-		r := rowOf(t, w, "alice", serial)
+		r := rowOf(t, w, "alice", id)
 		if !w.Entity(cardinal.EntityID(r.EntityID)).Get[historyplugin.History]().Predicted {
 			t.Fatalf("%s %d isn't predicted", what, r.EntityID)
 		}
@@ -68,18 +67,18 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 			check(fmt.Sprintf("target %d", s.EntityID), e.Get[historyplugin.History](), past.Row{Tick: targets.Tick,
 				Kind: s.Kind, Side: interactplugin.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
 				Radius: s.Radius, Tags: s.Tags, Until: s.Until}, i >= keep)
-			if s.Serial != e.Get[ref.Spawn]().Serial || s.Owner != uint64(e.Get[team.Owner]().Entity) {
-				t.Fatalf("target_sync sent %+v, want its serial and owner", s)
+			if s.Owner != uint64(e.Get[team.Owner]().Entity) {
+				t.Fatalf("target_sync sent %+v, want its owner", s)
 			}
 		}
 		if targets.Tick != bodies.Tick || targets.Targets.Len() != held {
 			t.Fatalf("target_sync %+v, want tick %d's %d recorded things", targets, bodies.Tick, held)
 		}
 		for b := range bodies.Bodies.Values() { // what the rows lack, of each
-			predicted("Body", b.Serial)
+			predicted("Body", b.EntityID)
 		}
 		for e := range echoes.Echoes.Values() {
-			predicted("Echo", e.Serial)
+			predicted("Echo", e.EntityID)
 		}
 	}
 	if !stunned {

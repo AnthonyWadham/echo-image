@@ -50,7 +50,7 @@ function predictor(seen: string[] = []): Predictor {
 const newPlayer = (timelines = new Timelines(0.1), seen: string[] = []) =>
   new LocalPlayer(timelines, session, predictor(seen))
 
-/** A body_sync at tick for you as Body 1 at (tick, 0), by default with only your Body's. A serial is its ID + 10. */
+/** A body_sync at tick for you as Body 1 at (tick, 0), by default with only your Body's. */
 const bodySync = (tick: number, ack = 0, bodies = [1]): BodySync => ({
   Tick: BigInt(tick),
   TickSeconds: 0.05,
@@ -77,11 +77,11 @@ const bodySync = (tick: number, ack = 0, bodies = [1]): BodySync => ({
     EffectsNext: 0,
     Shots: [],
     EchoDelay: 0,
-    EchoSerial: 0n,
+    Echo: 0n,
     EchoPath: [],
   },
   Bodies: bodies.map((id) => ({
-    ...{ EntityID: BigInt(id), Serial: BigInt(id) + 10n, PlayerID: id, Nickname: `P${id}`, Champion: 'starter', Effects: [] },
+    ...{ EntityID: BigInt(id), PlayerID: id, Nickname: `P${id}`, Champion: 'starter', Effects: [] },
     HP: 0,
     MaxHP: 0,
   })),
@@ -244,9 +244,9 @@ describe('LocalPlayer', () => {
     player.onTargetSync({ Tick: 99n, Targets: [] }) // before a body_sync says which sim
     player.onBodySync(bodySync(100, 0, [2])) // not playing yet
     expect(timelines.newestTick).toBe(99) // the screen waits for tick 100's target_sync
-    const row = { EntityID: 2n, Serial: 2n, Owner: 2n, Team: 1, X: 0, Y: 0, Radius: 0.5, Tags: 0n, Until: 1 }
+    const row = { EntityID: 2n, Owner: 2n, Team: 1, X: 0, Y: 0, Radius: 0.5, Tags: 0n, Until: 1 }
     const body = { ...row, Kind: BodyKind }
-    const echo = { ...row, EntityID: 3n, Serial: 3n, Kind: EchoKind }
+    const echo = { ...row, EntityID: 3n, Kind: EchoKind }
     player.onTargetSync({ Tick: 100n, Targets: [echo, body] })
     expect(timelines.newestTick).toBe(100)
     expect(player.targets.newest).toEqual([echo, body])
@@ -290,21 +290,21 @@ describe('LocalPlayer', () => {
   })
 })
 
-/** A target row of thing id (serial id + 10) of kind at (x, 0), owned by Body owner. */
-const row = (kind: bigint, id: number, owner: number, x: number): TargetState => ({
-  ...{ EntityID: BigInt(id), Serial: BigInt(id) + 10n, Kind: kind, Owner: BigInt(owner), Team: 0, X: x, Y: 0 },
+/** A target row of thing id of kind at (x, 0), owned by Body owner. */
+const row = (kind: bigint, id: number | bigint, owner: number, x: number): TargetState => ({
+  ...{ EntityID: BigInt(id), Kind: kind, Owner: BigInt(owner), Team: 0, X: x, Y: 0 },
   ...{ Radius: 0.5, Tags: 0n, Until: 1 },
 })
 
 describe('Body and Echo views', () => {
-  // Playing Body 1 (serial 11) at (100, 0), its Echo 5 (serial 15) predicted at (80, 0). Ticks 99 and 100
+  // Playing Body 1 at (100, 0), its Echo 5 predicted at (80, 0). Ticks 99 and 100
   // hold Body 1, Body 2, your Echo, an older Echo of yours (6) and Body 2's Echo (7), each at x = its ID.
   function scene() {
     const timelines = new Timelines(0.1)
     const player = newPlayer(timelines)
     player.setConnected(true, { x: 0, y: 0 })
     const s = bodySync(100, 0, [1, 2])
-    s.You.EchoSerial = 15n
+    s.You.Echo = 5n
     s.You.EchoDelay = 20
     s.You.EchoPath = [{ X: 80, Y: 0 }]
     player.onBodySync(s)
@@ -333,10 +333,10 @@ describe('Body and Echo views', () => {
     expect(drawn(echoes)).toEqual([80, 6, 7])
   })
 
-  test('draws a newer Body that took your EntityID from its rows, as any other Body', () => {
+  test("draws a newer Body in your Body's slot from its rows, as any other Body", () => {
     const player = scene()
-    // By tick 101 your Body is gone and Body 8 (serial 18) has its EntityID; no body_sync says so yet.
-    player.onTargetSync({ Tick: 101n, Targets: [{ ...row(BodyKind, 8, 1, 8), EntityID: 1n }, row(BodyKind, 2, 2, 2)] })
+    // By tick 101 your Body is gone and a newer one has its slot, the next generation; no body_sync says so yet.
+    player.onTargetSync({ Tick: 101n, Targets: [row(BodyKind, (1n << 32n) | 1n, 1, 8), row(BodyKind, 2, 2, 2)] })
     const bodies = new Group()
     newBodyViews(bodies, player).draw(100.5)
     expect(drawn(bodies)).toEqual([8, 2])
@@ -344,19 +344,20 @@ describe('Body and Echo views', () => {
     expect(newer?.material).toBe(other?.material) // not lighter, as yours is
   })
 
-  test('says which thing you predict by its serial alone', () => {
+  test('says which thing you predict by its whole EntityID alone', () => {
     const player = scene()
-    expect([11n, 12n, 15n, 16n, 17n, 1n, 5n].map((s) => player.drawnOwn(s))).toEqual([
+    const next = (id: bigint) => (1n << 32n) | id // id's slot, the next generation
+    expect([1n, 2n, 5n, 6n, 7n, next(1n), next(5n)].map((id) => player.drawnOwn(id))).toEqual([
       { x: 100, y: 0 },
       undefined,
       { x: 80, y: 0 },
       undefined,
       undefined,
-      undefined, // your Body's EntityID, not its serial
+      undefined,
       undefined,
     ])
-    expect([11n, 12n, 15n, 1n].map((s) => player.isYou(s))).toEqual([true, false, false, false])
+    expect([1n, 2n, 5n, next(1n)].map((id) => player.isYou(id))).toEqual([true, false, false, false])
     player.setConnected(false, { x: 0, y: 0 })
-    expect([player.drawnOwn(11n), player.drawnOwn(15n), player.isYou(11n)]).toEqual([undefined, undefined, false])
+    expect([player.drawnOwn(1n), player.drawnOwn(5n), player.isYou(1n)]).toEqual([undefined, undefined, false])
   })
 })
