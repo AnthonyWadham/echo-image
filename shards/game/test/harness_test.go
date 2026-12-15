@@ -31,6 +31,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 	"github.com/argus-labs/world-engine/world"
@@ -59,11 +60,12 @@ func tuningOf[T content.File](t testing.TB) T {
 }
 
 // setup is what a test world boots: the shard's modules on its content, metered by meters, plus fx's
-// system when it has one.
+// system when it has one, and obs told of each tick when set.
 type setup struct {
 	files  fs.FS
 	meters metric.MeterProvider
 	fx     *emitter
+	obs    world.Observer
 }
 
 // withContent is the shard with each patch deep-merged into the shipped content file it names, in
@@ -88,7 +90,7 @@ func newWorld(t testing.TB, s setup) *worldtest.Harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts.TickRate, opts.Stages = timestep.Rate, shard.Stages
+	opts.TickRate, opts.Stages, opts.Observer = timestep.Rate, shard.Stages, s.obs
 	if s.fx != nil {
 		mods = append(mods, world.Module("fx", world.Stage(shard.Move, world.System(castSystem{Plan: s.fx}))))
 	}
@@ -327,9 +329,9 @@ func twoVsTwo(t testing.TB, patches ...map[string]string) content.Overlay {
 	return onMap(t, patched(t, append([]map[string]string{roster}, patches...)...), m)
 }
 
-// skirmish is a 3v3 that fights on (test content: no Echo dies) in w. Each step, every player walks up
-// or down and holds fire at the other side.
-func skirmish(tb testing.TB) (w *worldtest.Harness, step func()) {
+// skirmish is a 3v3 that fights on (test content: no Echo dies) in w, timed by obs when set. Each
+// step, every player walks up or down and holds fire at the other side.
+func skirmish(tb testing.TB, obs world.Observer) (w *worldtest.Harness, step func()) {
 	tb.Helper()
 	files := patched(tb, map[string]string{
 		"player/tuning.json": `{"dev_spawns": [{"team": 0}, {"team": 1}, {"team": 0}, {"team": 1}, {"team": 0},
@@ -339,7 +341,9 @@ func skirmish(tb testing.TB) (w *worldtest.Harness, step func()) {
 	m.Objects = []level.Object{
 		spawnAt(0, -5, 0), spawnAt(0, -5, 3), spawnAt(0, -5, -3), spawnAt(1, 5, 0), spawnAt(1, 5, 3), spawnAt(1, 5, -3),
 	}
-	w = newWorld(tb, withFiles(onMap(tb, files, m)))
+	s := withFiles(onMap(tb, files, m))
+	s.obs = obs
+	w = newWorld(tb, s)
 	w.DisableShadow() // a tick of the shard alone, not the harness's check
 	var players []*client
 	for _, id := range []string{"a1", "b1", "a2", "b2", "a3", "b3"} {
@@ -358,22 +362,56 @@ func skirmish(tb testing.TB) (w *worldtest.Harness, step func()) {
 	}
 }
 
-// BenchmarkTick is a 3v3 tick at this build's rate (-tags rate60 for 60 Hz).
+// BenchmarkTick is a 3v3 tick at this build's rate (-tags rate60 for 60 Hz), with what each system
+// and the commit take of it in µs/<system>.
 func BenchmarkTick(b *testing.B) {
-	_, step := skirmish(b)
+	timer := &systemTimer{}
+	w, step := skirmish(b, timer)
 	for range ticks(5) { // shots in flight, Echoes on their trails
 		step()
 	}
+	systems := w.Schedule()
+	timer.spent = make([]time.Duration, len(systems))
 	b.ReportAllocs()
 	for b.Loop() {
 		step()
+	}
+	perTick := func(d time.Duration) float64 { return float64(d) / 1e3 / float64(b.N) }
+	for i, s := range systems {
+		b.ReportMetric(perTick(timer.spent[i]), "µs/"+s.Name)
+	}
+	b.ReportMetric(perTick(timer.commit), "µs/commit")
+}
+
+// systemTimer sums the time each scheduled system and each commit take, once spent is sized to the
+// schedule.
+type systemTimer struct {
+	start  time.Time
+	spent  []time.Duration // by index in the schedule
+	commit time.Duration
+}
+
+func (*systemTimer) TickBegin(world.TickNum)                  {}
+func (o *systemTimer) SystemBegin(int, bool)                  { o.start = time.Now() }
+func (o *systemTimer) CommitBegin()                           { o.start = time.Now() }
+func (*systemTimer) TickEnd(world.TickNum, world.TickOutcome) {}
+
+func (o *systemTimer) SystemEnd(i int, init bool) {
+	if !init && i < len(o.spent) {
+		o.spent[i] += time.Since(o.start)
+	}
+}
+
+func (o *systemTimer) CommitEnd() {
+	if o.spent != nil {
+		o.commit += time.Since(o.start)
 	}
 }
 
 // A 3v3 tick allocates no more than its ceiling, so a rise in cost shows before it ships. Allocation
 // counts, unlike times, don't depend on the machine. Raise a ceiling only for a known reason.
 func TestTickAllocations(t *testing.T) {
-	_, step := skirmish(t)
+	_, step := skirmish(t, nil)
 	for range ticks(5) {
 		step()
 	}
@@ -386,8 +424,8 @@ func TestTickAllocations(t *testing.T) {
 // A world that drops its derived resources and rebuilds them from its tables, as a host does on each
 // snapshot tick, plays on in the same state as one that never did. Restore drops them as a snapshot does.
 func TestRebuildChangesNoState(t *testing.T) {
-	kept, keptStep := skirmish(t)
-	rebuilt, rebuiltStep := skirmish(t)
+	kept, keptStep := skirmish(t, nil)
+	rebuilt, rebuiltStep := skirmish(t, nil)
 	every := ticks(0.25) // sooner than Box2D lets a still body sleep (half a second)
 	for i := 1; i <= ticks(3); i++ {
 		keptStep()
