@@ -327,9 +327,9 @@ func twoVsTwo(t testing.TB, patches ...map[string]string) content.Overlay {
 	return onMap(t, patched(t, append([]map[string]string{roster}, patches...)...), m)
 }
 
-// skirmish is a 3v3 that fights on (test content: no Echo dies). Each step, every player walks up or
-// down and holds fire at the other side.
-func skirmish(tb testing.TB) (step func()) {
+// skirmish is a 3v3 that fights on (test content: no Echo dies) in w. Each step, every player walks up
+// or down and holds fire at the other side.
+func skirmish(tb testing.TB) (w *worldtest.Harness, step func()) {
 	tb.Helper()
 	files := patched(tb, map[string]string{
 		"player/tuning.json": `{"dev_spawns": [{"team": 0}, {"team": 1}, {"team": 0}, {"team": 1}, {"team": 0},
@@ -339,7 +339,7 @@ func skirmish(tb testing.TB) (step func()) {
 	m.Objects = []level.Object{
 		spawnAt(0, -5, 0), spawnAt(0, -5, 3), spawnAt(0, -5, -3), spawnAt(1, 5, 0), spawnAt(1, 5, 3), spawnAt(1, 5, -3),
 	}
-	w := newWorld(tb, withFiles(onMap(tb, files, m)))
+	w = newWorld(tb, withFiles(onMap(tb, files, m)))
 	w.DisableShadow() // a tick of the shard alone, not the harness's check
 	var players []*client
 	for _, id := range []string{"a1", "b1", "a2", "b2", "a3", "b3"} {
@@ -348,7 +348,7 @@ func skirmish(tb testing.TB) (step func()) {
 	}
 	w.Tick()
 	n := 0
-	return func() {
+	return w, func() {
 		dy := float64(1 - 2*(n/ticks(1)%2))
 		for i, p := range players {
 			p.send(playercomp.InputFrame{MoveY: dy, AimX: float64(1 - 2*(i%2)), Buttons: 1})
@@ -360,7 +360,7 @@ func skirmish(tb testing.TB) (step func()) {
 
 // BenchmarkTick is a 3v3 tick at this build's rate (-tags rate60 for 60 Hz).
 func BenchmarkTick(b *testing.B) {
-	step := skirmish(b)
+	_, step := skirmish(b)
 	for range ticks(5) { // shots in flight, Echoes on their trails
 		step()
 	}
@@ -373,13 +373,32 @@ func BenchmarkTick(b *testing.B) {
 // A 3v3 tick allocates no more than its ceiling, so a rise in cost shows before it ships. Allocation
 // counts, unlike times, don't depend on the machine. Raise a ceiling only for a known reason.
 func TestTickAllocations(t *testing.T) {
-	step := skirmish(t)
+	_, step := skirmish(t)
 	for range ticks(5) {
 		step()
 	}
 	const ceiling = 500.0 // measured 391 at 20 Hz and 388 at 60 Hz
 	if got := testing.AllocsPerRun(ticks(2), step); got > ceiling {
 		t.Fatalf("a 3v3 tick allocates %.0f times, past its ceiling of %.0f", got, ceiling)
+	}
+}
+
+// A world that drops its derived resources and rebuilds them from its tables, as a host does on each
+// snapshot tick, plays on in the same state as one that never did. Restore drops them as a snapshot does.
+func TestRebuildChangesNoState(t *testing.T) {
+	kept, keptStep := skirmish(t)
+	rebuilt, rebuiltStep := skirmish(t)
+	every := ticks(0.25) // sooner than Box2D lets a still body sleep (half a second)
+	for i := 1; i <= ticks(3); i++ {
+		keptStep()
+		rebuiltStep()
+		if i%every == 0 {
+			rebuilt.Restore(rebuilt.Checkpoint())
+		}
+		if kept.Digest() != rebuilt.Digest() {
+			t.Fatalf("tick %d: a rebuilt world's digest is %016x, one never rebuilt has %016x", kept.TickNum(),
+				rebuilt.Digest(), kept.Digest())
+		}
 	}
 }
 

@@ -7,6 +7,9 @@ paths:
 # Movement and walls
 - **Bodies are `BodyTypeManual`, and `player.MovementSystem` moves them itself.** Box2D never pairs a
   kinematic or Manual body with a static or kinematic one, so its step can't stop a Body.
+- **A Manual body never sleeps** (`physics.NewBody2D` sets `SleepingAllowed` false): each snapshot,
+  abort and reset rebuilds the Box2D world, which restarts its wait for sleep, so a sleeping Body or
+  Echo would leave a rebuilt world's state unlike one never rebuilt (`TestRebuildChangesNoState`).
 - **One tick's move is `motion.Step`,** which the server and the client predictor both run. It
   lands a Body that's inside a blocker, picks its velocity and runs the mover. It queries only the
   live map's shapes (`Levels.Shapes()`) and their world, which no step touches: walls and the edge are

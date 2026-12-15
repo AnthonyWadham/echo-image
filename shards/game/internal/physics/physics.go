@@ -40,10 +40,16 @@ func Module(stage world.StageName) world.ModuleDef {
 }
 
 // NewBody2D returns a PhysicsBody2D with the module's Box2D defaults (Active, Awake and SleepingAllowed
-// true; GravityScale 1) and the given collider shapes. Set fields like Bullet or FixedRotation on the
-// result before writing it to a table.
+// true; GravityScale 1), except that a Manual body never sleeps, and the given collider shapes. Set
+// fields like Bullet or FixedRotation on the result before writing it to a table.
+//
+// Box2D never moves a Manual body, so its sleep saves nothing. A rebuild of the Box2D world (each
+// snapshot, abort and reset) restarts Box2D's wait for sleep, so a body that sleeps leaves a rebuilt
+// world's state unlike one never rebuilt.
 func NewBody2D(bodyType physics2d.BodyType, shapes ...physics2d.ColliderShape) physics2d.PhysicsBody2D {
-	return physics2d.NewPhysicsBody2D(bodyType, shapes...)
+	b := physics2d.NewPhysicsBody2D(bodyType, shapes...)
+	b.SleepingAllowed = bodyType != physics2d.BodyTypeManual
+	return b
 }
 
 // WorldPoint returns a shape's local offset in world space, at pose.
