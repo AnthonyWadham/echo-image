@@ -112,3 +112,17 @@ the fix belongs in the geometry, not the mover.
 **Plan:** drop `-count=1`, run N copies in parallel, and point each mutant at the narrowest check
 that catches it. Measure a full run before and after. Then re-anchor the stale mutants, put `-anchors`
 back in `scripts/check.sh`, and turn mutation runs back on.
+
+## Every client receives every Body's physics tables
+
+- **Status:** idea
+- **Added:** 2026-12-15
+- **Today:** World's physics module (`world/physics/module.go`) declares `Transform2D` and
+  `Velocity2D` as `world.Public`, so World sends every physics entity's pose and velocity to every
+  client, as tables, beside echo's syncs. `client/src/generated/shard.gen.ts` lists them; the
+  client reads neither. That breaks "never broadcast game state" (`.claude/rules/netsync.md`) once
+  `netsync.seenBy` hides anything (invisibility, line of sight), and it costs bandwidth now.
+
+**Options:** ask upstream to let a game choose the physics tables' visibility, or declare echo's own
+pose component and keep Box2D's private. Decide with phase 4 of
+[`docs/research/world-migration.md`](research/world-migration.md), which decides replicated tables.
