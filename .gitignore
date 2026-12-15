@@ -40,3 +40,6 @@ go.work.sum
 .claude/settings.local.json
 # moon
 .moon/cache/
+
+# world dev's saved game (journal/<shard>): delete it, or run world dev --ephemeral, for a fresh one.
+/journal/
