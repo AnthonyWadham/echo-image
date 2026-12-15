@@ -5,9 +5,11 @@
     "": {
       "name": "echo-image-client",
       "dependencies": {
+        "@argus-labs/world": "file:./sdk/argus-labs-world-v0.24.1-0.20261214222352-83a170c6272e.tgz",
         "three": "0.186.1",
       },
       "devDependencies": {
+        "@bufbuild/protobuf": "2.17.0",
         "@types/node": "24.19.1",
         "@types/three": "0.186.0",
         "typescript": "6.0.3",
@@ -17,6 +19,14 @@
     },
   },
   "packages": {
+    "@argus-labs/world": ["@argus-labs/world@./sdk/argus-labs-world-v0.24.1-0.20261214222352-83a170c6272e.tgz", { "dependencies": { "@bufbuild/protobuf": "^2.17.0", "@connectrpc/connect": "^2.1.0", "@connectrpc/connect-web": "^2.1.0" }, "peerDependencies": { "three": ">=0.180.0" }, "optionalPeers": ["three"] }],
+
+    "@bufbuild/protobuf": ["@bufbuild/protobuf@2.17.0", "", {}, "sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw=="],
+
+    "@connectrpc/connect": ["@connectrpc/connect@2.4.1", "", { "peerDependencies": { "@bufbuild/protobuf": "^2.7.0" } }, "sha512-Ks663P4Zr4+VEkiw5MNW0egdpZ7u6XBN2SIeWilzQr83/wgoxc4N2tILJhFdj7HH4i3XfrTZwvkK9OTiiuk7RA=="],
+
+    "@connectrpc/connect-web": ["@connectrpc/connect-web@2.4.1", "", { "peerDependencies": { "@bufbuild/protobuf": "^2.7.0", "@connectrpc/connect": "2.4.1" } }, "sha512-qN6zu6WfL4rGUf+1EoMzU+TwV8UlBq2HDhXw/5DKAzmTQn1uLcPWBH29gi1wfB7Q17Yu3Lj+fAPXkjw6dsvD2Q=="],
+
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.12.0", "", {}, "sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow=="],
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],

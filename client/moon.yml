@@ -24,3 +24,8 @@ tasks:
     command: 'bun run typecheck'
     options:
       cache: false
+  world-sdk:
+    description: "Pack World's TypeScript SDK from the world-engine go.mod pins"
+    command: 'bun run world-sdk'
+    options:
+      cache: false

@@ -11,6 +11,10 @@ project = "echo-image"
 # sign-in 404s.
 [gateway]
 
+# world gen writes the TypeScript client for the shards here.
+[clients]
+typescript = "client/src/generated"
+
 [[shards]]
 id = "game"
 # log_level = "info"
