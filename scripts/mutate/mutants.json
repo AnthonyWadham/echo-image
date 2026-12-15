@@ -5304,6 +5304,18 @@
      "new": "\t\t\tp.push = clamp(p.push+push, -p.pushLimit, p.pushLimit)\n"
     }
    ]
+  },
+  {
+   "id": "WM-S1",
+   "breaks": "a still Manual body sleeps, so a rebuilt world's state drifts from one never rebuilt",
+   "check": "go",
+   "edits": [
+    {
+     "file": "shards/game/internal/physics/physics.go",
+     "old": "\tb.SleepingAllowed = bodyType != physics2d.BodyTypeManual\n",
+     "new": "\tb.SleepingAllowed = true\n"
+    }
+   ]
   }
  ]
 }
