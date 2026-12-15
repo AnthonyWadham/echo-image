@@ -183,6 +183,8 @@ func copyTree(src, dst string) (map[string][]byte, error) {
 		}
 		to := filepath.Join(dst, p)
 		switch {
+		case d.Name() == ".git" && !d.IsDir(): // a linked worktree's pointer to its repository
+			return nil
 		case d.Name() == ".git" || d.Name() == "dist":
 			return filepath.SkipDir
 		case d.Name() == "node_modules":
