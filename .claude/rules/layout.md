@@ -22,8 +22,9 @@ shards/game/
     physics/  package physics    plugin config (physics.go) + Match (categories.go)
                                   + NewBody2D, WorldPoint helpers
       mover/  package mover      Box2D's geometric mover (walls stop a circle, it slides along them)
-                                  and the landing rule: pure functions over *box2d.World, no Cardinal
-                                  import. Game code, not a plugin: a game copies it and changes it
+                                  and the landing rule: pure functions over a map's level.Shapes and
+                                  *box2d.World, no Cardinal import. Game code, not a plugin: a game
+                                  copies it and changes it
     combat/   package combat      damage: damage_system.go (the one writer of HP), death_system.go
                                   (removes what died, after the syncs)
       component/  package component   Health, Downable, DamageIntent, HealIntent, Died, Downed — combat's
@@ -129,11 +130,13 @@ leaf also imports `effect/status` and `interact`, ability's imports `ability/cas
 player's imports `player/motion` and `pkg/input` (for `InputQueue`), combat's and projectile's leaves import ability's leaf for `Cause`,
 projectile's imports `projectile/flight` for `End`), so they're dependency *sinks* — a feature can read
 another's components without ever closing a cycle.
-The shared sim code imports no Cardinal: `pkg/timestep` imports only math, `physics/mover` only box2d;
+The shared sim code imports no Cardinal: `pkg/timestep` imports only math, `physics/mover` only box2d
+and `pkg/level`;
 `interact` only `pkg/interact`; `effect/status` and `ability/hooks` only the standard library (and
 `interact` and `pkg/interact` for status, `pkg/timestep` and `effect/status` for hooks); and
 `pkg/history/past`, `ability/cast`, `projectile/flight`, `player/motion` and `predict` only those, box2d
-and `pkg/interact` (`predict` also `pkg/level`, `pkg/predict` and `content`). So the client
+and `pkg/interact` (`player/motion` also `pkg/level`, and `predict` also `pkg/level`, `pkg/predict` and
+`content`). So the client
 predictor builds them for wasm, and any feature may import them like a leaf. Player's leaf imports
 `player/motion` for `InputFrame.Move`. `content` is a leaf too, standard library only (imported by
 package main, `predict` and the predictor for `FS` and `Load`); feature packages never import it — they

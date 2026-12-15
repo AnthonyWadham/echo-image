@@ -6,6 +6,7 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
+	"echo_image/pkg/level"
 	"echo_image/shards/game/internal/effect/status"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics/mover"
@@ -15,45 +16,40 @@ import (
 // A Body in a wall deeper than a landing reaches is stuck, and Step says so. One nearer its face lands.
 func TestStepSaysWhenABodyFindsNowhereToLand(t *testing.T) {
 	def := box2d.DefaultWorldDef()
-	world := box2d.NewWorld(&def)
-	bodyDef := box2d.DefaultBodyDef()
+	wall := level.NewShapes(box2d.NewWorld(&def))
 	half := mover.LandReach + 1
-	polygon := box2d.MakeBox(half, half)
 	shape := box2d.DefaultShapeDef()
 	shape.Filter.CategoryBits = uint64(interact.Wall)
-	world.CreatePolygonShape(world.CreateBody(&bodyDef), &shape, &polygon)
+	wall.AddPolygon(&shape, box2d.MakeBox(half, half))
 	for _, c := range []struct {
 		x     float64
 		stuck bool
 	}{{0, true}, {half - 1, false}} {
 		body := motion.Body{Center: box2d.Vec2{X: c.x}, Radius: 0.5}
-		if _, _, stuck := motion.Step(world, body, status.Status{}, 0.05); stuck != c.stuck {
+		if _, _, stuck := motion.Step(wall, body, status.Status{}, 0.05); stuck != c.stuck {
 			t.Errorf("a Body %v m into a %v m wall: stuck %v, want %v", half-c.x, 2*half, stuck, c.stuck)
 		}
 	}
 }
 
-// ell is a world with an L-shaped wall, as a map builds one: a chain outline that stops a walk, and two
-// fill boxes that meet on a seam at x = 2, under the bottom face.
-func ell() *box2d.World {
+// ell is an L-shaped wall, as a map builds one: a chain outline that stops a walk, and two fill boxes
+// that meet on a seam at x = 2, under the bottom face.
+func ell() *level.Shapes {
 	def := box2d.DefaultWorldDef()
-	world := box2d.NewWorld(&def)
-	bodyDef := box2d.DefaultBodyDef()
-	body := world.CreateBody(&bodyDef)
+	wall := level.NewShapes(box2d.NewWorld(&def))
 	chain := box2d.DefaultChainDef()
 	chain.Points = []box2d.Vec2{{X: 0, Y: 0}, {X: 6, Y: 0}, {X: 6, Y: 2}, {X: 2, Y: 2}, {X: 2, Y: 6}, {X: 0, Y: 6}}
-	chain.IsLoop = true
 	chain.Filter.CategoryBits = uint64(interact.Wall)
-	world.CreateChain(body, &chain)
+	wall.AddLoop(&chain)
 	shape := box2d.DefaultShapeDef()
 	shape.Filter.CategoryBits = uint64(interact.Fill)
 	for _, box := range []box2d.Polygon{
 		box2d.MakeOffsetBox(1, 3, box2d.Vec2{X: 1, Y: 3}, box2d.RotIdentity),
 		box2d.MakeOffsetBox(2, 1, box2d.Vec2{X: 4, Y: 1}, box2d.RotIdentity),
 	} {
-		world.CreatePolygonShape(body, &shape, &box)
+		wall.AddPolygon(&shape, box)
 	}
-	return world
+	return wall
 }
 
 // A Body pressed into an outlined wall slides along it over the seam between its fill pieces, either
@@ -61,7 +57,7 @@ func ell() *box2d.World {
 // walk. Two solid pieces under one face hook it there, one way, when it presses hard.
 func TestStepSlidesOverTheSeamOfAWallsFill(t *testing.T) {
 	const dt, speed = 0.05, 5.0
-	world := ell()
+	wall := ell()
 	for _, along := range []float64{1, -1} {
 		for _, press := range []float64{45, 75, 85} { // degrees from the wall
 			sin, cos := math.Sincos(press * math.Pi / 180)
@@ -69,7 +65,7 @@ func TestStepSlidesOverTheSeamOfAWallsFill(t *testing.T) {
 				Move: box2d.Vec2{X: along * cos, Y: sin}}
 			want := speed * dt * cos
 			for tick := range int(0.6/want) + 1 { // from 0.3 m before the seam at x = 2 to 0.3 m past it
-				at, _, _ := motion.Step(world, b, status.Status{}, dt)
+				at, _, _ := motion.Step(wall, b, status.Status{}, dt)
 				if moved := (at.X - b.Center.X) * along; math.Abs(moved-want) > 1e-9 {
 					t.Fatalf("sliding %+.0f, pressed at %v°, tick %d at %v: it moved %v along the wall, want %v",
 						along, press, tick, b.Center, moved, want)

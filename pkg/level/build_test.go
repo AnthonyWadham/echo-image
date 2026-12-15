@@ -18,62 +18,58 @@ func newWorld() *box2d.World {
 
 func meters(units int32) float64 { return float64(units) / level.Unit }
 
-// Build makes each shape as the file has it, in file order: its user data is its place, its filter its
-// kind's, and its geometry the file's, in meters.
+// Build makes each shape as the file has it, in file order: its filter its kind's, and its geometry the
+// file's, in meters. A loop makes a segment from each point to the next, and the world holds every shape.
 func TestBuildMakesEachShapeInFileOrder(t *testing.T) {
 	world, m := newWorld(), arena()
-	body, err := level.Build(world, m, schema)
+	shapes, err := level.Build(world, m, schema)
 	if err != nil {
 		t.Fatal(err)
 	}
-	shapes := make([]box2d.ShapeID, world.BodyShapeCount(body))
-	world.BodyShapes(body, shapes)
-	at := map[uint64]box2d.ShapeID{}
-	for _, shape := range shapes {
-		at[world.ShapeUserData(shape)] = shape
-	}
-	var place uint64
-	for _, s := range m.Solids {
-		place++
-		shape, ok := at[place]
-		if !ok || world.ShapeFilter(shape) != schema.Kinds[s.Kind] {
-			t.Fatalf("solid %d: no shape, or not kind %s's filter", place, s.Kind)
+	list := shapes.List()
+	place := 0
+	next := func(kind string) level.Shape {
+		t.Helper()
+		if place++; place > len(list) || list[place-1].Filter != schema.Kinds[kind] {
+			t.Fatalf("shape %d: none, or not kind %s's filter", place, kind)
 		}
+		return list[place-1]
+	}
+	for _, s := range m.Solids {
+		shape := next(s.Kind)
 		switch {
 		case s.Circle != nil:
 			want := box2d.Circle{Center: s.Circle.Center.Vec2(), Radius: meters(s.Circle.Radius)}
-			if got := world.ShapeCircle(shape); got != want {
-				t.Errorf("solid %d: circle %+v, want %+v", place, got, want)
+			if shape.Type != box2d.CircleShape || shape.Circle != want {
+				t.Errorf("solid %d: %v %+v, want circle %+v", place, shape.Type, shape.Circle, want)
 			}
 		case s.Capsule != nil:
 			c := s.Capsule
 			want := box2d.Capsule{Center1: c.Center1.Vec2(), Center2: c.Center2.Vec2(), Radius: meters(c.Radius)}
-			if got := world.ShapeCapsule(shape); got != want {
-				t.Errorf("solid %d: capsule %+v, want %+v", place, got, want)
+			if shape.Type != box2d.CapsuleShape || shape.Capsule != want {
+				t.Errorf("solid %d: %v %+v, want capsule %+v", place, shape.Type, shape.Capsule, want)
 			}
 		default:
-			got := world.ShapePolygon(shape)
-			if got.Count != len(s.Polygon) || !slices.Equal(got.Vertices[:got.Count], vecs(s.Polygon)) {
-				t.Errorf("solid %d: polygon %v, want %v", place, got.Vertices[:got.Count], vecs(s.Polygon))
+			got := shape.Polygon
+			if shape.Type != box2d.PolygonShape || got.Count != len(s.Polygon) ||
+				!slices.Equal(got.Vertices[:got.Count], vecs(s.Polygon)) {
+				t.Errorf("solid %d: %v %v, want polygon %v", place, shape.Type, got.Vertices[:got.Count], vecs(s.Polygon))
 			}
 		}
 	}
 	for _, l := range slices.Concat(m.Outlines, m.Edges) {
-		for i, p := range l.Points {
-			place++
-			shape, ok := at[place]
-			kind := schema.Kinds[l.Kind]
-			if !ok || world.ShapeType(shape) != box2d.ChainSegmentShape || world.ShapeFilter(shape) != kind {
-				t.Fatalf("segment %d: no chain segment, or not kind %s's filter", place, l.Kind)
-			}
-			seg := world.ShapeChainSegment(shape).Segment
-			if next := l.Points[(i+1)%len(l.Points)]; seg.Point1 != p.Vec2() || seg.Point2 != next.Vec2() {
-				t.Errorf("segment %d: %v to %v, want %v to %v", place, seg.Point1, seg.Point2, p.Vec2(), next.Vec2())
+		n := len(l.Points)
+		for i := range l.Points {
+			shape := next(l.Kind)
+			at := func(j int) box2d.Vec2 { return l.Points[(i+j+n)%n].Vec2() }
+			want := box2d.ChainSegment{Ghost1: at(-1), Segment: box2d.Segment{Point1: at(0), Point2: at(1)}, Ghost2: at(2)}
+			if shape.Type != box2d.ChainSegmentShape || shape.Chain != want {
+				t.Errorf("segment %d: %v %+v, want chain segment %+v", place, shape.Type, shape.Chain, want)
 			}
 		}
 	}
-	if len(shapes) != int(place) {
-		t.Errorf("%d shapes, want %d", len(shapes), place)
+	if len(list) != place || world.Counters().ShapeCount != place {
+		t.Errorf("%d shapes listed and %d in the world, want %d", len(list), world.Counters().ShapeCount, place)
 	}
 }
 

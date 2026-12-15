@@ -36,8 +36,8 @@ type Content struct {
 	Shots     flight.Tuning
 	Effects   status.Tuning
 	History   past.Tuning
-	Maps      map[string]*box2d.World // each map's walls, by ID: queried, never stepped
-	Levels    map[string]level.Map    // each map as decoded, by ID: what a client draws
+	Maps      map[string]*level.Shapes // each map's walls, by ID: queried, never stepped
+	Levels    map[string]level.Map     // each map as decoded, by ID: what a client draws
 }
 
 // Load reads Content from fsys, the content embed.FS, with content.Load, as the shard does: each file
@@ -55,7 +55,7 @@ func Load(fsys fs.FS) (Content, error) {
 
 // loadMaps decodes each map content/arena lists and builds it into a Box2D world of its own, from the
 // files the shard's map plugin builds.
-func loadMaps(fsys fs.FS) (map[string]*box2d.World, map[string]level.Map, error) {
+func loadMaps(fsys fs.FS) (map[string]*level.Shapes, map[string]level.Map, error) {
 	t, err := content.Load[arena.ArenaTuning](fsys)
 	if err != nil {
 		return nil, nil, err
@@ -65,15 +65,15 @@ func loadMaps(fsys fs.FS) (map[string]*box2d.World, map[string]level.Map, error)
 		return nil, nil, err
 	}
 	schema := arena.Schema()
-	worlds, levels := make(map[string]*box2d.World, len(files)), make(map[string]level.Map, len(files))
+	built, levels := make(map[string]*level.Shapes, len(files)), make(map[string]level.Map, len(files))
 	for _, id := range t.Maps {
-		m, world, err := level.Load(files[id], schema)
+		m, shapes, err := level.Load(files[id], schema)
 		if err != nil {
 			return nil, nil, fmt.Errorf("map %s: %w", id, err)
 		}
-		worlds[id], levels[id] = world, m
+		built[id], levels[id] = shapes, m
 	}
-	return worlds, levels, nil
+	return built, levels, nil
 }
 
 // State is the server's state of your Body and what it started, after Tick, as body_sync sends it.
@@ -137,7 +137,7 @@ type Predictor struct {
 	Seen *past.Seen
 
 	content Content
-	world   *box2d.World // the state's map
+	shapes  *level.Shapes // the state's map
 	state   State
 	start   uint64       // the state's tick at the last Reset
 	moves   []box2d.Vec2 // your Body's center after each step since then
@@ -171,11 +171,11 @@ func (p *Predictor) sceneAt(view float64, prev box2d.Vec2) (past.Actor, *past.Sc
 
 // Reset starts over from s. Its map must be one of the content's, as a shard of the same build names.
 func (p *Predictor) Reset(s State) {
-	world, ok := p.content.Maps[s.Map]
+	shapes, ok := p.content.Maps[s.Map]
 	if !ok {
 		panic(fmt.Sprintf("predict: no map %q in this content", s.Map))
 	}
-	p.world = world
+	p.shapes = shapes
 	s.Cooldowns, s.Effects, s.Shots = slices.Clone(s.Cooldowns), slices.Clone(s.Effects), slices.Clone(s.Shots)
 	s.EchoPath = slices.Clone(s.EchoPath)
 	p.state, p.start, p.moves = s, s.Tick, p.moves[:0]
@@ -332,7 +332,7 @@ func (a *asks) Effect(in status.Intent) {
 func (p *Predictor) move(moveX, moveY float64, st status.Status) box2d.Vec2 {
 	s := &p.state
 	x, y := motion.Unit(moveX, moveY)
-	center, _, _ := motion.Step(p.world, motion.Body{
+	center, _, _ := motion.Step(p.shapes, motion.Body{
 		Center: s.Center,
 		Radius: s.Radius,
 		Move:   box2d.Vec2{X: x, Y: y},
@@ -362,7 +362,7 @@ func (p *Predictor) fly(launches []cast.Launch, seq uint32, look func() (past.Ac
 			continue
 		}
 		a, scene := look()
-		next, end, over := shots.Fly(p.world, def, shot.Flight, a, scene, timestep.Seconds)
+		next, end, over := shots.Fly(p.shapes.World(), def, shot.Flight, a, scene, timestep.Seconds)
 		if over {
 			ends = append(ends, Ended{Shot: shot, End: end})
 			continue

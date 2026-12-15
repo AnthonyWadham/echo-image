@@ -62,9 +62,9 @@ type Plugin struct {
 
 // built is one map, decoded and built.
 type built struct {
-	m     level.Map
-	world *box2d.World
-	hash  [sha256.Size]byte
+	m      level.Map
+	shapes *level.Shapes
+	hash   [sha256.Size]byte
 }
 
 // NewPlugin decodes each map, builds it into a Box2D world of its own and checks it. It returns the first
@@ -77,16 +77,16 @@ func NewPlugin(config Config) (*Plugin, error) {
 			return nil, errors.New("levelstate: a map has no ID")
 		}
 		data := config.Maps[id]
-		m, world, err := level.Load(data, config.Schema)
+		m, shapes, err := level.Load(data, config.Schema)
 		if err != nil {
 			return nil, fmt.Errorf("levelstate: map %s: %w", id, err)
 		}
 		if config.Check != nil {
-			if err := config.Check(m, world); err != nil {
+			if err := config.Check(m, shapes.World()); err != nil {
 				return nil, fmt.Errorf("levelstate: map %s: %w", id, err)
 			}
 		}
-		p.maps[id] = &built{m: m, world: world, hash: sha256.Sum256(data)}
+		p.maps[id] = &built{m: m, shapes: shapes, hash: sha256.Sum256(data)}
 	}
 	live, ok := p.maps[config.Default]
 	if !ok {
@@ -125,7 +125,11 @@ func (p *Plugin) Change(w *cardinal.World, id string) error {
 
 // Engine returns the Box2D world built from the live map, for queries only: never step or change it. The
 // first system of a tick may swap it, so get it each tick.
-func (p *Plugin) Engine() *box2d.World { return p.live.world }
+func (p *Plugin) Engine() *box2d.World { return p.live.shapes.World() }
+
+// Shapes returns the live map's shapes, for a mover's queries: their World is Engine's. Read them only.
+// The first system of a tick may swap them, so get them each tick.
+func (p *Plugin) Shapes() *level.Shapes { return p.live.shapes }
 
 // Map returns the live map as decoded. Read it only. It lives as long as Engine's world.
 func (p *Plugin) Map() level.Map { return p.live.m }

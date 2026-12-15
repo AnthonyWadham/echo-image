@@ -19,8 +19,12 @@
 // # How it is used
 //
 //  1. [Decode] reads a file into a [Map]. It refuses anything [Encode] would not write.
-//  2. [Build] adds the map's shapes to a Box2D world, on one static body.
-//  3. The game asks that world with Box2D queries. The world is never stepped.
+//  2. [Build] adds the map's shapes to a Box2D world, on one static body, and returns them as [Shapes].
+//  3. The game asks that world with Box2D queries, and a mover asks the Shapes. Neither is stepped.
+//
+// A Shapes keeps its own list and tree of the shapes it adds, because Box2D's World no longer has the
+// mover's queries: [Shapes.CollideMover] and [Shapes.CastMover] are the ones it dropped, run on that
+// list, and give the same bits.
 //
 // [Encode] writes a Map as a file. The baker (package bake) calls it, and so can a server that hands
 // the file on to a client.
@@ -37,7 +41,9 @@
 //
 //   - level.go: the Map types, Decode, Encode and every check.
 //   - schema.go: Schema, and [Objects] to read the objects of one type.
-//   - build.go: Build.
+//   - build.go: [Load] and Build.
+//   - shapes.go: Shapes, which adds shapes to a world and keeps its own list and tree of them.
+//   - mover.go: the mover's queries on a Shapes.
 //   - grid.go: [Grid], which samples a built map in cells so a game's rules can flood it, and
 //     [Map.Bounds], the box around a map.
 package level

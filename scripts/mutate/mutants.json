@@ -15,7 +15,8 @@
   "boot": "go test ./shards/game/test -run TestBadContentFailsTheBoot",
   "bake": "go test ./pkg/level/bake",
   "queue": "go test ./pkg/queue",
-  "order": "go test ./shards/game/test -run TestSendersRunBeforeTheirReceivers"
+  "order": "go test ./shards/game/test -run TestSendersRunBeforeTheirReceivers",
+  "mover": "go test ./shards/game/internal/physics/mover"
  },
  "mutants": [
   {
@@ -3127,7 +3128,7 @@
    "edits": [
     {
      "file": "shards/game/internal/physics/mover/mover.go",
-     "old": "world.ShapeType(shape) == box2d.ChainSegmentShape && !chainPlane(world, shape, center, circle.Radius)",
+     "old": "shape.Type == box2d.ChainSegmentShape && !chainPlane(&shape.Chain, center, circle.Radius)",
      "new": "false"
     }
    ]
@@ -3141,18 +3142,6 @@
      "file": "shards/game/internal/physics/mover/mover.go",
      "old": "circle := box2d.Circle{Center: center, Radius: radius}",
      "new": "circle := box2d.Circle{Center: center}"
-    }
-   ]
-  },
-  {
-   "id": "M0-S3",
-   "breaks": "the chain rule reads the circle in world space, not the chain body's",
-   "check": "go",
-   "edits": [
-    {
-     "file": "shards/game/internal/physics/mover/mover.go",
-     "old": "world.BodyTransform(world.ShapeBody(shape)), &circle,",
-     "new": "box2d.TransformIdentity, &circle,"
     }
    ]
   },
@@ -3367,13 +3356,13 @@
   },
   {
    "id": "M1-B2",
-   "breaks": "a loop's segments share one place",
+   "breaks": "a loop's last segment doesn't close it",
    "check": "level",
    "edits": [
     {
-     "file": "pkg/level/build.go",
-     "old": "\t\t\tworld.SetShapeUserData(segment, place)\n",
-     "new": "\t\t\tworld.SetShapeUserData(segment, 0)\n"
+     "file": "pkg/level/shapes.go",
+     "old": "\tfor i := range n {\n\t\tchain := box2d.ChainSegment{",
+     "new": "\tfor i := range n - 1 {\n\t\tchain := box2d.ChainSegment{"
     }
    ]
   },
@@ -3504,8 +3493,8 @@
    "edits": [
     {
      "file": "pkg/levelstate/levelstate.go",
-     "old": "\t\tm, world, err := level.Load(data, config.Schema)\n\t\tif err != nil {\n\t\t\treturn nil, fmt.Errorf(\"levelstate: map %s: %w\", id, err)\n\t\t}\n",
-     "new": "\t\tm, world, err := level.Load(data, config.Schema)\n\t\tif err != nil {\n\t\t\tcontinue\n\t\t}\n"
+     "old": "\t\tm, shapes, err := level.Load(data, config.Schema)\n\t\tif err != nil {\n\t\t\treturn nil, fmt.Errorf(\"levelstate: map %s: %w\", id, err)\n\t\t}\n",
+     "new": "\t\tm, shapes, err := level.Load(data, config.Schema)\n\t\tif err != nil {\n\t\t\tcontinue\n\t\t}\n"
     }
    ]
   },
@@ -3742,8 +3731,13 @@
    "edits": [
     {
      "file": "shards/game/internal/player/movement_system.go",
-     "old": "\tengine := s.Levels.Engine()\n",
-     "new": "\tdef := box2d.DefaultWorldDef()\n\tengine := box2d.NewWorld(&def)\n"
+     "old": "\tshapes := s.Levels.Shapes()\n",
+     "new": "\tdef := box2d.DefaultWorldDef()\n\tshapes := level.NewShapes(box2d.NewWorld(&def))\n"
+    },
+    {
+     "file": "shards/game/internal/player/movement_system.go",
+     "old": "\t\"echo_image/pkg/levelstate\"\n",
+     "new": "\t\"echo_image/pkg/level\"\n\t\"echo_image/pkg/levelstate\"\n"
     }
    ]
   },
@@ -3766,8 +3760,8 @@
    "edits": [
     {
      "file": "shards/game/internal/predict/predict.go",
-     "old": "\t\tworlds[id], levels[id] = world, m\n",
-     "new": "\t\tdef := box2d.DefaultWorldDef()\n\t\t_ = world\n\t\tworlds[id], levels[id] = box2d.NewWorld(&def), m\n"
+     "old": "\t\tbuilt[id], levels[id] = shapes, m\n",
+     "new": "\t\tdef := box2d.DefaultWorldDef()\n\t\t_ = shapes\n\t\tbuilt[id], levels[id] = level.NewShapes(box2d.NewWorld(&def)), m\n"
     }
    ]
   },
@@ -3778,8 +3772,8 @@
    "edits": [
     {
      "file": "shards/game/internal/predict/predict.go",
-     "old": "\tworld, ok := p.content.Maps[s.Map]\n",
-     "new": "\tworld, ok := p.content.Maps[s.Map]\n\tif p.world != nil {\n\t\tworld = p.world\n\t}\n"
+     "old": "\tshapes, ok := p.content.Maps[s.Map]\n",
+     "new": "\tshapes, ok := p.content.Maps[s.Map]\n\tif p.shapes != nil {\n\t\tshapes = p.shapes\n\t}\n"
     }
    ]
   },
@@ -5260,6 +5254,54 @@
      "file": "shards/game/main.go",
      "old": "(n != 0 && n != timestep.Rate)",
      "new": "(n != 0 && n > 1000)"
+    }
+   ]
+  },
+  {
+   "id": "WM-M1",
+   "breaks": "a loop's segments have no ghosts, so a joint snags a slide",
+   "check": "mover",
+   "edits": [
+    {
+     "file": "pkg/level/shapes.go",
+     "old": "chain := box2d.ChainSegment{Ghost1: p[(i+n-1)%n], Segment: box2d.Segment{Point1: p[i], Point2: p[(i+1)%n]},\n\t\t\tGhost2: p[(i+2)%n]}",
+     "new": "chain := box2d.ChainSegment{Ghost1: p[i], Segment: box2d.Segment{Point1: p[i], Point2: p[(i+1)%n]},\n\t\t\tGhost2: p[(i+1)%n]}"
+    }
+   ]
+  },
+  {
+   "id": "WM-M2",
+   "breaks": "a chain segment stops a cast from behind",
+   "check": "mover",
+   "edits": [
+    {
+     "file": "pkg/level/mover.go",
+     "old": "\t\tif box2d.Cross(box2d.Sub(centroid, seg.Point1), box2d.Sub(seg.Point2, seg.Point1)) < 0 {\n",
+     "new": "\t\tif false && box2d.Cross(box2d.Sub(centroid, seg.Point1), box2d.Sub(seg.Point2, seg.Point1)) < 0 {\n"
+    }
+   ]
+  },
+  {
+   "id": "WM-M3",
+   "breaks": "a cast stops at a shape the mover already touches, so it can't slide off it",
+   "check": "mover",
+   "edits": [
+    {
+     "file": "pkg/level/mover.go",
+     "old": "\tif fraction == 0 { // a shape it overlaps\n\t\treturn q.fraction\n\t}\n",
+     "new": "\tif fraction == 0 { // a shape it overlaps\n\t\tq.fraction = 0\n\t\treturn 0\n\t}\n"
+    }
+   ]
+  },
+  {
+   "id": "WM-M4",
+   "breaks": "the plane solver lets a plane pull the mover back to the wall",
+   "check": "mover",
+   "edits": [
+    {
+     "file": "shards/game/internal/physics/mover/planes.go",
+     "old": "\t\t\tp.push = clamp(p.push+push, 0, p.pushLimit)\n",
+     "new": "\t\t\tp.push = clamp(p.push+push, -p.pushLimit, p.pushLimit)\n"
     }
    ]
   }

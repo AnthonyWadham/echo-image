@@ -647,7 +647,7 @@ func TestPredictionMatchesServer(t *testing.T) {
 		t.Fatalf("predicted her Echo at %v after her first frame and %v after her last, want it moved", first, last)
 	}
 	// Her first bolt ends on wall 2 and her second on bob, each at its speed in its last tick.
-	world := rules.Maps[bodiesFor(t, w, "alice").MapID]
+	world := rules.Maps[bodiesFor(t, w, "alice").MapID].World()
 	bobBody := yourBody(t, bodiesFor(t, w, "bob")).EntityID
 	if len(ends) != 2 || len(touched(world, ends[0].End.At, ends[0].Radius+0.01, interact.Wall)) == 0 ||
 		ends[1].End.Hit.Target != bobBody {

@@ -3,8 +3,6 @@ package arena
 import (
 	"errors"
 	"fmt"
-	"math"
-	"slices"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
@@ -129,31 +127,15 @@ func landings(m level.Map, world *box2d.World, radius float64, walk *level.Grid,
 	return nil
 }
 
-// inWalls returns walk's cells whose centres are inside a wall, in order: a Box2D query for the walls,
-// then each cell in a wall's box.
+// inWalls returns walk's cells whose centres are inside a wall, in order: a Box2D point query at each
+// cell a Body doesn't fit in, since an open cell's centre is in no wall.
 func inWalls(world *box2d.World, walk *level.Grid) []int {
-	seen := map[int]bool{}
-	all := box2d.AABB{LowerBound: walk.Center(0), UpperBound: walk.Center(walk.Len() - 1)}
-	world.OverlapAABB(all, walls, func(id box2d.ShapeID, _ any) bool {
-		box := world.ShapeAABB(id)
-		for j := math.Ceil(box.LowerBound.Y / cell); j <= math.Floor(box.UpperBound.Y/cell); j++ {
-			for i := math.Ceil(box.LowerBound.X / cell); i <= math.Floor(box.UpperBound.X/cell); i++ {
-				c := box2d.Vec2{X: i * cell, Y: j * cell}
-				k, ok := walk.Nearest(c)
-				if _, done := seen[k]; ok && !done {
-					seen[k] = !walk.Open(k) && mover.Inside(world, c, walls)
-				}
-			}
-		}
-		return true
-	}, nil)
 	var cells []int
-	for k, in := range seen {
-		if in {
+	for k := range walk.Len() {
+		if !walk.Open(k) && mover.Inside(world, walk.Center(k), walls) {
 			cells = append(cells, k)
 		}
 	}
-	slices.Sort(cells)
 	return cells
 }
 

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
+
+	"echo_image/pkg/level"
 )
 
 // wall is every shape's category here; blocked is the filter the circle moves with.
@@ -21,31 +23,26 @@ func box(x0, y0, x1, y1 float64) []box2d.Vec2 {
 	return []box2d.Vec2{v(x0, y0), v(x1, y0), v(x1, y1), v(x0, y1)}
 }
 
-// newWorld returns a world that is never stepped, and a static body at position to put walls on.
-func newWorld(position box2d.Vec2) (*box2d.World, box2d.BodyID) {
-	worldDef := box2d.DefaultWorldDef()
-	world := box2d.NewWorld(&worldDef)
-	bodyDef := box2d.DefaultBodyDef()
-	bodyDef.Position = position
-	return world, world.CreateBody(&bodyDef)
+// newShapes returns shapes in a world that is never stepped, to put walls in.
+func newShapes() *level.Shapes {
+	def := box2d.DefaultWorldDef()
+	return level.NewShapes(box2d.NewWorld(&def))
 }
 
 // addLoop adds a chain loop through points. Counter-clockwise, it blocks from outside.
-func addLoop(world *box2d.World, body box2d.BodyID, points ...box2d.Vec2) {
+func addLoop(shapes *level.Shapes, points ...box2d.Vec2) {
 	def := box2d.DefaultChainDef()
 	def.Points = points
-	def.IsLoop = true
 	def.Filter.CategoryBits = wall
-	world.CreateChain(body, &def)
+	shapes.AddLoop(&def)
 }
 
 // addPolygon adds the convex polygon around points.
-func addPolygon(world *box2d.World, body box2d.BodyID, points ...box2d.Vec2) {
+func addPolygon(shapes *level.Shapes, points ...box2d.Vec2) {
 	hull := box2d.ComputeHull(points)
-	polygon := box2d.MakePolygon(&hull, 0)
 	def := box2d.DefaultShapeDef()
 	def.Filter.CategoryBits = wall
-	world.CreatePolygonShape(body, &def, &polygon)
+	shapes.AddPolygon(&def, box2d.MakePolygon(&hull, 0))
 }
 
 // A slide presses a circle into a wall at an angle while it moves along it. The circle starts touching
@@ -116,12 +113,12 @@ func outlines() []outline {
 // moves it along the chain too. Not where a valley wedges it: Box2D's plane solver jitters there, on both.
 func TestChainSlidesLikeTheSolidItOutlines(t *testing.T) {
 	for _, o := range outlines() {
-		chain, body := newWorld(box2d.Vec2{})
-		addLoop(chain, body, o.points...)
+		chain := newShapes()
+		addLoop(chain, o.points...)
 		for _, s := range o.slides {
-			solid, body := newWorld(box2d.Vec2{})
+			solid := newShapes()
 			for _, piece := range s.solid {
-				addPolygon(solid, body, piece...)
+				addPolygon(solid, piece...)
 			}
 			for _, angle := range []float64{0, 15, 30, 45, 60, 75, 80, 84, 86, 88, 89, 89.9} {
 				if s.wedged > 0 && angle >= s.wedged {
@@ -142,11 +139,11 @@ func TestChainSlidesLikeTheSolidItOutlines(t *testing.T) {
 	}
 }
 
-// slideBoth runs s in both worlds. At the first tick that moves the circle along the solid but not along
-// the chain, it returns where the chain's circle was and false.
-func slideBoth(chain, solid *box2d.World, s slide, angle, radius, speed, dt float64) (box2d.Vec2, bool) {
-	move := func(world *box2d.World, center, velocity box2d.Vec2) box2d.Vec2 {
-		center, _ = Move(world, box2d.Circle{Center: center, Radius: radius}, velocity, dt, blocked)
+// slideBoth runs s in both. At the first tick that moves the circle along the solid but not along the
+// chain, it returns where the chain's circle was and false.
+func slideBoth(chain, solid *level.Shapes, s slide, angle, radius, speed, dt float64) (box2d.Vec2, bool) {
+	move := func(shapes *level.Shapes, center, velocity box2d.Vec2) box2d.Vec2 {
+		center, _ = Move(shapes, box2d.Circle{Center: center, Radius: radius}, velocity, dt, blocked)
 		return center
 	}
 	c := box2d.MulAdd(s.from(radius), radius, s.n)
@@ -177,29 +174,28 @@ func slideBoth(chain, solid *box2d.World, s slide, angle, radius, speed, dt floa
 }
 
 // A chain loop blocks only from its front, as Box2D's chains do: counter-clockwise, a circle outside
-// stops at it, and one inside walks out. The loop's body is off the origin, so the rule must read the
-// circle in the body's frame.
+// stops at it, and one inside walks out.
 func TestChainBlocksFromTheFrontOnly(t *testing.T) {
-	world, body := newWorld(v(10, 0))
-	addLoop(world, body, v(0, 0), v(4, 0), v(4, 4), v(0, 4)) // x from 10 to 14
+	square := newShapes()
+	addLoop(square, v(10, 0), v(14, 0), v(14, 4), v(10, 4))
 	const radius = 0.5
-	walk := func(world *box2d.World, center, velocity box2d.Vec2) box2d.Vec2 {
+	walk := func(shapes *level.Shapes, center, velocity box2d.Vec2) box2d.Vec2 {
 		for range 20 {
-			center, _ = Move(world, box2d.Circle{Center: center, Radius: radius}, velocity, 1.0/20, blocked)
+			center, _ = Move(shapes, box2d.Circle{Center: center, Radius: radius}, velocity, 1.0/20, blocked)
 		}
 		return center
 	}
-	if c := walk(world, v(8, 2), v(5, 0)); math.Abs(c.X+radius-10) > 2*box2d.LinearSlop {
+	if c := walk(square, v(8, 2), v(5, 0)); math.Abs(c.X+radius-10) > 2*box2d.LinearSlop {
 		t.Errorf("from outside, it stopped at %v, want its edge at the face, x 10", c)
 	}
-	if c := walk(world, v(12, 2), v(5, 0)); c.X-radius <= 14 {
+	if c := walk(square, v(12, 2), v(5, 0)); c.X-radius <= 14 {
 		t.Errorf("from inside, it stopped at %v, want it past the face at x 14", c)
 	}
 
 	// Inside an L, beside its inner corner, the center is in front of the arm's top face and past its end.
 	// Box2D gives no plane there and the cast lets it creep, so it gets out late, not never.
-	ell, body := newWorld(v(0, 0))
-	addLoop(ell, body, v(0, 0), v(6, 0), v(6, 2), v(2, 2), v(2, 6), v(0, 6))
+	ell := newShapes()
+	addLoop(ell, v(0, 0), v(6, 0), v(6, 2), v(2, 2), v(2, 6), v(0, 6))
 	if c := walk(ell, v(1.9, 2.3), v(0, -5)); c.Y+radius >= 0 {
 		t.Errorf("from inside the L, it stopped at %v, want it out below the bottom at y 0", c)
 	}

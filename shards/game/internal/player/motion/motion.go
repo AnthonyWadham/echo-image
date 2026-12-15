@@ -9,6 +9,7 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 
+	"echo_image/pkg/level"
 	"echo_image/shards/game/internal/effect/status"
 	"echo_image/shards/game/internal/interact"
 	"echo_image/shards/game/internal/physics/mover"
@@ -50,12 +51,13 @@ type Body struct {
 	Speed  float64    // its base move speed, units per second
 }
 
-// Step moves b through world for dt seconds under st, and returns its new center and its velocity
+// Step moves b through a map's shapes for dt seconds under st, and returns its new center and its velocity
 // clipped against what it touched. A forced velocity replaces input, the folded speed scales input (a
 // stun is zero), and a pass drops map kinds from what stops it. A Body whose center is inside a
 // blocker, or its fill, first lands on the nearest clear spot inside the map, since the mover would
 // walk it out the far side. stuck says it found none: a map the boot's rules should have refused.
-func Step(world *box2d.World, b Body, st status.Status, dt float64) (center, velocity box2d.Vec2, stuck bool) {
+func Step(shapes *level.Shapes, b Body, st status.Status, dt float64) (center, velocity box2d.Vec2, stuck bool) {
+	world := shapes.World()
 	blockers := Blockers &^ st.Pass
 	filter := box2d.QueryFilter{CategoryBits: uint64(interact.Body), MaskBits: uint64(blockers)}
 	solid := box2d.QueryFilter{CategoryBits: uint64(interact.Body), MaskBits: uint64(interact.Solid(blockers))}
@@ -70,6 +72,6 @@ func Step(world *box2d.World, b Body, st status.Status, dt float64) (center, vel
 		speed := st.Speed(b.Speed)
 		v = box2d.Vec2{X: b.Move.X * speed, Y: b.Move.Y * speed}
 	}
-	center, velocity = mover.Move(world, circle, v, dt, filter)
+	center, velocity = mover.Move(shapes, circle, v, dt, filter)
 	return center, velocity, stuck
 }

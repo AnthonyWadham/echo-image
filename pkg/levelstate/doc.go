@@ -12,7 +12,8 @@
 // # How it is used
 //
 //  1. Make the plugin with [NewPlugin], and call [Plugin.Register] before the game's own systems.
-//  2. Read the live map with [Plugin.Engine] (its Box2D world, for queries) and [Plugin.Map].
+//  2. Read the live map with [Plugin.Engine] (its Box2D world, for queries), [Plugin.Shapes] (the same
+//     shapes, for a mover's queries) and [Plugin.Map].
 //  3. Ask for another map with [Plugin.Change]. It is live from the next tick.
 //
 // # The one system

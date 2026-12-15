@@ -9,14 +9,19 @@ paths:
   kinematic or Manual body with a static or kinematic one, so its step can't stop a Body.
 - **One tick's move is `motion.Step`,** which the server and the client predictor both run. It
   lands a Body that's inside a blocker, picks its velocity and runs the mover. It queries only the
-  live map's world (`Levels.Engine()`), which no step touches: walls and the edge are the map's.
+  live map's shapes (`Levels.Shapes()`) and their world, which no step touches: walls and the edge are
+  the map's.
 - **The move is Box2D's geometric mover,** `physics/mover.Move`: up to 5 passes of collide → solve
   planes → cast, then the velocity is clipped. A pass under 1 cm ends it, unless it met a wall it had
   no plane for yet, so a Body slides on the tick it meets a wall. It writes `Transform2D`. Walls stop a
   Body and it slides along them.
+- **Echo keeps its own copy of Box2D's mover,** which World Engine dropped: the plane solver in
+  `physics/mover`, and the collide and cast queries on `level.Shapes`. `level.Build` adds each map
+  shape to the Shapes' own list and to the world in one call, so both hold the same shapes. The copy
+  gives the dropped code's bits, on v0.24 and on World Engine's newer Box2D: keep it that way.
 - **A chain wall meets a Body as Box2D's chains collide:** from its front only (a counter-clockwise
   loop blocks from outside), and smoothly where segments join: the mover drops a segment's end plane
-  while the Body is over the next segment's face (Box2D's ghost vertices). The pinned `CollideMover`
+  while the Body is over the next segment's face (Box2D's ghost vertices). Box2D's `CollideMover`
   does neither, so this is the one place the mover reads a shape's geometry.
 - **The mover's query filter decides what blocks a Body:** `{Category: interact.Body, Mask:
   motion.Blockers &^ passes}`. The filter is two-way, which is why map shapes mask all bits. The Body's own

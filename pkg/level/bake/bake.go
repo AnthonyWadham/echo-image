@@ -40,12 +40,12 @@ func Bake(name string, tmj []byte, c Config) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	// From here, what a shard does with the file.
-	m, world, err := level.Load(data, c.Schema)
+	m, shapes, err := level.Load(data, c.Schema)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	if c.Check != nil {
-		if err := c.Check(m, world); err != nil {
+		if err := c.Check(m, shapes.World()); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 	}

@@ -34,12 +34,12 @@ type MovementSystem struct {
 }
 
 func (s *MovementSystem) Run(w *cardinal.World) {
-	engine := s.Levels.Engine()
+	shapes := s.Levels.Shapes()
 	timeout := s.Tuning.TimeoutTicks()
 	tick := w.TickHeight()
 	for body := range w.Contains[movableRow]().Iter() {
 		pose := body.Get[physics2d.Transform2D]()
-		center, v, stuck := motion.Step(engine, motion.Body{
+		center, v, stuck := motion.Step(shapes, motion.Body{
 			Center: box2d.Vec2(pose.Position),
 			Radius: radius(body),
 			Move:   move(body, tick, timeout),
