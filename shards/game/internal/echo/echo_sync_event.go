@@ -19,7 +19,7 @@ func (EchoSync) Name() string { return "echo_sync" }
 // EchoState is what an Echo's row in history.TargetSync lacks: whose it is and its health. Its row has
 // its owner, team, spot, size, tags and when it died in the tick.
 type EchoState struct {
-	EntityID uint32
+	EntityID uint64
 	Serial   uint64 // its ref.Spawn serial, as its row's
 	PlayerID uint32
 	Effects  cardinal.Slice[status.Shown] // its effect kinds from the next tick on, for their visuals

@@ -16,7 +16,7 @@ export interface BodySync {
 
 /** player.YouState: everything your predictor starts from. */
 export interface YouState {
-  Body: number // uint32 EntityID
+  Body: bigint // uint64 EntityID
   Team: number // uint8: your Body's row, which the predictor starts from: its team,
   X: number // spot
   Y: number
@@ -63,7 +63,7 @@ export interface EffectEntry {
   Value: number // int32 basis points
   VelX: number // forced velocity, units per second
   VelY: number
-  Source: number // uint32 EntityID
+  Source: bigint // uint64 EntityID
   Start: bigint // uint64 tick; active for Start <= tick < End
   End: bigint // uint64 tick
   Serial: number // uint32
@@ -88,7 +88,7 @@ export interface ShotState {
 
 /** player.BodyState: what a Body's row in target_sync lacks. Its row has its team, spot, size and tags. */
 export interface BodyState {
-  EntityID: number // uint32: names it in this tick's syncs
+  EntityID: bigint // uint64: names it in this tick's syncs
   Serial: bigint // uint64: names it across ticks, as its row's
   PlayerID: number // uint32
   Nickname: string

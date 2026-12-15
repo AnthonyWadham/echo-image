@@ -60,7 +60,7 @@ function predictor(): Predictor {
 }
 
 const you: BodyState = {
-  EntityID: 1,
+  EntityID: 1n,
   Serial: 1n,
   PlayerID: 1,
   Nickname: 'P1',
@@ -75,7 +75,7 @@ const sync = (x: number): BodySync => ({
   SimVersion: 'this build',
   MapID: 'open',
   You: {
-    Body: 1,
+    Body: 1n,
     Team: 0,
     X: x,
     Y: 0,

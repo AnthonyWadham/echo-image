@@ -64,7 +64,7 @@ func fly(w *cardinal.World, world *box2d.World, tuning ProjectileTuning, scene *
 		Remaining: p.Remaining,
 	}
 	side := team.SideOf(shot)
-	a, ok := scene.Client(uint32(p.Cause.Caster), p.Cause.CasterSerial, side)
+	a, ok := scene.Client(uint64(p.Cause.Caster), p.Cause.CasterSerial, side)
 	if !p.Predicted || !ok {
 		a = scene.Present(side)
 	}

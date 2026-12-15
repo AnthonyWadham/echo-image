@@ -42,7 +42,7 @@ type Entry struct {
 	Stat       Stat
 	Value      int32   // basis points
 	VelX, VelY float64 // forced velocity, units per second
-	Source     uint32  // the entity that applied it
+	Source     uint64  // the entity that applied it
 	Start, End uint64  // active for Start <= tick < End
 	Serial     uint32  // unique in its list, since entity IDs are reused
 	Stacking   Stacking

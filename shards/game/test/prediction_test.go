@@ -284,7 +284,7 @@ func see(t *testing.T, p *predict.Predictor, targets historyplugin.TargetSync) {
 }
 
 // ownEcho is the row of Body body's Echo in targets.
-func ownEcho(targets historyplugin.TargetSync, body uint32) (historyplugin.TargetState, bool) {
+func ownEcho(targets historyplugin.TargetSync, body uint64) (historyplugin.TargetState, bool) {
 	for r := range targets.Targets.Values() {
 		if interact.Kind(r.Kind) == interact.Echo && r.Owner == body {
 			return r, true
@@ -302,7 +302,7 @@ func predictFrame(f playercomp.InputFrame) predict.Frame {
 
 // requireEnded fails unless ended, the shots a step ended, are the ends the server gave body's predicted
 // shots this tick, to the bit.
-func requireEnded(t *testing.T, at string, ended []predict.Ended, server []projectilecomp.ShotEnded, body uint32) {
+func requireEnded(t *testing.T, at string, ended []predict.Ended, server []projectilecomp.ShotEnded, body uint64) {
 	t.Helper()
 	type end struct {
 		Seq     uint32
@@ -314,7 +314,7 @@ func requireEnded(t *testing.T, at string, ended []predict.Ended, server []proje
 		got = append(got, end{e.Seq, e.Ability, e.End})
 	}
 	for _, e := range server {
-		if e.Predicted && uint32(e.Cause.Caster) == body {
+		if e.Predicted && uint64(e.Cause.Caster) == body {
 			want = append(want, end{e.Cause.Seq, e.Cause.Ability, e.End})
 		}
 	}
@@ -488,7 +488,7 @@ func TestRandomPlayIsPredicted(t *testing.T) {
 		bob.send(frame(bob, b, a))
 		w.Tick()
 		died := mineOK && slices.ContainsFunc(w.Emitted[combatcomp.Died](), func(d combatcomp.Died) bool {
-			return uint32(d.Target) == mine.EntityID
+			return uint64(d.Target) == mine.EntityID
 		})
 		at := fmt.Sprintf("seed %d, tick %d", s, i)
 		requirePredicted(t, at, guessOf(p), bodiesFor(t, w, "alice"), sentTo[historyplugin.TargetSync](t, w, "alice"), !died)

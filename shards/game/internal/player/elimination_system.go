@@ -23,7 +23,7 @@ func (s *EliminationSystem) Run(w *cardinal.World) {
 	byTarget := func(a, b combatcomp.Downed) int { return cmp.Compare(a.Target, b.Target) }
 	for _, d := range slices.SortedFunc(w.SystemEvents[combatcomp.Downed](), byTarget) {
 		queue.Send(w, effectcomp.EffectIntent{
-			Target: uint32(d.Target), Kind: s.Tuning.DeathEffect, Ticks: status.Forever, Source: uint32(d.Target),
+			Target: uint64(d.Target), Kind: s.Tuning.DeathEffect, Ticks: status.Forever, Source: uint64(d.Target),
 		})
 	}
 }

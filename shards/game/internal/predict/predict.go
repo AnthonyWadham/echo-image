@@ -80,7 +80,7 @@ func loadMaps(fsys fs.FS) (map[string]*box2d.World, map[string]level.Map, error)
 type State struct {
 	Tick        uint64
 	Map         string // the live map's ID: its walls
-	Body        uint32 // your Body's EntityID: the caster, owner and target of what it casts
+	Body        uint64 // your Body's EntityID: the caster, owner and target of what it casts
 	Team        uint8
 	Center      box2d.Vec2
 	Radius      float64
@@ -158,7 +158,7 @@ func (p *Predictor) sceneAt(view float64, prev box2d.Vec2) (past.Actor, *past.Sc
 	s := &p.state
 	echo, echoPrev, hasEcho := p.Echo()
 	return p.Seen.Look(interactplugin.Side{Owner: s.Body, Team: s.Team}, view, s.Tick,
-		func(id uint32, serial uint64) (box2d.Vec2, box2d.Vec2, bool) {
+		func(id uint64, serial uint64) (box2d.Vec2, box2d.Vec2, bool) {
 			switch {
 			case id == s.Body:
 				return prev, s.Center, true
@@ -315,7 +315,7 @@ func (p *Predictor) Step(f Frame) (box2d.Vec2, []Ended) {
 // asks is a cast.Sink for one frame's casts: your shots, and the effects on your own Body. Effects on
 // others are theirs to predict.
 type asks struct {
-	body     uint32
+	body     uint64
 	launches []cast.Launch
 	effects  []status.Intent
 }

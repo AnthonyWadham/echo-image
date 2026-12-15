@@ -105,7 +105,7 @@ func spawnEcho(w *cardinal.World, tuning EchoTuning, body cardinal.Entity) {
 	}
 
 	w.Logger().Info().
-		Uint32("owner", uint32(body.ID())).Uint32("player", playerID).
+		Uint64("owner", uint64(body.ID())).Uint32("player", playerID).
 		Float64("x", pose.Position.X).Float64("y", pose.Position.Y).
 		Msg("echo spawned")
 }

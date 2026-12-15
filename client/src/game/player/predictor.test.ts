@@ -110,7 +110,7 @@ test("effects keep their stacking through the wasm glue: two sources' per-source
   const s = run[0]!
   const you = s.Sync.You
   const haste = (Source: number) => ({
-    ...{ Kind: 'haste', Tags: 0n, Pass: 0n, Stat: 1, Value: 5000, VelX: 0, VelY: 0, Source },
+    ...{ Kind: 'haste', Tags: 0n, Pass: 0n, Stat: 1, Value: 5000, VelX: 0, VelY: 0, Source: BigInt(Source) },
     ...{ Start: 0n, End: s.Sync.Tick + 100n, Serial: Source, Stacking: 1 /* status.PerSource */ },
   })
   predictor.forget()
@@ -138,7 +138,7 @@ test('an Echo is hit where your screen drew it, unless it died before your frame
   // cast in are drawn from, drawn alive. It lived all of the middle tick, or died halfway through it: then
   // the server removed it at that tick's end, before your frame's tick, and the newest sync lacks it.
   const echo = {
-    ...{ EntityID: 99, Serial: 99n, Kind: 4n /* interact.Echo */, Owner: 98, Team: 1 - you.Team },
+    ...{ EntityID: 99n, Serial: 99n, Kind: 4n /* interact.Echo */, Owner: 98n, Team: 1 - you.Team },
     ...{ X: you.X + 0.5, Y: you.Y, Radius: 0.5, Tags: 0n },
   }
   const older = first.Sync.Tick - 2n

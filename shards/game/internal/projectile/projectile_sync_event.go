@@ -18,10 +18,10 @@ func (ProjectileSync) Name() string { return "projectile_sync" }
 // Offset from its center, where each screen draws it. Your own predicted shots aren't sent to you: your
 // predictor draws them.
 type ProjectileState struct {
-	EntityID         uint32
+	EntityID         uint64
 	Serial           uint64 // its ref.Spawn serial: a client keys it by this, as a newer shot may take its ID
 	Type             string // shot type ID, for its look
-	Caster           uint32 // the Body or Echo that cast it
+	Caster           uint64 // the Body or Echo that cast it
 	Team             uint8
 	PrevX, PrevY     float64
 	X, Y             float64

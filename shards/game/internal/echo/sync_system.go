@@ -34,7 +34,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 	for e := range w.Contains[syncRow]().Iter() {
 		h := e.Get[combatcomp.Health]()
 		echoes.Add(e, netsync.Everyone, EchoState{
-			EntityID: uint32(e.ID()),
+			EntityID: uint64(e.ID()),
 			Serial:   e.Get[ref.Spawn]().Serial,
 			PlayerID: e.Get[component.Echo]().PlayerID,
 			Effects:  e.Get[effectcomp.Effects]().Shown(next),

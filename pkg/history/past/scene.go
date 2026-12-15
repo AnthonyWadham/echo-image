@@ -11,7 +11,7 @@ import (
 
 // Thing is one recorded thing in a scene.
 type Thing struct {
-	ID        uint32
+	ID        uint64
 	Serial    uint64
 	Now       Row        // its newest row: live at the scene's tick (server), or the newest sync's (predictor)
 	Predicted bool       // its owner's client predicts it
@@ -38,7 +38,7 @@ type Meet func(r Row) (rank int, ok bool)
 
 // Contact is a query's first touch with a thing, as its actor saw the thing.
 type Contact struct {
-	ID       uint32
+	ID       uint64
 	Serial   uint64
 	Row      Row     // the thing as placed, Center where it was at the touch
 	Fraction float64 // of the query's path
@@ -77,7 +77,7 @@ type placed struct {
 
 // client is a client's view as the tick began, held by the window.
 type client struct {
-	id     uint32
+	id     uint64
 	serial uint64
 	view   float64
 }
@@ -106,7 +106,7 @@ func (s *Scene) Add(t Thing, kept []Row) {
 }
 
 // AddClient adds the client playing thing id with serial, whose screen showed view as the tick began.
-func (s *Scene) AddClient(id uint32, serial uint64, view float64) {
+func (s *Scene) AddClient(id uint64, serial uint64, view float64) {
 	s.clients = append(s.clients, client{id: id, serial: serial, view: s.window.Clamp(view, s.tick)})
 }
 
@@ -136,8 +136,8 @@ func (s *Scene) Build() {
 
 // Client is the actor of the client playing thing id, judged at its view: false when id has no client,
 // or is now another thing than the one with serial.
-func (s *Scene) Client(id uint32, serial uint64, side interact.Side) (Actor, bool) {
-	i, ok := slices.BinarySearchFunc(s.clients, id, func(c client, id uint32) int { return cmp.Compare(c.id, id) })
+func (s *Scene) Client(id uint64, serial uint64, side interact.Side) (Actor, bool) {
+	i, ok := slices.BinarySearchFunc(s.clients, id, func(c client, id uint64) int { return cmp.Compare(c.id, id) })
 	if !ok || s.clients[i].serial != serial {
 		return Actor{}, false
 	}

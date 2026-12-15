@@ -32,10 +32,10 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 			predictor[serial] = p.Cause.Caster
 		}
 		shots.Add(e, netsync.Everyone, ProjectileState{
-			EntityID: uint32(e.ID()),
+			EntityID: uint64(e.ID()),
 			Serial:   serial,
 			Type:     p.Type,
-			Caster:   uint32(p.Cause.Caster),
+			Caster:   uint64(p.Cause.Caster),
 			Team:     e.Get[team.Team]().ID,
 			PrevX:    p.Prev.X,
 			PrevY:    p.Prev.Y,
@@ -56,7 +56,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		}
 		last := netsync.Last{Team: ev.Team, X: ev.End.At.X, Y: ev.End.At.Y}
 		shots.AddGone(last, netsync.Everyone, ProjectileState{
-			EntityID: uint32(ev.Shot), Serial: ev.Serial, Type: ev.Type, Caster: uint32(ev.Cause.Caster),
+			EntityID: uint64(ev.Shot), Serial: ev.Serial, Type: ev.Type, Caster: uint64(ev.Cause.Caster),
 			Team: ev.Team, PrevX: ev.Prev.X, PrevY: ev.Prev.Y, X: ev.End.At.X, Y: ev.End.At.Y,
 			Radius: ev.Radius, Until: ev.End.Until, Ended: true,
 			OnTarget: hit.OnTarget(), TargetSerial: hit.Serial, OffsetX: hit.Offset.X, OffsetY: hit.Offset.Y,

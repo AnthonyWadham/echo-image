@@ -47,12 +47,12 @@ func (s *SceneSystem) Run(w *cardinal.World) {
 		}
 
 		s.kept = tr.AppendRows(s.kept[:0], tick)
-		s.Scene.Add(past.Thing{ID: uint32(e.ID()), Serial: e.Get[ref.Spawn]().Serial, Now: now,
+		s.Scene.Add(past.Thing{ID: uint64(e.ID()), Serial: e.Get[ref.Spawn]().Serial, Now: now,
 			Predicted: tr.Predicted, From: from, To: now.Center}, s.kept)
 	}
 
 	for e, view := range s.Game.Views(w, tick) {
-		s.Scene.AddClient(uint32(e.ID()), e.Get[ref.Spawn]().Serial, view)
+		s.Scene.AddClient(uint64(e.ID()), e.Get[ref.Spawn]().Serial, view)
 	}
 
 	s.Scene.Build()

@@ -33,7 +33,7 @@ export class LocalPlayer {
   /** body_sync events received. */
   received = 0
   /** Your Body's EntityID, from the newest body_sync; undefined before one, since 0 is a Body too. */
-  you: number | undefined
+  you: bigint | undefined
   /** Your team, from the newest body_sync. */
   team: number | undefined
   /** The live map, from the newest body_sync of your sim. */

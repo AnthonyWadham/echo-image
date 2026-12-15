@@ -29,7 +29,7 @@ func (Owner) Name() string { return "owner" }
 
 // SideOf returns who e acts for, for interact rules. e must have an Owner and a Team.
 func SideOf(e cardinal.Entity) interact.Side {
-	return interact.Side{Owner: uint32(e.Get[Owner]().Entity), Team: e.Get[Team]().ID}
+	return interact.Side{Owner: uint64(e.Get[Owner]().Entity), Team: e.Get[Team]().ID}
 }
 
 // RegisterTypes registers Team and Owner with the world.

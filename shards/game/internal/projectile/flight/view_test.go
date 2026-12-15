@@ -24,7 +24,7 @@ func TestFlyMeetsEachTargetAsTheTickShowsIt(t *testing.T) {
 		remaining float64
 		wall      bool // across the path, 0.35 along
 		things    []thing
-		hit       uint32 // the thing it ends on, 10 + its index, or 0 for none or the wall
+		hit       uint64 // the thing it ends on, 10 + its index, or 0 for none or the wall
 	}{
 		{"on the path, off it now", 20, false, []thing{still(interact.Echo, enemy, onPath(0.5, 0), onPath(0.5, 3))}, 10},
 		{"on the path, 40 units off it now (a blink)", 20, false,
@@ -193,7 +193,7 @@ func sceneOf(back bool, things ...thing) *past.Scene {
 		row := func(tick uint64, at box2d.Vec2) past.Row {
 			return past.Row{Tick: tick, Kind: uint64(th.kind), Side: th.side, Center: at, Radius: 0.5, Until: 1}
 		}
-		scene.Add(past.Thing{ID: uint32(10 + i), Serial: uint64(10 + i), Now: row(judged+3, th.now), From: th.now,
+		scene.Add(past.Thing{ID: uint64(10 + i), Serial: uint64(10 + i), Now: row(judged+3, th.now), From: th.now,
 			To: th.now}, []past.Row{row(judged, th.from), row(judged+1, th.to)})
 	}
 	scene.Build()

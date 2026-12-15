@@ -37,7 +37,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		}
 
 		targets.Add(e, netsync.Everyone, TargetState{
-			EntityID: uint32(e.ID()), Serial: e.Get[ref.Spawn]().Serial, Kind: r.Kind, Owner: r.Side.Owner,
+			EntityID: uint64(e.ID()), Serial: e.Get[ref.Spawn]().Serial, Kind: r.Kind, Owner: r.Side.Owner,
 			Team: r.Side.Team, X: r.Center.X, Y: r.Center.Y, Radius: r.Radius, Tags: r.Tags, Until: r.Until,
 		})
 	}

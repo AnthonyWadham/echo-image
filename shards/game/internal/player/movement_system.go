@@ -46,7 +46,7 @@ func (s *MovementSystem) Run(w *cardinal.World) {
 			Speed:  body.Get[component.MoveSpeed]().Value,
 		}, body.Get[effectcomp.Effects]().Status(tick), physics.SecondsPerTick)
 		if stuck {
-			w.Logger().Error().Uint32("body", uint32(body.ID())).Float64("x", pose.Position.X).
+			w.Logger().Error().Uint64("body", uint64(body.ID())).Float64("x", pose.Position.X).
 				Float64("y", pose.Position.Y).Msg("a Body inside a wall found nowhere to land")
 		}
 		pose.Position = physics2d.Vec2(center)

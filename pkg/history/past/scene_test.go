@@ -20,7 +20,7 @@ const (
 var sceneWindow = past.Window{InterpolationSeconds: 0.1, QueueSeconds: 0.05, PingSeconds: 0.1}
 
 // still is a thing that stays at at, from tick 0 to now.
-func still(id uint32, side interact.Side, at box2d.Vec2, now uint64) (past.Thing, []past.Row) {
+func still(id uint64, side interact.Side, at box2d.Vec2, now uint64) (past.Thing, []past.Row) {
 	row := past.Row{Kind: ghost, Side: side, Center: at, Radius: 0.5, Until: 1}
 
 	var kept []past.Row
@@ -37,7 +37,7 @@ func still(id uint32, side interact.Side, at box2d.Vec2, now uint64) (past.Thing
 
 // crossing is a thing that moves from from at view's tick to to the tick after: as a client judged at
 // view (a whole tick) draws its tick.
-func crossing(id uint32, from, to box2d.Vec2, view uint64) (past.Thing, []past.Row) {
+func crossing(id uint64, from, to box2d.Vec2, view uint64) (past.Thing, []past.Row) {
 	row := past.Row{Kind: ghost, Side: interact.Side{Owner: 9, Team: 2}, Radius: 0.5, Until: 1}
 	a, b := row, row
 	a.Tick, a.Center, b.Tick, b.Center = view, from, view+1, to
@@ -69,7 +69,7 @@ func TestSceneJudgesEachActorAtItsView(t *testing.T) {
 	side := interact.Side{Owner: 1, Team: 1}
 	for _, c := range []struct {
 		name   string
-		id     uint32
+		id     uint64
 		serial uint64
 		view   float64
 		ok     bool
@@ -139,9 +139,9 @@ func TestSceneCastSortsContacts(t *testing.T) {
 		s.Reset(10)
 
 		things := []struct {
-			id    uint32
+			id    uint64
 			x     float64
-			owner uint32
+			owner uint64
 		}{{5, 0, 1}, {4, 0, 1}, {3, 0, 0}, {9, -1, 2}, {8, -2, 7}}
 		if back {
 			slices.Reverse(things)
@@ -153,12 +153,12 @@ func TestSceneCastSortsContacts(t *testing.T) {
 
 		s.Build()
 
-		var ids []uint32
+		var ids []uint64
 		for _, c := range s.Cast(past.Actor{Side: interact.Side{Owner: 1, Team: 1}, View: 8}, q, rank, nil) {
 			ids = append(ids, c.ID)
 		}
 
-		if want := []uint32{9, 3, 4, 5}; !slices.Equal(ids, want) {
+		if want := []uint64{9, 3, 4, 5}; !slices.Equal(ids, want) {
 			t.Errorf("added last first %v: contacts %v, want %v", back, ids, want)
 		}
 	}
@@ -196,14 +196,14 @@ func TestSceneCastNests(t *testing.T) {
 	s.Reset(10)
 
 	for _, x := range []float64{-2, 0, 2, 4} {
-		s.Add(still(uint32(x+10), interact.Side{Owner: 9, Team: 2}, box2d.Vec2{X: x}, 10))
+		s.Add(still(uint64(x+10), interact.Side{Owner: 9, Team: 2}, box2d.Vec2{X: x}, 10))
 	}
 
 	s.Build()
 
 	a := past.Actor{Side: interact.Side{Owner: 1, Team: 1}, View: 8}
-	ids := func(cs []past.Contact) []uint32 {
-		var ids []uint32
+	ids := func(cs []past.Contact) []uint64 {
+		var ids []uint64
 		for _, c := range cs {
 			ids = append(ids, c.ID)
 		}
@@ -211,7 +211,7 @@ func TestSceneCastNests(t *testing.T) {
 		return ids
 	}
 
-	var inner []uint32
+	var inner []uint64
 
 	meet := func(past.Row) (int, bool) {
 		if inner == nil { // e.g. a rule that asks what is near the thing
@@ -225,8 +225,8 @@ func TestSceneCastNests(t *testing.T) {
 	q := circle(box2d.Vec2{X: -3})
 
 	q.End = box2d.Vec2{X: 5}
-	if outer := ids(s.Cast(a, q, meet, nil)); !slices.Equal(outer, []uint32{8, 10, 12, 14}) ||
-		!slices.Equal(inner, []uint32{12, 14}) {
+	if outer := ids(s.Cast(a, q, meet, nil)); !slices.Equal(outer, []uint64{8, 10, 12, 14}) ||
+		!slices.Equal(inner, []uint64{12, 14}) {
 		t.Errorf("contacts %v, and %v from a cast in its meet; want 8 10 12 14, and 12 14", outer, inner)
 	}
 
@@ -258,7 +258,7 @@ func TestSceneCastCoversPartOfTheTick(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		at   box2d.Vec2
-		id   uint32
+		id   uint64
 		x, f float64 // where the thing was at the touch, and when, of the query's path
 	}{
 		{"crossed before", box2d.Vec2{}, 0, 0, 0},
@@ -280,18 +280,18 @@ func TestSceneCastCoversPartOfTheTick(t *testing.T) {
 	// 0.75 late is, at y 5; at 0.5 early is at x 1, late at x -1, and dead is gone.
 	for _, c := range []struct {
 		at   float64
-		ids  []uint32
+		ids  []uint64
 		y, x float64 // the first contact's y along the line, and its thing's x
 	}{
-		{0.25, []uint32{1, 3}, -0.6, 0},
-		{0.75, []uint32{2}, 4.4, 0},
+		{0.25, []uint64{1, 3}, -0.6, 0},
+		{0.75, []uint64{2}, 4.4, 0},
 		{0.5, nil, 0, 0},
 	} {
 		q := circle(box2d.Vec2{Y: -3})
 		q.End, q.From, q.To = box2d.Vec2{Y: 7}, c.at, c.at
 		got := s.Cast(a, q, meetAll, nil)
 
-		var ids []uint32
+		var ids []uint64
 		for _, g := range got {
 			ids = append(ids, g.ID)
 		}
@@ -333,7 +333,7 @@ func BenchmarkSceneBuild(b *testing.B) {
 	var things []entry
 
 	for i := range 24 {
-		th, kept := still(uint32(i), interact.Side{Owner: uint32(i), Team: uint8(i % 2)},
+		th, kept := still(uint64(i), interact.Side{Owner: uint64(i), Team: uint8(i % 2)},
 			box2d.Vec2{X: float64(i % 6), Y: float64(i / 6)}, 15)
 		things = append(things, entry{th, kept})
 	}
@@ -350,7 +350,7 @@ func BenchmarkSceneBuild(b *testing.B) {
 		}
 
 		for i := range 6 {
-			s.AddClient(uint32(i), uint64(i)*10, 13)
+			s.AddClient(uint64(i), uint64(i)*10, 13)
 		}
 
 		s.Build()

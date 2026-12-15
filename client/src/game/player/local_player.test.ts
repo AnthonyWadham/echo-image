@@ -57,7 +57,7 @@ const bodySync = (tick: number, ack = 0, bodies = [1]): BodySync => ({
   SimVersion: sim,
   MapID: 'open',
   You: {
-    Body: 1,
+    Body: 1n,
     Team: 0,
     X: tick,
     Y: 0,
@@ -81,7 +81,7 @@ const bodySync = (tick: number, ack = 0, bodies = [1]): BodySync => ({
     EchoPath: [],
   },
   Bodies: bodies.map((id) => ({
-    ...{ EntityID: id, Serial: BigInt(id) + 10n, PlayerID: id, Nickname: `P${id}`, Champion: 'starter', Effects: [] },
+    ...{ EntityID: BigInt(id), Serial: BigInt(id) + 10n, PlayerID: id, Nickname: `P${id}`, Champion: 'starter', Effects: [] },
     HP: 0,
     MaxHP: 0,
   })),
@@ -244,9 +244,9 @@ describe('LocalPlayer', () => {
     player.onTargetSync({ Tick: 99n, Targets: [] }) // before a body_sync says which sim
     player.onBodySync(bodySync(100, 0, [2])) // not playing yet
     expect(timelines.newestTick).toBe(99) // the screen waits for tick 100's target_sync
-    const row = { EntityID: 2, Serial: 2n, Owner: 2, Team: 1, X: 0, Y: 0, Radius: 0.5, Tags: 0n, Until: 1 }
+    const row = { EntityID: 2n, Serial: 2n, Owner: 2n, Team: 1, X: 0, Y: 0, Radius: 0.5, Tags: 0n, Until: 1 }
     const body = { ...row, Kind: BodyKind }
-    const echo = { ...row, EntityID: 3, Serial: 3n, Kind: EchoKind }
+    const echo = { ...row, EntityID: 3n, Serial: 3n, Kind: EchoKind }
     player.onTargetSync({ Tick: 100n, Targets: [echo, body] })
     expect(timelines.newestTick).toBe(100)
     expect(player.targets.newest).toEqual([echo, body])
@@ -292,7 +292,7 @@ describe('LocalPlayer', () => {
 
 /** A target row of thing id (serial id + 10) of kind at (x, 0), owned by Body owner. */
 const row = (kind: bigint, id: number, owner: number, x: number): TargetState => ({
-  ...{ EntityID: id, Serial: BigInt(id) + 10n, Kind: kind, Owner: owner, Team: 0, X: x, Y: 0 },
+  ...{ EntityID: BigInt(id), Serial: BigInt(id) + 10n, Kind: kind, Owner: BigInt(owner), Team: 0, X: x, Y: 0 },
   ...{ Radius: 0.5, Tags: 0n, Until: 1 },
 })
 
@@ -336,7 +336,7 @@ describe('Body and Echo views', () => {
   test('draws a newer Body that took your EntityID from its rows, as any other Body', () => {
     const player = scene()
     // By tick 101 your Body is gone and Body 8 (serial 18) has its EntityID; no body_sync says so yet.
-    player.onTargetSync({ Tick: 101n, Targets: [{ ...row(BodyKind, 8, 1, 8), EntityID: 1 }, row(BodyKind, 2, 2, 2)] })
+    player.onTargetSync({ Tick: 101n, Targets: [{ ...row(BodyKind, 8, 1, 8), EntityID: 1n }, row(BodyKind, 2, 2, 2)] })
     const bodies = new Group()
     newBodyViews(bodies, player).draw(100.5)
     expect(drawn(bodies)).toEqual([8, 2])

@@ -39,7 +39,7 @@ func (s *CastHookSystem) Run(w *cardinal.World) {
 		owner, side := caster.Get[team.Owner]().Entity, caster.Get[team.Team]().ID
 		pos := caster.Get[physics2d.Transform2D]().Position
 		tuning.Run(c.Ability, hooks.Cast{
-			Caster: uint32(c.Caster), Owner: uint32(owner), Team: side,
+			Caster: uint64(c.Caster), Owner: uint64(owner), Team: side,
 			Pos: hooks.Vec2{X: pos.X, Y: pos.Y}, Aim: hooks.Vec2{X: c.AimX, Y: c.AimY},
 		}, intents{w: w, cause: c.Cause, owner: owner, team: side})
 	}

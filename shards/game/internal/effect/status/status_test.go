@@ -12,7 +12,7 @@ import (
 func TestSlowsTakeStrongestHastesAdd(t *testing.T) {
 	var next uint32
 	var l []Entry
-	slow := func(bps int32, source uint32) Entry {
+	slow := func(bps int32, source uint64) Entry {
 		return Entry{Kind: "slow", Tags: interact.CC, Stat: MoveSpeed, Value: bps, Source: source}
 	}
 	l = Add(l, &next, slow(-4000, 7), PerSource, 10, 80)
@@ -47,10 +47,10 @@ func TestRefreshKeepsSerial(t *testing.T) {
 // A refresh keeps what is strongest at every tick: a weaker, longer effect never erases a stronger one,
 // and a stronger, shorter one isn't dropped. Each counts while it's the strongest of its refresh key.
 func TestRefreshKeepsTheStrongest(t *testing.T) {
-	slow := func(bps int32, source uint32) Entry {
+	slow := func(bps int32, source uint64) Entry {
 		return Entry{Kind: "slow", Tags: interact.CC, Stat: MoveSpeed, Value: bps, Source: source}
 	}
-	haste := func(bps int32, source uint32) Entry {
+	haste := func(bps int32, source uint64) Entry {
 		return Entry{Kind: "haste", Stat: MoveSpeed, Value: bps, Source: source}
 	}
 	type add struct {
@@ -90,7 +90,7 @@ func TestRefreshKeepsTheStrongest(t *testing.T) {
 // A short stun never cuts a long one short, whatever order they land in.
 func TestRefreshKeepsWhicheverEndsLater(t *testing.T) {
 	type add struct {
-		source      uint32
+		source      uint64
 		tick, ticks uint64
 	}
 	for _, adds := range [][]add{
@@ -174,7 +174,7 @@ func TestSameTickUnstoppableBlocksStun(t *testing.T) {
 // A same-tick root ends a dash whichever source ID is lower, though nothing can block the root.
 func TestSameTickRootEndsDashFromAnySource(t *testing.T) {
 	tu := kinds(t)
-	for _, src := range [][2]uint32{{2, 9}, {9, 2}} {
+	for _, src := range [][2]uint64{{2, 9}, {9, 2}} {
 		next := uint32(0)
 		intents := []Intent{{Target: 1, Kind: "dash", Ticks: 10, VelX: 20, Source: src[0]}, {Target: 1, Kind: "root", Ticks: 10, Source: src[1]}}
 		slices.SortFunc(intents, tu.Compare)

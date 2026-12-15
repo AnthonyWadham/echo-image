@@ -219,7 +219,7 @@
     {
      "file": "pkg/history/sync_system.go",
      "old": "Kind: r.Kind, Owner: r.Side.Owner,",
-     "new": "Kind: r.Kind, Owner: uint32(e.ID()),"
+     "new": "Kind: r.Kind, Owner: uint64(e.ID()),"
     }
    ]
   },
@@ -844,7 +844,7 @@
    "edits": [
     {
      "file": "client/src/game/player/predictor.ts",
-     "old": "Kind: String(t.Kind), ",
+     "old": "          Kind: String(t.Kind),\n",
      "new": ""
     }
    ]
@@ -1758,8 +1758,8 @@
    "edits": [
     {
      "file": "client/src/game/player/predictor.ts",
-     "old": "({ ...t, Serial: String(t.Serial), Kind:",
-     "new": "({ ...t, Kind:"
+     "old": "          Serial: String(t.Serial),\n",
+     "new": ""
     }
    ]
   },
@@ -3096,8 +3096,8 @@
    "edits": [
     {
      "file": "client/src/game/player/predictor.ts",
-     "old": "      Body,\n      Team,\n",
-     "new": "      Body,\n      Team: 1 - Team,\n"
+     "old": "      Body: String(Body),\n      Team,\n",
+     "new": "      Body: String(Body),\n      Team: 1 - Team,\n"
     }
    ]
   },
@@ -5349,6 +5349,54 @@
      "file": "shards/game/internal/player/spawn_system.go",
      "old": "\tb.Set(component.MoveSpeed{Value: def.MoveSpeed})\n",
      "new": "\tb.Set(component.MoveSpeed{Value: def.MoveSpeed})\n\tb.Set(combatcomp.Health{HP: def.MaxHP, MaxHP: def.MaxHP})\n"
+    }
+   ]
+  },
+  {
+   "id": "WM-I1",
+   "breaks": "your Body's ID goes to the predictor as a bigint, not a decimal string",
+   "check": "ts",
+   "edits": [
+    {
+     "file": "client/src/game/player/predictor.ts",
+     "old": "      Body: String(Body),\n",
+     "new": "      Body,\n"
+    }
+   ]
+  },
+  {
+   "id": "WM-I2",
+   "breaks": "a sight's entity ID goes to the predictor as a bigint",
+   "check": "ts",
+   "edits": [
+    {
+     "file": "client/src/game/player/predictor.ts",
+     "old": "          EntityID: String(t.EntityID),\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "WM-I3",
+   "breaks": "a sight's owner goes to the predictor as a bigint",
+   "check": "ts",
+   "edits": [
+    {
+     "file": "client/src/game/player/predictor.ts",
+     "old": "          Owner: String(t.Owner),\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "WM-I4",
+   "breaks": "an effect's source goes to the predictor as a bigint",
+   "check": "ts",
+   "edits": [
+    {
+     "file": "client/src/game/player/predictor.ts",
+     "old": "        Source: String(e.Source),\n",
+     "new": ""
     }
    ]
   }

@@ -16,7 +16,7 @@ import (
 )
 
 // readyTick returns when body's kit slot 0 is ready, as viewer sees it.
-func readyTick(t *testing.T, w *cardinal.TestWorld, viewer string, body uint32) (uint64, bool) {
+func readyTick(t *testing.T, w *cardinal.TestWorld, viewer string, body uint64) (uint64, bool) {
 	t.Helper()
 	for _, s := range sentTo[ability.AbilitySync](t, w, viewer).Abilities.All() {
 		if s.Body == body && s.Slot == 0 {
@@ -208,8 +208,8 @@ func TestAnyCasterCastsEveryAbility(t *testing.T) {
 		Effects effectcomp.Effects
 	}
 	// sources is the source of each effect entry in the world, by holder and serial.
-	sources := func() map[[2]uint64]uint32 {
-		all := map[[2]uint64]uint32{}
+	sources := func() map[[2]uint64]uint64 {
+		all := map[[2]uint64]uint64{}
 		for e := range w.Contains[holderRow]().Iter() {
 			for x := range e.Get[effectcomp.Effects]().List.Values() {
 				all[[2]uint64{uint64(e.ID()), uint64(x.Serial)}] = x.Source
@@ -238,7 +238,7 @@ func TestAnyCasterCastsEveryAbility(t *testing.T) {
 					continue
 				}
 				sent++
-				if source != uint32(cid) {
+				if source != uint64(cid) {
 					t.Errorf("%s cast by her %s: an effect from %d, want from %d", id, caster, source, cid)
 				}
 			}

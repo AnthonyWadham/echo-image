@@ -14,7 +14,7 @@ import (
 type Sight struct {
 	Row
 
-	ID     uint32
+	ID     uint64
 	Serial uint64
 }
 
@@ -34,7 +34,7 @@ type Seen struct {
 // seenThing is one thing's rows from the kept syncs: a ring, tick t's at t % KeptRows. A slot of
 // another tick holds none of it.
 type seenThing struct {
-	id     uint32
+	id     uint64
 	serial uint64
 	last   uint64 // the newest tick a sync showed it
 	rows   ring
@@ -98,7 +98,7 @@ func (s *Seen) Forget() {
 // predicts it now. No scene when a target sync of the view's ticks isn't here: then the action meets no
 // thing, and the client can't trust what it did. The scene is reused by the next Look.
 func (s *Seen) Look(side interact.Side, view float64, tick uint64,
-	predicted func(id uint32, serial uint64) (from, to box2d.Vec2, ok bool),
+	predicted func(id uint64, serial uint64) (from, to box2d.Vec2, ok bool),
 ) (Actor, *Scene) {
 	a := Actor{Side: side, View: s.window.Clamp(view, tick), Predicted: true}
 

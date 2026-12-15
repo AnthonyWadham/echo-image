@@ -17,7 +17,7 @@ type Vec2 struct{ X, Y float64 }
 
 // Cast is one cast of an ability. Never assume the caster: it may not be a Body.
 type Cast struct {
-	Caster, Owner uint32 // the caster, and the player it acts for
+	Caster, Owner uint64 // the caster, and the player it acts for
 	Team          uint8
 	Pos, Aim      Vec2 // Aim is a unit vector, or zero for an ability that isn't aimed
 }

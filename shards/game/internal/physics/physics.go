@@ -46,7 +46,7 @@ func NewBody2D(bodyType physics2d.BodyType, shapes ...physics2d.ColliderShape) p
 
 // EntityOf returns the entity a Box2D shape belongs to. physics2d keeps it in the body's user data.
 func EntityOf(world *box2d.World, shape box2d.ShapeID) cardinal.EntityID {
-	return cardinal.EntityID(uint32(world.BodyUserData(world.ShapeBody(shape))))
+	return cardinal.EntityID(world.BodyUserData(world.ShapeBody(shape)))
 }
 
 // WorldPoint returns a shape's local offset in world space, at pose.

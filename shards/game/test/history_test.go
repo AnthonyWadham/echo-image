@@ -53,14 +53,14 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 		w.Tick()
 		bodies, echoes := bodiesFor(t, w, "alice"), sentTo[echo.EchoSync](t, w, "alice")
 		targets := sentTo[historyplugin.TargetSync](t, w, "alice")
-		sent := map[uint32]historyplugin.TargetState{}
+		sent := map[uint64]historyplugin.TargetState{}
 		for s := range targets.Targets.Values() {
 			sent[s.EntityID] = s
 		}
 		held := 0
 		for e := range w.Contains[hasHistory]().Iter() {
 			held++
-			s, ok := sent[uint32(e.ID())]
+			s, ok := sent[uint64(e.ID())]
 			if !ok {
 				t.Fatalf("tick %d: target_sync lacks recorded thing %d", targets.Tick, e.ID())
 			}
@@ -68,7 +68,7 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 			check(fmt.Sprintf("target %d", s.EntityID), e.Get[historyplugin.History](), past.Row{Tick: targets.Tick,
 				Kind: s.Kind, Side: interactplugin.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
 				Radius: s.Radius, Tags: s.Tags, Until: s.Until}, i >= keep)
-			if s.Serial != e.Get[ref.Spawn]().Serial || s.Owner != uint32(e.Get[team.Owner]().Entity) {
+			if s.Serial != e.Get[ref.Spawn]().Serial || s.Owner != uint64(e.Get[team.Owner]().Entity) {
 				t.Fatalf("target_sync sent %+v, want its serial and owner", s)
 			}
 		}

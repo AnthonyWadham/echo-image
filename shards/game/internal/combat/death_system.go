@@ -18,6 +18,6 @@ func (s *DeathSystem) Run(w *cardinal.World) {
 	for _, d := range slices.SortedFunc(w.SystemEvents[component.Died](), byTarget) {
 		// The physics plugin removes its Box2D body on the next PreUpdate reconcile.
 		w.Entity(d.Target).Destroy()
-		w.Logger().Debug().Uint32("target", uint32(d.Target)).Msg("entity died")
+		w.Logger().Debug().Uint64("target", uint64(d.Target)).Msg("entity died")
 	}
 }

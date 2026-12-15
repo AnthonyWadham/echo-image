@@ -34,7 +34,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 		state := e.Get[component.Abilities]()
 		for i, id := range kits[e.Get[playercomp.Champion]().ID] {
 			abilities.Add(e, netsync.Allies, AbilityState{
-				Body:      uint32(e.ID()),
+				Body:      uint64(e.ID()),
 				Slot:      uint32(i),
 				Ability:   id,
 				ReadyTick: state.ReadyTick(id),

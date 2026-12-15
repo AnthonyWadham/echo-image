@@ -419,7 +419,7 @@ func TestShotExpiresAtRange(t *testing.T) {
 	}
 	w.Tick() // first step
 	flyFor(w, steps-2)
-	flying := map[uint32]projectile.ProjectileState{}
+	flying := map[uint64]projectile.ProjectileState{}
 	for _, s := range shots(t, w, "bob") {
 		flying[s.EntityID] = s
 	}
@@ -646,7 +646,7 @@ func TestLaunchOrderIsFixed(t *testing.T) {
 		Dir: physics2d.Vec2{X: 1}}
 	b := projectilecomp.LaunchIntent{Shot: "bolt", Cause: abilitycomp.Cause{Caster: 2, Ability: "bolt"}, Owner: 2,
 		Team: 1, From: physics2d.Vec2{Y: 5}, Dir: physics2d.Vec2{Y: 1}}
-	teams := func(order ...projectilecomp.LaunchIntent) map[uint32]uint8 {
+	teams := func(order ...projectilecomp.LaunchIntent) map[uint64]uint8 {
 		fx := &emitter{}
 		w := cardinal.NewTestWorld(t, withEmitter(withContent(t), fx))
 		claim(t, w)
@@ -654,7 +654,7 @@ func TestLaunchOrderIsFixed(t *testing.T) {
 			send(fx, in)
 		}
 		w.Tick()
-		byID := map[uint32]uint8{}
+		byID := map[uint64]uint8{}
 		for _, s := range shots(t, w, "bob") {
 			byID[s.EntityID] = s.Team
 		}

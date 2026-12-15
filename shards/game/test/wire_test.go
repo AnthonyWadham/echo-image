@@ -160,7 +160,7 @@ type viewSync struct {
 }
 
 type viewTarget struct {
-	EntityID uint32
+	EntityID uint64
 	Serial   uint64
 	X, Y     float64
 	Until    float64
@@ -181,7 +181,7 @@ type viewSpot struct {
 // draws the syncs at past.RowTicks with past.AtView, by serial, and nothing without both syncs, as
 // the predictor places them.
 func TestViewFixture(t *testing.T) {
-	at := func(id uint32, serial uint64, x, y, until float64) viewTarget {
+	at := func(id uint64, serial uint64, x, y, until float64) viewTarget {
 		return viewTarget{EntityID: id, Serial: serial, X: x, Y: y, Until: until}
 	}
 	// 1 walks; 2 is new at tick 12; 3 dies 0.375 into tick 12; 4 dies as tick 11 begins, so it's never

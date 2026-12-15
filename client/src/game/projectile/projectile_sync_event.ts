@@ -18,10 +18,10 @@ export interface ProjectileSync {
  * you: your predictor draws them.
  */
 export interface ProjectileState {
-  EntityID: number // uint32: names it in this tick's syncs
+  EntityID: bigint // uint64: names it in this tick's syncs
   Serial: bigint // uint64: names it across ticks, as a newer shot can take its EntityID
   Type: string // shot type ID, for its look
-  Caster: number // uint32 EntityID: the Body or Echo that cast it
+  Caster: bigint // uint64 EntityID: the Body or Echo that cast it
   Team: number // uint8
   PrevX: number
   PrevY: number

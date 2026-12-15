@@ -15,10 +15,10 @@ func (TargetSync) Name() string { return "target_sync" }
 
 // TargetState is one recorded thing's row this tick (past.Row), with its entity and serial.
 type TargetState struct {
-	EntityID uint32
+	EntityID uint64
 	Serial   uint64 // its ref.Spawn serial: what tells it from a newer entity with its EntityID
 	Kind     uint64 // the game's kind bits
-	Owner    uint32 // its owner's entity: an owner owns itself
+	Owner    uint64 // its owner's entity: an owner owns itself
 	Team     uint8
 	X, Y     float64
 	Radius   float64

@@ -28,7 +28,7 @@ func (BodySync) Name() string { return "body_sync" }
 // starts from, in one event. InputAck and InputQueued count only for the client run whose
 // Input.Session matches InputSession.
 type YouState struct {
-	Body         uint32                        // your Body's EntityID
+	Body         uint64                        // your Body's EntityID
 	Team         uint8                         // your Body's row, which the predictor starts from: its team,
 	X, Y         float64                       // spot
 	Radius       float64                       // and collider radius
@@ -71,7 +71,7 @@ type ShotState struct {
 // BodyState is what a player Body's row in history.TargetSync lacks: who plays it and how it looks.
 // Its row has its team, spot, size and tags.
 type BodyState struct {
-	EntityID uint32
+	EntityID uint64
 	Serial   uint64 // its ref.Spawn serial, as its row's
 	PlayerID uint32
 	Nickname string

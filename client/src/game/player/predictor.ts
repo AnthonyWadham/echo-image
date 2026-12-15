@@ -119,7 +119,7 @@ export async function loadPredictor(wasm?: BufferSource, content?: Record<string
     return {
       Tick: String(sync.Tick),
       Map: sync.MapID,
-      Body,
+      Body: String(Body),
       Team,
       X,
       Y,
@@ -129,6 +129,7 @@ export async function loadPredictor(wasm?: BufferSource, content?: Record<string
       Cooldowns: Cooldowns.map((c) => ({ ...c, ReadyTick: String(c.ReadyTick) })),
       Effects: Effects.map((e) => ({
         ...e,
+        Source: String(e.Source),
         Tags: String(e.Tags),
         Pass: String(e.Pass),
         Start: String(e.Start),
@@ -149,7 +150,14 @@ export async function loadPredictor(wasm?: BufferSource, content?: Record<string
     seeTargets: (sync) =>
       exports.seeTargets({
         Tick: String(sync.Tick),
-        Targets: sync.Targets.map((t) => ({ ...t, Serial: String(t.Serial), Kind: String(t.Kind), Tags: String(t.Tags) })),
+        Targets: sync.Targets.map((t) => ({
+          ...t,
+          EntityID: String(t.EntityID),
+          Serial: String(t.Serial),
+          Kind: String(t.Kind),
+          Owner: String(t.Owner),
+          Tags: String(t.Tags),
+        })),
       }),
     forget: () => exports.forget(),
     peek: (moveX, moveY) => exports.peek(moveX, moveY),

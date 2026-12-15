@@ -29,8 +29,8 @@ func (s *EliminationSystem) Run(w *cardinal.World) {
 			continue
 		}
 		queue.Send(w, effectcomp.EffectIntent{
-			Target: uint32(e.Get[team.Owner]().Entity), Kind: s.Tuning.DeathEffect, Ticks: status.Forever,
-			Source: uint32(d.Target),
+			Target: uint64(e.Get[team.Owner]().Entity), Kind: s.Tuning.DeathEffect, Ticks: status.Forever,
+			Source: uint64(d.Target),
 		})
 	}
 }

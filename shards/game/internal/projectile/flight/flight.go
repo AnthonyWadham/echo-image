@@ -37,7 +37,7 @@ func Launch(def Shot, from, dir box2d.Vec2) Flight {
 // it. It is zero when the shot flew its range.
 type Hit struct {
 	Kind   interact.Kind
-	Target uint32
+	Target uint64
 	Serial uint64
 	Offset box2d.Vec2
 	Meet   Meet
@@ -60,7 +60,7 @@ type hit struct {
 	fraction float64
 	rule     int // the index of the rule that met it
 	kind     interact.Kind
-	target   uint32
+	target   uint64
 	serial   uint64
 	center   box2d.Vec2 // a target's, when the cast met it
 	meet     Meet

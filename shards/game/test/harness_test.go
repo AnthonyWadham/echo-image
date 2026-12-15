@@ -378,7 +378,7 @@ func rowOf(t *testing.T, w *cardinal.TestWorld, viewer string, serial uint64) hi
 // echoSeen is an Echo as a viewer's syncs show it: what its row lacks, and its row.
 type echoSeen struct {
 	echo.EchoState
-	Owner  uint32
+	Owner  uint64
 	Team   uint8
 	X, Y   float64
 	Radius float64

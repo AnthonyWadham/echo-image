@@ -38,7 +38,7 @@ func TestHealthStaysBetweenZeroAndMaxHP(t *testing.T) {
 	send(fx, combatcomp.HealIntent{Target: cardinal.EntityID(mine.EntityID), Amount: -mine.MaxHP}) // a bad heal
 	w.Tick()
 	// Sent once more, at HP 0, alive until the hit that took it there landed: no hit took hers.
-	want := map[uint32]float64{e.EntityID: 0.5, mine.EntityID: 1}
+	want := map[uint64]float64{e.EntityID: 0.5, mine.EntityID: 1}
 	for other := range sentTo[echo.EchoSync](t, w, "alice").Echoes.Values() {
 		if until, ok := want[other.EntityID]; ok {
 			if row := rowOf(t, w, "alice", other.Serial); other.HP != 0 || row.Until != until {

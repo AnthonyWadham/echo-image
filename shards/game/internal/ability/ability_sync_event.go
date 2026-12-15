@@ -14,7 +14,7 @@ func (AbilitySync) Name() string { return "ability_sync" }
 
 // AbilityState is one ability in an allied Body's kit. It can be cast from ReadyTick on.
 type AbilityState struct {
-	Body      uint32 // the Body's EntityID
+	Body      uint64 // the Body's EntityID
 	Slot      uint32 // input button Slot casts it
 	Ability   string // ability ID
 	ReadyTick uint64

@@ -36,7 +36,7 @@ func (r *Relation) UnmarshalJSON(b []byte) error { return Flags(b, "relation", r
 
 // Side is who a thing acts for: its owner and team. The map has no side, so it is Neutral.
 type Side struct {
-	Owner uint32
+	Owner uint64
 	Team  uint8
 }
 

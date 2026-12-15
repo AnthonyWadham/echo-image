@@ -26,7 +26,7 @@ func TestFlyEndsWhereAndWhenTheSweepSays(t *testing.T) {
 		echo      float64 // the Echo's center on the path, 0 for none
 		remaining float64
 		at, until float64 // where its center ends, and when
-		hit       uint32
+		hit       uint64
 	}{
 		{"a hit", 0.85, 20, 0.2, 0.2 / 0.75, 10},
 		{"a hit in a last tick cut short", 0.85, 0.3, 0.2, 0.2 / 0.75, 10},

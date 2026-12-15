@@ -70,7 +70,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 			h = e.Get[combatcomp.Health]()
 		}
 		bodies.Add(e, netsync.Everyone, BodyState{
-			EntityID: uint32(e.ID()),
+			EntityID: uint64(e.ID()),
 			Serial:   e.Get[ref.Spawn]().Serial,
 			PlayerID: p.ID,
 			Nickname: p.Nickname,
@@ -136,7 +136,7 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 func you(e cardinal.Entity, shots []ShotState) YouState {
 	q, pos := e.Get[component.InputQueue](), e.Get[physics2d.Transform2D]().Position
 	y := YouState{
-		Body: uint32(e.ID()), Team: e.Get[team.Team]().ID, X: pos.X, Y: pos.Y, Radius: radius(e),
+		Body: uint64(e.ID()), Team: e.Get[team.Team]().ID, X: pos.X, Y: pos.Y, Radius: radius(e),
 		Shots:        cardinal.SliceOf(shots...),
 		InputSession: q.Session, InputAck: q.Ack(), InputQueued: uint32(q.Pending.Len()), InputHealth: q.Health,
 		MoveSpeed: e.Get[component.MoveSpeed]().Value, Champion: e.Get[component.Champion]().ID,

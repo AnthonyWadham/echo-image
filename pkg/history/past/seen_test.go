@@ -47,7 +47,7 @@ func TestSeenLooksAsTheServerJudges(t *testing.T) {
 	// As old as the kept rows allow, and no older: it would take the ring slot of a sync the view needs.
 	seen.See(now-1-keep, []past.Sight{enemy})
 
-	predicted := func(_ uint32, serial uint64) (box2d.Vec2, box2d.Vec2, bool) {
+	predicted := func(_ uint64, serial uint64) (box2d.Vec2, box2d.Vec2, bool) {
 		if serial == mine.Serial {
 			return box2d.Vec2{Y: -5}, box2d.Vec2{Y: -5}, true
 		}

@@ -58,7 +58,7 @@ func add(w *cardinal.World, e cardinal.Entity, tuning EffectTuning, intents []co
 	for _, in := range intents {
 		var ok bool
 		if list, ok = tuning.Apply(list, &fx.Next, status.Intent(in), tick); !ok {
-			w.Logger().Error().Str("kind", in.Kind).Uint32("target", in.Target).
+			w.Logger().Error().Str("kind", in.Kind).Uint64("target", in.Target).
 				Msg("dropped an effect of unknown kind")
 		}
 	}

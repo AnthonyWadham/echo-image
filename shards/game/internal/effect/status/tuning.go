@@ -28,12 +28,12 @@ type KindDef struct {
 // Intent asks for an effect of kind Kind on Target, from the tick it is applied at, for Ticks ticks.
 // The kind's tags, passes, stat and stacking come from Tuning; the numbers come from here.
 type Intent struct {
-	Target     uint32
+	Target     uint64
 	Kind       string // a key of Tuning.Kinds
 	Ticks      uint64
 	Value      int32   // the kind's stat, in basis points
 	VelX, VelY float64 // forced velocity, units per second
-	Source     uint32
+	Source     uint64
 }
 
 // JSONFile is the path within the content embed.FS.

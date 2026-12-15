@@ -12,7 +12,7 @@ export interface AbilitySync {
 
 /** ability.AbilityState */
 export interface AbilityState {
-  Body: number // uint32 EntityID
+  Body: bigint // uint64 EntityID
   Slot: number // uint32
   Ability: string
   ReadyTick: bigint // uint64

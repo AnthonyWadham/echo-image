@@ -156,11 +156,11 @@ func sights(list js.Value) []past.Sight {
 	for i := range list.Length() {
 		v := list.Index(i)
 		out = append(out, past.Sight{
-			ID:     uint32(v.Get("EntityID").Int()),
+			ID:     uint64Of(v.Get("EntityID")),
 			Serial: uint64Of(v.Get("Serial")),
 			Row: past.Row{
 				Kind:   uint64Of(v.Get("Kind")),
-				Side:   interactplugin.Side{Owner: uint32(v.Get("Owner").Int()), Team: uint8(v.Get("Team").Int())},
+				Side:   interactplugin.Side{Owner: uint64Of(v.Get("Owner")), Team: uint8(v.Get("Team").Int())},
 				Center: box2d.Vec2{X: v.Get("X").Float(), Y: v.Get("Y").Float()},
 				Radius: v.Get("Radius").Float(),
 				Tags:   uint64Of(v.Get("Tags")),
@@ -177,7 +177,7 @@ func state(v js.Value) predict.State {
 	s := predict.State{
 		Tick:        uint64Of(v.Get("Tick")),
 		Map:         v.Get("Map").String(),
-		Body:        uint32(v.Get("Body").Int()),
+		Body:        uint64Of(v.Get("Body")),
 		Team:        uint8(v.Get("Team").Int()),
 		Center:      box2d.Vec2{X: v.Get("X").Float(), Y: v.Get("Y").Float()},
 		Radius:      v.Get("Radius").Float(),
@@ -210,7 +210,7 @@ func state(v js.Value) predict.State {
 			Value:    int32(e.Get("Value").Int()),
 			VelX:     e.Get("VelX").Float(),
 			VelY:     e.Get("VelY").Float(),
-			Source:   uint32(e.Get("Source").Int()),
+			Source:   uint64Of(e.Get("Source")),
 			Start:    uint64Of(e.Get("Start")),
 			End:      uint64Of(e.Get("End")),
 			Serial:   uint32(e.Get("Serial").Int()),
