@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"echo_image/pkg/history/past"
 	"echo_image/shards/game/content"
+	"echo_image/shards/game/internal/player"
 	"echo_image/shards/game/shard"
 	"encoding/json"
 	"os"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
+	"github.com/argus-labs/world-engine/world/replica"
 	"github.com/argus-labs/world-engine/world/wire"
 )
 
@@ -37,6 +40,75 @@ func TestEveryGameTypeHasAGeneratedCodec(t *testing.T) {
 		if game && e.Kind != world.KindSignal && !generated[e.Type] {
 			t.Errorf("%s has no generated codec: declare it in shard/types.go, then run `go tool world gen`", e.Name)
 		}
+	}
+}
+
+// A client gets echo's syncs and none of World's physics rows. World's physics module makes Transform2D
+// and Velocity2D Public, so under any other Interest every client gets every Body's, Echo's and shot's
+// pose each tick. worldtest runs no Interest, so this drives World's frame builder on the shard.
+func TestClientsGetNoPhysicsRows(t *testing.T) {
+	opts, mods := configOf(t, withContent(t))
+	sim, err := world.NewWithOptions(opts, mods...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := shard.WireCatalog(sim.Schema())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := replica.NewBuilder(sim, catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clients := map[replica.SessionID]*replica.Mirror{}
+	connect := func(id world.Identity, interest replica.Interest) *replica.Mirror {
+		t.Helper()
+		session, err := b.Connect(id, interest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts, err := b.Baseline(session)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := replica.NewMirror(catalog)
+		for _, part := range parts {
+			if err := m.Apply(part); err != nil {
+				t.Fatal(err)
+			}
+		}
+		clients[session] = m
+		return m
+	}
+	alice := world.PlayerIdentity("alice")
+	hers := connect(alice, shard.Interest(sim))
+	everything := connect(world.PlayerIdentity("spectator"), replica.Everything{})
+
+	for seq := uint32(1); seq <= 3; seq++ {
+		f := frame(seq, 1, 0)
+		f.ViewTick = float64(sim.View().Tick()+1) - drawLag
+		res, err := sim.Tick(world.Input{Sender: alice, Seq: uint64(seq), Body: inputOf(1, f)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		frames, err := b.Build(res)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sent := range frames {
+			if err := clients[sent.Session].Apply(sent.AppendTo(nil)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n := replica.Len[physics2d.Transform2D](hers) + replica.Len[physics2d.Velocity2D](hers); n != 0 {
+			t.Fatalf("tick %d: alice's client holds %d physics rows", res.Tick, n)
+		}
+		if syncs := replica.EventsOf[player.BodySync](hers); len(syncs) != 1 || syncs[0].To != alice {
+			t.Fatalf("tick %d: alice's client got %d body_syncs, want 1 to her", res.Tick, len(syncs))
+		}
+	}
+	if replica.Len[physics2d.Transform2D](everything) == 0 {
+		t.Fatal("a session that sees every entity holds no Transform2D rows, so this test checks nothing")
 	}
 }
 

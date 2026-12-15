@@ -8,10 +8,11 @@ paths:
 ```
 shards/game/
   main.go                       loads the catalog, checks world.toml's tick_rate and runs
-                                  world.Main(shard.Definition(...)), nothing else
+                                  world.Main(shard.Definition(...)) with shard.Interest, nothing else
   shard/     package shard       the manifest: Modules and Stages, which tests boot as main does
     shard.go                    the module list ONLY, in schedule order
     catalog.go                  every content file, loaded at boot, and the IDs across files checked
+    interest.go                 Interest: the entities a session's Public rows cover (none; netsync.md)
     types.go                    every feature's types, one module each, named after the feature
     wire.gen.go, shard.proto,   written by `go tool world gen` from shard.go and types.go: Definition,
     world.lock                    every wire codec, and the pinned schema; committed, never edited

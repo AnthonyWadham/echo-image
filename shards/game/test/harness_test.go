@@ -76,9 +76,20 @@ func withContent(t testing.TB, patches ...map[string]string) setup {
 // withFiles is the shard with files in place of the shipped content.
 func withFiles(files fs.FS) setup { return setup{files: files, meters: noop.NewMeterProvider()} }
 
-// newWorld boots s's shard as main does, at this build's tick rate and in its stages, in a harness that
-// checks every tick against a second copy.
+// newWorld boots s's shard as main does, in a harness that checks every tick against a second copy.
 func newWorld(t testing.TB, s setup) *worldtest.Harness {
+	t.Helper()
+	opts, mods := configOf(t, s)
+	w := worldtest.NewWithOptions(t, opts, mods...)
+	if s.fx != nil {
+		s.fx.w = w
+	}
+	return w
+}
+
+// configOf is s's shard as main boots it, at this build's tick rate and in its stages, plus fx's system
+// when s has one.
+func configOf(t testing.TB, s setup) (world.Options, []world.ModuleDef) {
 	t.Helper()
 	c, err := shard.LoadCatalog(s.files)
 	if err != nil {
@@ -92,11 +103,7 @@ func newWorld(t testing.TB, s setup) *worldtest.Harness {
 	if s.fx != nil {
 		mods = append(mods, world.Module("fx", world.Stage(shard.Move, world.System(castSystem{Plan: s.fx}))))
 	}
-	w := worldtest.NewWithOptions(t, opts, mods...)
-	if s.fx != nil {
-		s.fx.w = w
-	}
-	return w
+	return opts, mods
 }
 
 // onOpen has world tests play the open map, so a new shipped map moves none of them.
