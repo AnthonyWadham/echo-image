@@ -1,29 +1,27 @@
 /// <reference types="vitest/config" />
-import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
-// The SDK is the go-ecs checkout beside this repo (unpinned) until a release has the MessagePack fix.
-// Keep in step with tsconfig.json.
-const sdkDir = fileURLToPath(new URL('../../go-ecs/pkg/sdk-ts', import.meta.url))
+// The shard's player address: world dev's --listen, which reads WORLD_LISTEN too.
+const listen = process.env.WORLD_LISTEN ?? '127.0.0.1:5000'
+const shard = `http://${listen.startsWith(':') ? `127.0.0.1${listen}` : listen}`
 
-export default defineConfig(({ mode }) => ({
-  resolve: {
-    alias: { '@argus-labs/sdk': `${sdkDir}/src/index.ts` },
-  },
-  // The SDK reads process.env.NODE_ENV, which only Node defines.
-  define: {
-    'process.env.NODE_ENV': JSON.stringify(mode === 'production' ? 'production' : 'development'),
-  },
+export default defineConfig({
   server: {
-    fs: { allow: ['.', sdkDir] },
-    // world start's edge has no CORS, so the browser reaches it through this proxy.
+    // The SDK opens its session on the page's origin, so Vite passes it to the shard.
     proxy: {
-      '/world': {
-        target: 'http://127.0.0.1:8080',
-        rewrite: (path) => path.replace(/^\/world/, ''),
+      '/worldengine.world.v2.SessionService/': {
+        target: shard,
+        configure(proxy) {
+          // A Subscribe the shard cut must end the browser's response too, or fetch waits and the
+          // SDK never reconnects (world-engine's examples/tools/proxy.ts).
+          proxy.on('proxyRes', (upstream, _, downstream) => {
+            upstream.on('aborted', () => downstream.destroy())
+            downstream.on('close', () => upstream.destroy())
+          })
+        },
       },
     },
   },
   // Builds the predictor from the current Go code, so its tests never run a stale one.
   test: { globalSetup: ['scripts/predictor.mjs'] },
-}))
+})

@@ -20,16 +20,15 @@ Update the matching file when we make a new decision.
 > `vet` and `schedule`.
 
 - **From the repo root, with moon:** `moon run client:dev` (serve the client), `client:test`,
-  `client:build`, `client:typecheck`, `echo:check` (`scripts/check.sh`), `echo:check-go`,
-  `echo:mutate -- <ids>`. `moon tasks` lists them.
+  `client:build`, `client:typecheck`, `client:world-sdk`, `echo:check` (`scripts/check.sh`),
+  `echo:check-go`, `echo:mutate -- <ids>`. `moon tasks` lists them.
 - **Plain local build/vet/test:** `go build ./...` / `go vet ./shards/... ./pkg/...` / `go test ./...`.
   Run the tests at 60 Hz too: `go test -tags rate60 ./...`, and in `client/`
   `GOFLAGS=-tags=rate60 bun run test` (see tick-rate independence). `scripts/check.sh` runs every
   check at both rates (gofmt, vet, wasm vet, Go and client tests); `git config core.hooksPath
   .githooks` makes each push run it first (on the working tree, not the pushed commits). CI
-  (`.github/workflows/check.yml`) runs its Go half, `scripts/check.sh go`, on amd64 and arm64 for
-  every push and pull request. The client half joins with phase 3 of
-  [`docs/research/world-migration.md`](docs/research/world-migration.md), World's TypeScript SDK.
+  (`.github/workflows/check.yml`) runs it on amd64 and arm64 for every push and pull request;
+  `scripts/check.sh go` runs only the Go half.
   The world tests in `shards/game/test` run real ticks of `shard.Definition` in `worldtest`, which
   runs every tick on a second world that must agree, so a missing declaration or a nondeterministic
   system fails there; they also pin the client-sync, prediction, ability, shot, Echo, area, damage
@@ -44,11 +43,13 @@ Update the matching file when we make a new decision.
   `harness_test.go`. Never a topical one-off file or a second harness. Unit and fuzz tests sit beside the code they test.
 - **world-engine is pinned** in `go.mod`: that line is the version, so no doc repeats it. To move it:
   `go get github.com/argus-labs/world-engine@<commit or tag>`, in a commit of its own that says why.
-  No `vendor/`: the shard's Docker build downloads modules itself.
+  No `vendor/`: the shard's Docker build downloads modules itself. The client's World SDK is packed
+  from the pinned version into `client/sdk/` (`moon run client:world-sdk`, in the same commit);
+  `scripts/check.sh` fails while it holds another.
 - `world.toml` declares the shards.
 - **World's generated code is committed.** `go tool world gen` writes `shards/game/shard/world.lock`
   (the pinned schema), `wire.gen.go` (`Definition` and the protobuf codecs) and `shard.proto` from the
-  modules. Rerun it after changing a state or message type, and commit the output; pass `--rename` for
+  modules, and the client's `client/src/generated/shard.gen.ts` (`connect` and every wire type). Rerun it after changing a state or message type, and commit the output; pass `--rename` for
   a rename, so the type keeps its wire number. `scripts/check.sh` runs `world gen --check`, and
   `TestShardMatchesItsLock` fails on a stale lock. A module constructor is a package-level function,
   never a method, or `gen` can't find it.
@@ -67,7 +68,8 @@ Update the matching file when we make a new decision.
 - `shards/game/internal/<feature>/` = one package per feature (systems, commands, events, `tuning.go`,
   `doc.go`), with its components in a `<feature>/component` leaf. Never a layer bucket (`system/`, …).
 - `shards/game/content/<feature>/*.json` = embedded data; `shards/game/test/` = the world tests, one harness.
-- `shards/game/predictor/` = the wasm predictor; `client/` = the three.js client.
+- `shards/game/predictor/` = the wasm predictor; `client/` = the three.js client, on World's TypeScript
+  SDK.
 - `pkg/` = plugins: no game words, built to move to world-engine (`history`, `input`, `interact`, `level`,
   `levelstate`, `netsync`, `predict`, `team`, `timestep`).
 - Full tree, dependency direction and file-layout rules: `.claude/rules/layout.md`.

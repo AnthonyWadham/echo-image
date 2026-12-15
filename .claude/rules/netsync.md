@@ -157,6 +157,8 @@ paths:
     golden is the run's text digest, `testdata/prediction-20hz.txt` (`-60hz` at 60 Hz, a line a step):
     `-update` rewrites it, so review that diff. The wasm build must land on the same run: vitest's setup
     has the test write it (`-record`, a gitignored build output) and `predictor.test.ts` replays it.
+    The recording holds each sync as the shard's codec writes it and each step's frames as an `Input`,
+    which the test decodes with `shard.gen.ts`'s schema, as the SDK does: the run pins the wire too.
     The run plays its own pinned content (`recorded` in `prediction_test.go`), so a balance change
     never moves it. Its bad network (`badNetwork`: lost, held
     and bunched Inputs, a full queue dropping frames) checks each replay of several unacked frames

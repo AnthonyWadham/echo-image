@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { decodePayload } from '@argus-labs/sdk'
+import { createRegistry, fromBinary } from '@bufbuild/protobuf'
+import { fileDesc } from '@bufbuild/protobuf/codegenv2'
+import { base64Decode } from '@bufbuild/protobuf/wire'
 import { beforeAll, expect, inject, test } from 'vitest'
+import type { Payloads } from '../../generated/shard.gen'
 import type { TargetSync } from '../history/target_sync_event'
+import { bodySync } from './body_sync_event'
 import type { BodySync } from './body_sync_event'
 import type { InputFrame } from './input_command'
 import type { MapFile } from '../arena/map_view'
@@ -27,13 +31,50 @@ interface Step {
   Kit: PredictedKit
   Echo: PredictedEcho | null // null with no Echo
 }
-// The content files it played in place of the shipped ones, which the wasm build plays too.
+// As the run is written: its syncs as the shard sends them and its frames as an Input, protobuf in
+// base64, and an ended shot's Target in decimal. Content is the files it played in place of the
+// shipped ones, which the wasm build plays too.
 interface Recording {
   Content: Record<string, string>
-  Steps: Step[]
+  Steps: (Omit<Step, 'Sync' | 'Targets' | 'Frames' | 'Ended'> & {
+    Sync: string
+    Targets: string
+    Frames: string
+    Ended: (Omit<EndedShot, 'Target'> & { Target: string })[]
+  })[]
 }
-const recording = readFileSync(new URL('prediction.msgpack', import.meta.url))
-const { Content: content, Steps: run } = decodePayload(new Uint8Array(recording)) as Recording
+// The shard's schema, as the SDK reads it: the descriptor world gen put in connect.
+const generated = readFileSync(new URL('../../generated/shard.gen.ts', import.meta.url), 'utf8')
+const shardSchema = createRegistry(fileDesc(/descriptor: "([^"]+)"/.exec(generated)?.[1] ?? ''))
+const recording = JSON.parse(readFileSync(new URL('prediction.json', import.meta.url), 'utf8')) as Recording
+const content = recording.Content
+const run: Step[] = recording.Steps.map((s) => {
+  const sync = bodySync(decode('shard.player_BodySync', s.Sync))
+  if (!sync) throw new Error(`the body_sync of tick ${s.Kit.Tick} has no You`)
+  return {
+    ...s,
+    Sync: plain(sync),
+    Targets: plain(decode('shard.history_TargetSync', s.Targets)),
+    Frames: plain(decode('shard.player_Input', s.Frames).Frames),
+    Ended: s.Ended.map((e) => ({ ...e, Target: BigInt(e.Target) })),
+  }
+})
+
+function decode<K extends keyof Payloads>(name: K, base64: string): Payloads[K] {
+  const schema = shardSchema.getMessage(name)
+  if (!schema) throw new Error(`shard.gen.ts has no ${name}`)
+  return fromBinary(schema, base64Decode(base64)) as Payloads[K]
+}
+
+// A decoded message without $typeName at any depth, as the wasm gives its copies back.
+function plain<T>(message: T): T {
+  const strip = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(strip)
+    if (typeof v !== 'object' || v === null) return v
+    return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (k === '$typeName' ? [] : [[k, strip(x)]])))
+  }
+  return strip(message) as T
+}
 
 declare module 'vitest' {
   export interface ProvidedContext {

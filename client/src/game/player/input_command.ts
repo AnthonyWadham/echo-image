@@ -1,22 +1,7 @@
-import type { Message } from '../../engine/net/shard_connection'
+import type { Plain } from '../../engine/net/plain'
+import type { Payloads } from '../../generated/shard.gen'
 
-// Mirrors the Go types field for field. ../wire_fixtures.test.ts fails when they drift.
-
-export const InputCommand: Message<Input> = { name: 'input' }
-
-/** player.Input: shards/game/internal/player/input_command.go */
-export interface Input {
-  Session: number // uint32
-  Frames: InputFrame[]
-}
-
-/** component.InputFrame: shards/game/internal/player/component/input.go */
-export interface InputFrame {
-  Seq: number // uint32
-  MoveX: number
-  MoveY: number
-  AimX: number
-  AimY: number
-  Buttons: number // uint32; bit N casts kit slot N
-  ViewTick: number // the render tick on screen when the frame was made: your shots meet others there
-}
+/** player.Input: shards/game/internal/player/input_command.go, as world gen writes it. */
+export type Input = Plain<Payloads['shard.player_Input']>
+/** component.InputFrame: move, aim, buttons (bit N casts kit slot N) and the render tick on screen. */
+export type InputFrame = Input['Frames'][number]

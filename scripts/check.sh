@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# Every check this repo has, at both tick rates. `scripts/check.sh go` runs the Go half, which needs only
-# Go; CI runs that (.github/workflows/check.yml). The client half needs bun and go-ecs beside this repo
-# (the client's sdk alias) until the SDK's MessagePack codec is on npm. The pre-push hook runs it all:
+# Every check this repo has, at both tick rates; CI runs it (.github/workflows/check.yml). `scripts/check.sh
+# go` runs the Go half, which needs only Go; the client half needs bun too. The pre-push hook runs it all:
 # git config core.hooksPath .githooks
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# The client's World SDK is packed from the world-engine go.mod pins (client/scripts/world-sdk.mjs).
+we=$(go list -m -f '{{.Version}}' github.com/argus-labs/world-engine)
+if ! grep -qF "\"@argus-labs/world\": \"file:./sdk/argus-labs-world-$we.tgz\"" client/package.json; then
+	echo "client: the World SDK isn't world-engine $we's. Run moon run client:world-sdk." >&2
+	exit 1
+fi
 
 unformatted=$(gofmt -l ./*.go shards pkg scripts)
 if [ -n "$unformatted" ]; then

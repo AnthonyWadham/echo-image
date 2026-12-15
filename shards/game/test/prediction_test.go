@@ -18,6 +18,7 @@ import (
 	"echo_image/shards/game/internal/predict"
 	projectilecomp "echo_image/shards/game/internal/projectile/component"
 	"echo_image/shards/game/internal/projectile/flight"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
@@ -28,12 +29,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
 	"github.com/argus-labs/world-engine/world"
+	"github.com/argus-labs/world-engine/world/wire"
 	"github.com/argus-labs/world-engine/world/worldtest"
-	"github.com/vmihailenco/msgpack/v5"
 )
 
 // Your predictor draws your Echo where the server will have it at your predicted tick: along the path
@@ -170,11 +172,19 @@ type predictionStep struct {
 	Echo    *echoPrediction // nil with no Echo
 }
 
-// recording is what -record writes: the run, and the content files it played in place of the shipped
-// ones, so the wasm build plays them too.
+// recording is what -record writes, as JSON: the run, and the content files it played in place of the
+// shipped ones, so the wasm build plays them too.
 type recording struct {
 	Content map[string]string
-	Steps   []predictionStep
+	Steps   []recordedStep
+}
+
+// recordedStep is a step with its syncs as the shard sends them and its frames as the client does, an
+// Input, which predictor.test.ts decodes as the SDK does. Protobuf keeps a bad frame's NaN, which JSON
+// can't; JSON writes the bytes in base64.
+type recordedStep struct {
+	predictionStep
+	Sync, Targets, Frames []byte
 }
 
 // digest is s as a line of text, so a new recording shows what changed in a reviewed diff.
@@ -209,7 +219,7 @@ type endedPrediction struct {
 	Launch                            uint32
 	X, Y, PrevX, PrevY, Radius, Until float64
 	OnTarget                          bool
-	Target                            uint64
+	Target                            uint64 `json:",string"` // past a JS number's integers
 	OffsetX, OffsetY                  float64
 }
 
@@ -232,18 +242,42 @@ func at(lines []string, i int) string {
 	return "(none)"
 }
 
-// overWire is v after a MessagePack round trip, as a client gets it.
+// overWire is v after the shard's codec writes it and reads it back, as a client gets it.
 func overWire[T any](t *testing.T, v T) T {
 	t.Helper()
-	raw, err := msgpack.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
+	codec := codecOf[T](t)
 	var got T
-	if err := msgpack.Unmarshal(raw, &got); err != nil {
+	if err := codec.Decode(codec.Append(nil, &v), &got); err != nil {
 		t.Fatal(err)
 	}
 	return got
+}
+
+// onWire is v as the shard sends it: World's protobuf.
+func onWire[T any](t *testing.T, v T) []byte {
+	t.Helper()
+	return codecOf[T](t).Append(nil, &v)
+}
+
+// shipped is the shipped shard's catalog, bound once: overWire runs every tick of a run. A catalog is
+// only types and codecs, so it outlives the world it read the schema from.
+var shipped struct {
+	once    sync.Once
+	catalog *wire.Catalog
+}
+
+// codecOf is the shipped shard's codec for T.
+func codecOf[T any](t *testing.T) wire.Codec[T] {
+	t.Helper()
+	shipped.once.Do(func() { shipped.catalog = catalogOf(t) })
+	if shipped.catalog == nil {
+		t.Fatal("binding the shard's catalog failed in an earlier test")
+	}
+	codec, err := wire.CodecFor[T](shipped.catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return codec
 }
 
 // predictFrom is the predictor's start from a body_sync, as client/src/game/player/predictor.ts builds
@@ -729,7 +763,12 @@ func TestPredictionMatchesServer(t *testing.T) {
 		for name, raw := range files {
 			texts[name] = string(raw)
 		}
-		raw, err := msgpack.Marshal(recording{Content: texts, Steps: run})
+		steps := make([]recordedStep, len(run))
+		for i, s := range run {
+			frames := onWire(t, inputOf(0, s.Frames...))
+			steps[i] = recordedStep{s, onWire(t, s.Sync), onWire(t, s.Targets), frames}
+		}
+		raw, err := json.Marshal(recording{Content: texts, Steps: steps})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -755,9 +794,9 @@ func TestPredictionMatchesServer(t *testing.T) {
 		}
 	}
 	// Each step, started over from its sync after the wire, lands where it did.
-	recorded := overWire(t, run)
 	p.Seen.Forget()
-	for i, s := range recorded {
+	for i, s := range run {
+		s.Sync, s.Targets = overWire(t, s.Sync), overWire(t, s.Targets)
 		see(t, p, s.Targets)
 		p.Reset(predictFrom(t, s.Sync))
 		var ended []predict.Ended

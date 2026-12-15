@@ -1,35 +1,12 @@
-import type { Message } from '../../engine/net/shard_connection'
+import type { Received } from '../../engine/net/plain'
+import type { Payloads } from '../../generated/shard.gen'
 
-// Mirrors the Go types field for field. ../wire_fixtures.test.ts fails when they drift.
-
-export const ProjectileSyncEvent: Message<ProjectileSync> = { name: 'projectile_sync' }
-
-/** projectile.ProjectileSync: shards/game/internal/projectile/projectile_sync_event.go */
-export interface ProjectileSync {
-  Tick: bigint // uint64
-  Projectiles: ProjectileState[]
-}
-
+/** projectile.ProjectileSync: shards/game/internal/projectile/projectile_sync_event.go, as world gen writes it. */
+export type ProjectileSync = Received<Payloads['shard.projectile_ProjectileSync']>
 /**
  * projectile.ProjectileState. It flew this tick from PrevX, PrevY (its launch point on its first tick) to
  * X, Y, and Until is the part of the tick that took: 1 in flight, and for an Ended shot when it got
  * there. An Ended shot that met a Body or Echo (OnTarget) ends on Target, Offset from its center, where
  * each screen draws it (endOn). Your own predicted shots aren't sent to you: your predictor draws them.
  */
-export interface ProjectileState {
-  EntityID: bigint // uint64: names it across ticks: a newer shot never takes it
-  Type: string // shot type ID, for its look
-  Caster: bigint // uint64 EntityID: the Body or Echo that cast it
-  Team: number // uint8
-  PrevX: number
-  PrevY: number
-  X: number
-  Y: number
-  Radius: number
-  Until: number
-  Ended: boolean // it ended this tick at X, Y; the next sync drops it
-  OnTarget: boolean
-  Target: bigint // uint64 EntityID: the Body or Echo it met
-  OffsetX: number
-  OffsetY: number
-}
+export type ProjectileState = ProjectileSync['Projectiles'][number]

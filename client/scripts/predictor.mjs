@@ -32,7 +32,7 @@ copyFileSync(`${go(['env', 'GOROOT'])}/lib/wasm/wasm_exec.js`, glue)
 
 /** vitest's global setup: the build above has run by now, and tests can inject its simVersion. */
 export default function setup(project) {
-  const run = fileURLToPath(new URL('game/player/prediction.msgpack', src))
+  const run = fileURLToPath(new URL('game/player/prediction.json', src))
   go(['test', './shards/game/test', '-run', '^TestPredictionMatchesServer$', '-count=1', `-record=${run}`])
   project.provide('simVersion', sim)
 }

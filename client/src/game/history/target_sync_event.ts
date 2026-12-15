@@ -1,31 +1,14 @@
-import type { Message } from '../../engine/net/shard_connection'
-
-// Mirrors the Go types field for field. ../wire_fixtures.test.ts fails when they drift.
-
-export const TargetSyncEvent: Message<TargetSync> = { name: 'target_sync' }
+import type { Received } from '../../engine/net/plain'
+import type { Payloads } from '../../generated/shard.gen'
 
 /** interact.Body and interact.Echo: the kinds of row. */
 export const BodyKind = 2n
 export const EchoKind = 4n
 
 /**
- * history.TargetSync: pkg/history/target_sync_event.go. Screens draw every Body and
- * Echo from its rows, and your predictor places them by it.
+ * history.TargetSync: pkg/history/target_sync_event.go, as world gen writes it. Screens draw every Body
+ * and Echo from its rows, and your predictor places them by it.
  */
-export interface TargetSync {
-  Tick: bigint // uint64
-  Targets: TargetState[]
-}
-
+export type TargetSync = Received<Payloads['shard.history_TargetSync']>
 /** history.TargetState: a recorded thing's row this tick, the record the server's shots meet it by. */
-export interface TargetState {
-  EntityID: bigint // uint64: names it across ticks: a newer entity never takes it
-  Kind: bigint // interact.Kind: a Body or an Echo
-  Owner: bigint // uint64: its owner's Body; a Body owns itself
-  Team: number // uint8
-  X: number
-  Y: number
-  Radius: number
-  Tags: bigint // interact.Tags: what its effects make it from the next tick on
-  Until: number // the part of the tick it lived: 1, or when it died in it
-}
+export type TargetState = TargetSync['Targets'][number]

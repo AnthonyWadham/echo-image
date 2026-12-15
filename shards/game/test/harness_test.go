@@ -867,8 +867,7 @@ func dash(t *testing.T) (int, dashParams) {
 
 var (
 	update = flag.Bool("update", false,
-		"rewrite testdata from TestWireFixtures, TestPredictionMatchesServer and TestViewFixture, and the maps "+
-			"from TestMapsAreBaked")
-	recordTo = flag.String("record", "", "write TestPredictionMatchesServer's run to this file, for the wasm build")
+		"rewrite testdata from TestPredictionMatchesServer and TestViewFixture, and the maps from TestMapsAreBaked")
+	recordTo = flag.String("record", "", "write TestPredictionMatchesServer's run to this file as JSON, for the wasm build")
 	seed     = flag.Uint64("seed", 0, "TestRandomPlayIsPredicted's seed, to rerun a failure; 0 picks one")
 )

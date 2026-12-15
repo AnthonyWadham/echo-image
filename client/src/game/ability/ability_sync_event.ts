@@ -1,19 +1,7 @@
-import type { Message } from '../../engine/net/shard_connection'
+import type { Received } from '../../engine/net/plain'
+import type { Payloads } from '../../generated/shard.gen'
 
-// Mirrors the Go types field for field. ../wire_fixtures.test.ts fails when they drift.
-
-export const AbilitySyncEvent: Message<AbilitySync> = { name: 'ability_sync' }
-
-/** ability.AbilitySync: shards/game/internal/ability/ability_sync_event.go */
-export interface AbilitySync {
-  Tick: bigint // uint64
-  Abilities: AbilityState[]
-}
-
-/** ability.AbilityState */
-export interface AbilityState {
-  Body: bigint // uint64 EntityID
-  Slot: number // uint32
-  Ability: string
-  ReadyTick: bigint // uint64
-}
+/** ability.AbilitySync: shards/game/internal/ability/ability_sync_event.go, as world gen writes it. */
+export type AbilitySync = Received<Payloads['shard.ability_AbilitySync']>
+/** ability.AbilityState: one ally's kit slot. */
+export type AbilityState = AbilitySync['Abilities'][number]

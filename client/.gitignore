@@ -4,4 +4,4 @@ dist/
 src/engine/wasm/wasm_exec.js
 src/game/player/predictor.wasm
 # Written by TestPredictionMatchesServer -record in vitest's global setup.
-src/game/player/prediction.msgpack
+src/game/player/prediction.json

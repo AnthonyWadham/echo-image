@@ -1,5 +1,4 @@
-import { Code } from '@argus-labs/sdk'
-import type { ShardStatus } from '@argus-labs/sdk'
+import type { LinkStatus } from '../../engine/net/shard_link'
 import type { Timeline } from '../../engine/sync/timeline'
 import type { Cooldown } from '../ability/cooldown'
 import type { EchoState } from '../echo/echo_sync_event'
@@ -27,7 +26,7 @@ export class Hud {
     this.#from = from
   }
 
-  draw(status: ShardStatus, problem: string | undefined): void {
+  draw(status: LinkStatus): void {
     const lines = this.#lines(status)
     const { player } = this.#from
     if (player.otherSim !== undefined) {
@@ -36,14 +35,13 @@ export class Hud {
           'Reload the page (in dev, restart bun run dev first).',
       )
     }
-    if (problem) lines.unshift(problem)
     const text = lines.join('\n')
     if (text === this.#text) return
     this.#text = text
     this.#el.textContent = text
   }
 
-  #lines(status: ShardStatus): string[] {
+  #lines(status: LinkStatus): string[] {
     const { player, echoes, abilities } = this.#from
     const lines = [this.#status(status), `States received: ${player.received}`]
     for (const b of player.bodies.newest ?? []) {
@@ -92,17 +90,25 @@ export class Hud {
     return readyTick <= now ? 'ready' : `${left.toFixed(1)} s`
   }
 
-  #status({ state, error }: ShardStatus): string {
+  #status(status: LinkStatus): string {
     const id = this.#playerId
-    if (state === 'connected') {
-      const me = this.#from.player.me
-      const body = me ? `, playing ${me.Nickname} (Body ${me.EntityID}, team ${this.#from.player.team})` : ''
-      return `Connected as ${id}${body}`
+    switch (status.state) {
+      case 'connected': {
+        const me = this.#from.player.me
+        const body = me ? `, playing ${me.Nickname} (Body ${me.EntityID}, team ${this.#from.player.team})` : ''
+        return `Connected as ${id}${body}`
+      }
+      case 'connecting':
+        return status.error ? `Connecting (${status.error}), trying again…` : 'Connecting…'
+      case 'reconnecting':
+        return 'Reconnecting…'
+      case 'ended':
+        // A newer tab of the same player ends this one's session ("superseded").
+        return `Disconnected: ${status.error}. Reload this tab to play here.`
+      default: {
+        const _exhaustive: never = status
+        return _exhaustive
+      }
     }
-    if (error?.code === Code.Aborted) {
-      return `SUPERSEDED: ${id} is playing in another tab or window. Reload this tab to play here.`
-    }
-    if (state === 'connecting') return error ? `Reconnecting: ${error.message}` : 'Connecting…'
-    return error ? `Stopped: ${error.message}` : 'Not connected'
   }
 }

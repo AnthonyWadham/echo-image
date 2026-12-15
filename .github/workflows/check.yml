@@ -1,6 +1,5 @@
 # Runs scripts/check.sh on every push and pull request, on amd64 and arm64, so determinism is checked
-# where an arm64 server would run. Only the Go half for now: the client half needs the SDK's
-# MessagePack codec released to npm, in place of the ../../go-ecs alias.
+# where an arm64 server would run, and the wasm predictor replays each one's recording.
 name: check
 on:
   push:
@@ -16,4 +15,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: scripts/check.sh go
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.8
+      - run: bun install --frozen-lockfile
+        working-directory: client
+      - run: scripts/check.sh
