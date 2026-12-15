@@ -1,3 +1,5 @@
+//world:allow nondet,maprange a dev tool that edits a copy of the repo, not the sim
+
 // Command mutate breaks each rule in mutants.json once, in a temporary copy of the repo, and checks
 // that a test catches it. It never touches the working tree. Run it from the repo root:
 //

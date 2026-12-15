@@ -36,7 +36,7 @@ type File interface{ JSONFile() string }
 // and checks it. A returned error fails the boot.
 func Load[T File](fsys fs.FS) (T, error) {
 	var v T
-	raw, err := fs.ReadFile(fsys, v.JSONFile())
+	raw, err := fs.ReadFile(fsys, v.JSONFile()) //world:allow nondet content embedded in the binary, read at boot
 	if err != nil {
 		return v, err
 	}

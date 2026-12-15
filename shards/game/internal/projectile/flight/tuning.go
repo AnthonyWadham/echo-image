@@ -2,6 +2,8 @@ package flight
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	interactplugin "echo_image/pkg/interact"
 	"echo_image/shards/game/internal/interact"
@@ -52,7 +54,8 @@ func (t Tuning) Validate() error {
 	if err := validMeets("defaults", t.Defaults); err != nil {
 		return err
 	}
-	for id, s := range t.Shots {
+	for _, id := range slices.Sorted(maps.Keys(t.Shots)) {
+		s := t.Shots[id]
 		if s.Speed <= 0 || s.Range <= 0 || s.Radius <= 0 || s.Damage < 0 {
 			return fmt.Errorf("projectile_tuning: %q needs speed, range, radius > 0 and damage >= 0, got %+v", id, s)
 		}

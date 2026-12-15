@@ -2,6 +2,8 @@ package area
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	interactplugin "echo_image/pkg/interact"
 	"echo_image/shards/game/internal/interact"
@@ -40,8 +42,8 @@ func (AreaTuning) JSONFile() string { return "area/tuning.json" }
 
 // Validate runs at load time; a returned error panics the boot — fail loud on bad content.
 func (t AreaTuning) Validate() error {
-	for id, k := range t.Kinds {
-		for i, r := range k.Rules {
+	for _, id := range slices.Sorted(maps.Keys(t.Kinds)) {
+		for i, r := range t.Kinds[id].Rules {
 			switch {
 			case r.To == 0:
 				return fmt.Errorf("area_tuning: %q rule %d needs a to", id, i)

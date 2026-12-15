@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
 )
 
 // A phase lets a Body walk through walls, but the map edge still stops it.
@@ -22,7 +21,7 @@ func TestPhasePassesWallsNotBounds(t *testing.T) {
 	w.Tick() // the phase applies from the next tick
 
 	moveFor(w, alice, 1, 0, n) // through the wall and into the edge
-	if got := yourBody(t, bodiesFor(t, w, "alice")).X + radiusOf(w, a); math.Abs(got-edge) > 0.01 {
+	if got := yourBody(t, bodiesFor(t, w, "alice")).X + radiusOf(t, w, a); math.Abs(got-edge) > 0.01 {
 		t.Fatalf("her edge stopped at x = %.4f, want the map edge at %.4f", got, edge)
 	}
 }
@@ -179,31 +178,24 @@ func TestUnknownEffectKindIsDropped(t *testing.T) {
 	requireMoved(t, before, bodiesFor(t, w, "alice"), 0, 0)
 }
 
-// The same script twice gives the same state, events and system events after every tick.
+// Effects play out the same in two worlds: the harness's second world gives the same state, events and
+// signals after every tick of this script.
 func TestEffectsAreDeterministic(t *testing.T) {
-	var fx *emitter // the current run's: each run calls setup, then script
 	spawn, _ := spawnOf(t, 0)
-	files := onMap(t, patched(t, effectKinds), openWith(t,
-		wall(box2d.Vec2{X: spawn.X + 2, Y: spawn.Y}, box2d.Vec2{X: 0.5, Y: 5})))
-	cardinal.RequireDeterministic(t, func(world *cardinal.World) {
-		fx = &emitter{}
-		withEmitter(withFiles(files), fx)(world)
-	}, func(w *cardinal.TestWorld) {
-		alice, bob := claim(t, w)
-		a, b := yourBody(t, bodiesFor(t, w, "alice")), yourBody(t, bodiesFor(t, w, "bob"))
-		aID, bID := a.EntityID, b.EntityID
-		fx.effect(a, effectcomp.EffectIntent{Kind: "phase", Ticks: uint64(ticks(0.6))}) // ends inside the wall
-		fx.effect(a, effectcomp.EffectIntent{Kind: "slow", Ticks: uint64(ticks(1.5)), Value: -2500, Source: bID})
-		slot, _ := dash(t)
-		bob.cast(slot, -0.6, 0.8)
-		w.Tick()
-		for i := range ticks(1.5) {
-			if i == ticks(0.15) {
-				fx.effect(b, effectcomp.EffectIntent{Kind: "stun", Ticks: uint64(ticks(0.2)), Source: aID})
-			}
-			alice.move(1, 0.1)
-			bob.move(-1, 0)
-			w.Tick()
+	w, alice, bob, fx := fxDuelOn(t, wall(box2d.Vec2{X: spawn.X + 2, Y: spawn.Y}, box2d.Vec2{X: 0.5, Y: 5}))
+	a, b := yourBody(t, bodiesFor(t, w, "alice")), yourBody(t, bodiesFor(t, w, "bob"))
+	aID, bID := a.EntityID, b.EntityID
+	fx.effect(a, effectcomp.EffectIntent{Kind: "phase", Ticks: uint64(ticks(0.6))}) // ends inside the wall
+	fx.effect(a, effectcomp.EffectIntent{Kind: "slow", Ticks: uint64(ticks(1.5)), Value: -2500, Source: bID})
+	slot, _ := dash(t)
+	bob.cast(slot, -0.6, 0.8)
+	w.Tick()
+	for i := range ticks(1.5) {
+		if i == ticks(0.15) {
+			fx.effect(b, effectcomp.EffectIntent{Kind: "stun", Ticks: uint64(ticks(0.2)), Source: aID})
 		}
-	})
+		alice.move(1, 0.1)
+		bob.move(-1, 0)
+		w.Tick()
+	}
 }

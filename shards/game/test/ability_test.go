@@ -11,12 +11,13 @@ import (
 	"math"
 	"testing"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
+	"github.com/argus-labs/world-engine/world/worldtest"
 )
 
 // readyTick returns when body's kit slot 0 is ready, as viewer sees it.
-func readyTick(t *testing.T, w *cardinal.TestWorld, viewer string, body uint64) (uint64, bool) {
+func readyTick(t *testing.T, w *worldtest.Harness, viewer string, body uint64) (uint64, bool) {
 	t.Helper()
 	for _, s := range sentTo[ability.AbilitySync](t, w, viewer).Abilities.All() {
 		if s.Body == body && s.Slot == 0 {
@@ -29,7 +30,7 @@ func readyTick(t *testing.T, w *cardinal.TestWorld, viewer string, body uint64) 
 // Everyone sees her shot leave her Body: its first tick flies from her spot, and each next from where
 // the last one got to.
 func TestFireStartsCooldownAndOthersSeeTheShot(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withContent(t))
+	w := newWorld(t, withContent(t))
 	def, _ := primary(t)
 	cooldown := def.CooldownTicks()
 
@@ -37,7 +38,7 @@ func TestFireStartsCooldownAndOthersSeeTheShot(t *testing.T) {
 	// claimed.
 	alice := &client{w: w, id: "alice", session: 1, back: drawLag}
 	(&client{w: w, id: "bob", session: 1, back: drawLag}).move(0, 0)
-	fired := w.TickHeight()
+	fired := nextTick(w)
 	alice.fire(0, 1)
 	w.Tick()
 
@@ -79,7 +80,7 @@ func TestHoldingFireShootsOncePerCooldown(t *testing.T) {
 	body := yourBody(t, bodiesFor(t, w, "alice")).EntityID
 
 	// Fire held every tick: the first shot sets ReadyTick, and nothing fires again until it.
-	fired := w.TickHeight()
+	fired := nextTick(w)
 	for i := range cooldown + 1 {
 		alice.fire(0, 1)
 		w.Tick()
@@ -94,7 +95,7 @@ func TestHoldingFireShootsOncePerCooldown(t *testing.T) {
 }
 
 func TestCooldownGoesOnlyToAllies(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withFiles(twoVsTwo(t)))
+	w := newWorld(t, withFiles(twoVsTwo(t)))
 	alice, _ := claim(t, w)
 	join(t, w, "carol") // alice's team
 	aliceBody := yourBody(t, bodiesFor(t, w, "alice"))
@@ -140,7 +141,7 @@ func TestFireNeedsANewFrame(t *testing.T) {
 	cooldown := def.CooldownTicks()
 	body := yourBody(t, bodiesFor(t, w, "alice")).EntityID
 
-	fired := w.TickHeight()
+	fired := nextTick(w)
 	alice.fire(0, 1)
 	w.Tick()
 	flyFor(w, int(cooldown)+1)
@@ -168,7 +169,7 @@ func TestStunnedBodyCannotCast(t *testing.T) {
 func TestOwnBlockedByLetsAStunnedBodyCast(t *testing.T) {
 	fx := &emitter{}
 	own := map[string]string{"ability/tuning.json": fmt.Sprintf(`{"abilities": {%q: {"blocked_by": []}}}`, kit(t)[0])}
-	w := cardinal.NewTestWorld(t, withEmitter(withContent(t, effectKinds, own), fx))
+	w := newWorld(t, withEmitter(withContent(t, effectKinds, own), fx))
 	alice, _ := claim(t, w)
 	body := yourBody(t, bodiesFor(t, w, "alice"))
 	fx.effect(body, effectcomp.EffectIntent{Kind: "stun", Ticks: 5})
@@ -186,9 +187,9 @@ func TestOwnBlockedByLetsAStunnedBodyCast(t *testing.T) {
 func TestAnyCasterCastsEveryAbility(t *testing.T) {
 	w, _, _, fx := fxDuel(t)
 	body := yourBody(t, bodiesFor(t, w, "alice"))
-	casters := map[string]cardinal.EntityID{
-		"Body": cardinal.EntityID(body.EntityID),
-		"Echo": cardinal.EntityID(echoOf(t, w, "alice", body).EntityID),
+	casters := map[string]world.Entity{
+		"Body": world.Entity(body.EntityID),
+		"Echo": world.Entity(echoOf(t, w, "alice", body).EntityID),
 	}
 	// where returns where the caster was this tick.
 	where := func(caster string) physics2d.Vec2 {
@@ -199,20 +200,12 @@ func TestAnyCasterCastsEveryAbility(t *testing.T) {
 		e := echoOf(t, w, "alice", body)
 		return physics2d.Vec2{X: e.X, Y: e.Y}
 	}
-	type shotRow struct {
-		Projectile projectilecomp.Projectile
-		Owner      team.Owner
-		Team       team.Team
-	}
-	type holderRow struct {
-		Effects effectcomp.Effects
-	}
 	// sources is the source of each effect entry in the world, by holder and serial.
 	sources := func() map[[2]uint64]uint64 {
 		all := map[[2]uint64]uint64{}
-		for e := range w.Contains[holderRow]().Iter() {
-			for x := range e.Get[effectcomp.Effects]().List.Values() {
-				all[[2]uint64{uint64(e.ID()), uint64(x.Serial)}] = x.Source
+		for _, e := range with[effectcomp.Effects](w) {
+			for x := range get[effectcomp.Effects](t, w, e).List.Values() {
+				all[[2]uint64{uint64(e), uint64(x.Serial)}] = x.Source
 			}
 		}
 		return all
@@ -220,14 +213,14 @@ func TestAnyCasterCastsEveryAbility(t *testing.T) {
 	for id := range tuningOf[ability.AbilityTuning](t).Abilities {
 		for caster, cid := range casters {
 			cause, before := abilitycomp.Cause{Caster: cid, Ability: id}, sources()
-			emit(fx, abilitycomp.AbilityCast{Cause: cause, AimX: 0.6, AimY: 0.8})
+			fx.cast(abilitycomp.AbilityCast{Cause: cause, AimX: 0.6, AimY: 0.8})
 			w.Tick()
 			from, sent := where(caster), 0
-			for e := range w.Contains[shotRow]().Iter() {
-				if p := e.Get[projectilecomp.Projectile](); p.Cause == cause {
+			for _, e := range with[projectilecomp.Projectile](w) {
+				if p := get[projectilecomp.Projectile](t, w, e); p.Cause == cause {
 					sent++
-					owner, side := e.Get[team.Owner]().Entity, e.Get[team.Team]().ID
-					if owner != cardinal.EntityID(body.EntityID) || side != body.Team || p.Prev != from {
+					owner, side := get[team.Owner](t, w, e).Entity, get[team.Team](t, w, e).ID
+					if owner != world.Entity(body.EntityID) || side != body.Team || p.Prev != from {
 						t.Errorf("%s cast by her %s: a shot from %v for %d on team %d, want it from %v for her Body %d",
 							id, caster, p.Prev, owner, side, from, body.EntityID)
 					}

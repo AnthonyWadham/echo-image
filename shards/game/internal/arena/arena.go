@@ -74,7 +74,7 @@ func (ArenaTuning) JSONFile() string { return "arena/tuning.json" }
 func (t ArenaTuning) Files(fsys fs.FS) (map[string][]byte, error) {
 	files := make(map[string][]byte, len(t.Maps))
 	for _, id := range t.Maps {
-		data, err := fs.ReadFile(fsys, path.Join("arena", id+".level.json"))
+		data, err := fs.ReadFile(fsys, path.Join("arena", id+".level.json")) //world:allow nondet embedded maps, read at boot
 		if err != nil {
 			return nil, fmt.Errorf("arena_tuning: map %q: %w", id, err)
 		}

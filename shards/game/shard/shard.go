@@ -44,7 +44,7 @@ func Modules(c Catalog, meters metric.MeterProvider) []world.ModuleDef {
 	}
 	levels := levelstate.Live{Maps: c.levels}
 	return []world.ModuleDef{
-		c.levels.Module(Move),
+		levelstate.Module(c.levels, Move),
 		team.Module(),
 		player.Module(),
 		echo.Module(),

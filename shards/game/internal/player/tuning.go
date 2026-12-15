@@ -2,6 +2,7 @@ package player
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"echo_image/pkg/input"
@@ -43,7 +44,7 @@ func (t MovementTuning) DevPlayers() map[uint8]int {
 // Radii is each champion's Body radius, once each, smallest first: the sizes a map must fit.
 func (t MovementTuning) Radii() []float64 {
 	var radii []float64
-	for _, c := range t.Champions {
+	for _, c := range t.Champions { //world:allow maprange sorted and compacted below, so any order gives the same radii
 		radii = append(radii, c.Radius)
 	}
 	slices.Sort(radii)
@@ -101,8 +102,8 @@ func (t MovementTuning) Validate() error {
 		return fmt.Errorf("movement_tuning: input_timeout_seconds must be >= 1 tick at %d Hz, and "+
 			"echo_path_seconds >= 0, got %+v", physics.ServerTickRateHz, t)
 	}
-	for id, c := range t.Champions {
-		if c.MoveSpeed < 0 || c.Radius <= 0 || c.MaxHP <= 0 || c.SnapSeconds < 0 || c.FadeSeconds < 0 {
+	for _, id := range slices.Sorted(maps.Keys(t.Champions)) {
+		if c := t.Champions[id]; c.MoveSpeed < 0 || c.Radius <= 0 || c.MaxHP <= 0 || c.SnapSeconds < 0 || c.FadeSeconds < 0 {
 			return fmt.Errorf("movement_tuning: champion %q needs radius and max_hp > 0, and move_speed, "+
 				"snap_seconds and fade_seconds >= 0, got %+v", id, c)
 		}

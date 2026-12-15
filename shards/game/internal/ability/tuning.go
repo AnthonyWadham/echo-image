@@ -2,6 +2,8 @@ package ability
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"echo_image/shards/game/internal/ability/cast"
 	playercomp "echo_image/shards/game/internal/player/component"
@@ -20,8 +22,8 @@ func (t AbilityTuning) Validate() error {
 	if err := t.Tuning.Validate(); err != nil {
 		return err
 	}
-	for champion, kit := range t.Kits {
-		if len(kit) > playercomp.ButtonCount {
+	for _, champion := range slices.Sorted(maps.Keys(t.Kits)) {
+		if kit := t.Kits[champion]; len(kit) > playercomp.ButtonCount {
 			return fmt.Errorf("ability_tuning: %q's kit has %d abilities, more than the %d input buttons",
 				champion, len(kit), playercomp.ButtonCount)
 		}

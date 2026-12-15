@@ -5,7 +5,7 @@ import (
 	"echo_image/shards/game/internal/echo"
 	"testing"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 )
 
 // HP stays between 0 and MaxHP. Damage lands first, then heals, and deaths only after both, so a
@@ -14,7 +14,7 @@ func TestHealthStaysBetweenZeroAndMaxHP(t *testing.T) {
 	w, _, _, fx := fxDuel(t)
 	bobs := func() echoSeen { return echoOf(t, w, "alice", yourBody(t, bodiesFor(t, w, "bob"))) }
 	e := bobs()
-	target := cardinal.EntityID(e.EntityID)
+	target := world.Entity(e.EntityID)
 
 	send(fx, combatcomp.DamageIntent{Target: target, Amount: 30})
 	send(fx, combatcomp.HealIntent{Target: target, Amount: 100})
@@ -35,7 +35,7 @@ func TestHealthStaysBetweenZeroAndMaxHP(t *testing.T) {
 	send(fx, combatcomp.DamageIntent{Target: target, Amount: e.MaxHP - 20, Until: 0.25})
 	send(fx, combatcomp.DamageIntent{Target: target, Amount: 20, Until: 0.5})
 	mine := echoOf(t, w, "alice", yourBody(t, bodiesFor(t, w, "alice")))
-	send(fx, combatcomp.HealIntent{Target: cardinal.EntityID(mine.EntityID), Amount: -mine.MaxHP}) // a bad heal
+	send(fx, combatcomp.HealIntent{Target: world.Entity(mine.EntityID), Amount: -mine.MaxHP}) // a bad heal
 	w.Tick()
 	// Sent once more, at HP 0, alive until the hit that took it there landed: no hit took hers.
 	want := map[uint64]float64{e.EntityID: 0.5, mine.EntityID: 1}

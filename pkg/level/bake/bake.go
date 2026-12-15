@@ -78,7 +78,7 @@ func (c Config) check() error {
 
 // fills reports whether kind is the fill of another.
 func (c Config) fills(kind string) bool {
-	for _, fill := range c.Fills {
+	for _, fill := range c.Fills { //world:allow maprange a lookup: any order finds the same match
 		if fill == kind {
 			return true
 		}

@@ -31,7 +31,8 @@ import (
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
+	"github.com/argus-labs/world-engine/world/worldtest"
 	"github.com/vmihailenco/msgpack/v5"
 )
 
@@ -54,7 +55,7 @@ func TestPredictedEchoMatchesServer(t *testing.T) {
 		{"lead past the path", 2, 0.1, ticks(0.1)}, // as far as the path goes
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := cardinal.NewTestWorld(t, withContent(t, map[string]string{
+			w := newWorld(t, withContent(t, map[string]string{
 				"echo/tuning.json":   fmt.Sprintf(`{"champions": {"starter": {"delay_seconds": %v}}}`, c.delay),
 				"player/tuning.json": fmt.Sprintf(`{"echo_path_seconds": %v}`, c.path),
 			}))
@@ -103,7 +104,7 @@ func TestShotMeetsYourEchoWhereYouDrawIt(t *testing.T) {
 		"projectile/tuning.json": `{"shots": {"bolt": {"meets": [
 			{"kinds": ["echo"], "relations": ["own"], "do": "stop"}]}}}`,
 	}
-	w := cardinal.NewTestWorld(t, withContent(t, patch))
+	w := newWorld(t, withContent(t, patch))
 	alice, _ := claim(t, w)
 	_, bolt := primary(t)
 	moveFor(w, alice, 1, 0, physics.ServerTickRateHz) // her Echo walks this a second later
@@ -132,7 +133,7 @@ func TestShotMeetsYourEchoWhereYouDrawIt(t *testing.T) {
 		_, ended = p.Step(predictFrame(f))
 		alice.send(f)
 		w.Tick()
-		requireEnded(t, fmt.Sprintf("step %d", i), ended, w.Emitted[projectilecomp.ShotEnded](), body)
+		requireEnded(t, fmt.Sprintf("step %d", i), ended, worldtest.Signals[projectilecomp.ShotEnded](w), body)
 	}
 	e, _ := ownEcho(sentTo[historyplugin.TargetSync](t, w, "alice"), body)
 	end := ended[0].End
@@ -147,8 +148,8 @@ func TestShotMeetsYourEchoWhereYouDrawIt(t *testing.T) {
 // body_sync says which sim the shard runs, so a client predicts only with a predictor of the same
 // (predictor.mjs stamps its wasm from the same function: predictor.test.ts).
 func TestBodySyncSaysWhichSimItRuns(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withContent(t))
-	w.Command("alice", inputOf(1, frame(1, 0, 0)))
+	w := newWorld(t, withContent(t))
+	w.Send(w.Player("alice"), inputOf(1, frame(1, 0, 0)))
 	w.Tick()
 	if got, want := bodiesFor(t, w, "alice").SimVersion, echoimage.SimVersion(); got != want {
 		t.Fatalf("body_sync says sim %q, want %q", got, want)
@@ -433,7 +434,7 @@ func TestDeadEchoIsNotPredicted(t *testing.T) {
 		t.Fatal(err)
 	}
 	mine := echoOf(t, w, "alice", yourBody(t, bodiesFor(t, w, "alice")))
-	send(fx, combatcomp.DamageIntent{Target: cardinal.EntityID(mine.EntityID), Amount: mine.MaxHP})
+	send(fx, combatcomp.DamageIntent{Target: world.Entity(mine.EntityID), Amount: mine.MaxHP})
 	w.Tick() // it dies, and is sent once more
 	p := predict.New(rules)
 	p.Reset(predictFrom(t, bodiesFor(t, w, "alice")))
@@ -487,12 +488,12 @@ func TestRandomPlayIsPredicted(t *testing.T) {
 		alice.send(f)
 		bob.send(frame(bob, b, a))
 		w.Tick()
-		died := mineOK && slices.ContainsFunc(w.Emitted[combatcomp.Died](), func(d combatcomp.Died) bool {
+		died := mineOK && slices.ContainsFunc(worldtest.Signals[combatcomp.Died](w), func(d combatcomp.Died) bool {
 			return uint64(d.Target) == mine.EntityID
 		})
 		at := fmt.Sprintf("seed %d, tick %d", s, i)
 		requirePredicted(t, at, guessOf(p), bodiesFor(t, w, "alice"), sentTo[historyplugin.TargetSync](t, w, "alice"), !died)
-		requireEnded(t, at, ended, w.Emitted[projectilecomp.ShotEnded](), me)
+		requireEnded(t, at, ended, worldtest.Signals[projectilecomp.ShotEnded](w), me)
 	}
 }
 
@@ -545,7 +546,7 @@ var recordedMap = level.Map{
 func TestPredictionMatchesServer(t *testing.T) {
 	fx := &emitter{}
 	files := onMap(t, patched(t, recorded), recordedMap)
-	w := cardinal.NewTestWorld(t, withEmitter(withFiles(files), fx))
+	w := newWorld(t, withEmitter(withFiles(files), fx))
 	alice, bob := claim(t, w)
 	rules, err := predict.Load(files)
 	if err != nil {
@@ -628,12 +629,12 @@ func TestPredictionMatchesServer(t *testing.T) {
 		after, afterRows := bodiesFor(t, w, "alice"), sentTo[historyplugin.TargetSync](t, w, "alice")
 		at := fmt.Sprintf("step %d", i)
 		requirePredicted(t, at, guessOf(p), after, afterRows, !surprised)
-		requireEnded(t, at, ended, w.Emitted[projectilecomp.ShotEnded](), a.EntityID)
+		requireEnded(t, at, ended, worldtest.Signals[projectilecomp.ShotEnded](w), a.EntityID)
 		run = append(run, record(p, before, targets, []playercomp.InputFrame{f}, ended))
 		p.Reset(predictFrom(t, before))
 		_, replayed := p.Step(predictFrame(f))
 		requirePredicted(t, at+" replayed", guessOf(p), after, afterRows, !surprised)
-		requireEnded(t, at+" replayed", replayed, w.Emitted[projectilecomp.ShotEnded](), a.EntityID)
+		requireEnded(t, at+" replayed", replayed, worldtest.Signals[projectilecomp.ShotEnded](w), a.EntityID)
 	}
 	if want := []int{0, 3, 4, 7}; !slices.Equal(replays, want) {
 		t.Errorf("her client started over at steps %v, want %v: the first, and the step after each surprise", replays,
@@ -785,7 +786,7 @@ func TestPredictionMatchesServer(t *testing.T) {
 // comes only from a surprise: at most a tick of walking for each tick the server coasted or frame it
 // dropped. Her client's predictor q replays only when the server disagrees with it (Agrees), and lands
 // where p does each tick: so only after a surprise. It returns each tick's replay, for the recording.
-func badNetwork(t *testing.T, w *cardinal.TestWorld, p, q *predict.Predictor, alice *client, bolt flight.Shot,
+func badNetwork(t *testing.T, w *worldtest.Harness, p, q *predict.Predictor, alice *client, bolt flight.Shot,
 ) []predictionStep {
 	t.Helper()
 	before, targets := bodiesFor(t, w, "alice"), sentTo[historyplugin.TargetSync](t, w, "alice")
@@ -874,7 +875,7 @@ func badNetwork(t *testing.T, w *cardinal.TestWorld, p, q *predict.Predictor, al
 			}
 			if c == '.' || c == '2' {
 				for _, in := range held {
-					w.Command(alice.id, in)
+					w.Send(w.Player(alice.id), in)
 				}
 				held = nil
 			}
@@ -895,7 +896,7 @@ func badNetwork(t *testing.T, w *cardinal.TestWorld, p, q *predict.Predictor, al
 		}
 		dropped += max(int(applied-ack)-1, 0)
 		// A replay from before a surprise is stale; any other is the server's state once its frame applies.
-		rows, ends := sentTo[historyplugin.TargetSync](t, w, "alice"), w.Emitted[projectilecomp.ShotEnded]()
+		rows, ends := sentTo[historyplugin.TargetSync](t, w, "alice"), worldtest.Signals[projectilecomp.ShotEnded](w)
 		waiting := open[:0]
 		for _, r := range open {
 			switch {
@@ -1161,8 +1162,8 @@ func sharedCore(t *testing.T) []string {
 	var core []string
 	for dep := range strings.Lines(string(deps)) {
 		dep = strings.TrimSpace(dep)
-		if strings.HasPrefix(dep, "github.com/argus-labs/world-engine/pkg/cardinal") {
-			t.Errorf("the predictor imports %s", dep) // a component leaf pulls in about 737 packages
+		if dep == "github.com/argus-labs/world-engine/world" || strings.HasPrefix(dep, "github.com/argus-labs/world-engine/world/") {
+			t.Errorf("the predictor imports %s", dep) // the engine: a component leaf pulls it in
 		}
 		if (strings.HasPrefix(dep, "echo_image/") || strings.HasPrefix(dep, "github.com/argus-labs/world-engine/")) &&
 			dep != "echo_image/shards/game/predictor" {

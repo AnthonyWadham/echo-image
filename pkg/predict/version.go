@@ -14,6 +14,8 @@ import (
 // built from, without tests and testdata. Two builds with the same version run the same sim. A server
 // sends its version, and its client predicts only with a predictor stamped with the same one. source is
 // usually an [embed.FS] in the module's root package.
+//
+//world:allow nondet reads the source a binary embeds, the same bytes on every run of a build
 func Version(source fs.FS, tags string) string {
 	h := sha256.New()
 

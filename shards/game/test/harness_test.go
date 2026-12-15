@@ -1,16 +1,14 @@
 package test
 
 import (
-	"context"
 	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/level"
 	"echo_image/pkg/level/bake"
-	"echo_image/pkg/queue"
-	"echo_image/pkg/queue/queuetest"
 	"echo_image/pkg/timestep"
 	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability"
 	"echo_image/shards/game/internal/ability/cast"
+	abilitycomp "echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/ability/hooks"
 	"echo_image/shards/game/internal/arena"
 	"echo_image/shards/game/internal/echo"
@@ -24,24 +22,26 @@ import (
 	"echo_image/shards/game/shard"
 	"encoding/json"
 	"flag"
+	"io/fs"
 	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
-	"go.opentelemetry.io/otel"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
+	"github.com/argus-labs/world-engine/world/worldtest"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 )
 
 func inputOf(session uint32, frames ...playercomp.InputFrame) player.Input {
-	return player.Input{Session: session, Frames: cardinal.SliceOf(frames...)}
+	return player.Input{Session: session, Frames: world.ListOf(frames...)}
 }
 
 func frame(seq uint32, x, y float64) playercomp.InputFrame {
@@ -58,16 +58,45 @@ func tuningOf[T content.File](t testing.TB) T {
 	return v
 }
 
-// withContent is Register with each patch deep-merged into the shipped content file it names, in
+// setup is what a test world boots: the shard's modules on its content, metered by meters, plus fx's
+// system when it has one.
+type setup struct {
+	files  fs.FS
+	meters metric.MeterProvider
+	fx     *emitter
+}
+
+// withContent is the shard with each patch deep-merged into the shipped content file it names, in
 // order, so a test can add a shot type or a champion. Objects merge, and anything else replaces.
-func withContent(t testing.TB, patches ...map[string]string) func(*cardinal.World) {
+func withContent(t testing.TB, patches ...map[string]string) setup {
 	t.Helper()
 	return withFiles(patched(t, patches...))
 }
 
-// withFiles is Register with files in place of the shipped content.
-func withFiles(files content.Overlay) func(*cardinal.World) {
-	return func(world *cardinal.World) { shard.RegisterWith(world, files, otel.GetMeterProvider()) }
+// withFiles is the shard with files in place of the shipped content.
+func withFiles(files fs.FS) setup { return setup{files: files, meters: noop.NewMeterProvider()} }
+
+// newWorld boots s's shard as main does, at this build's tick rate and in its stages, in a harness that
+// checks every tick against a second copy.
+func newWorld(t testing.TB, s setup) *worldtest.Harness {
+	t.Helper()
+	c, err := shard.LoadCatalog(s.files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts, mods, err := world.SimulationConfig(shard.Definition(c, s.meters))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.TickRate, opts.Stages = timestep.Rate, shard.Stages
+	if s.fx != nil {
+		mods = append(mods, world.Module("fx", world.Stage(shard.Move, world.System(castSystem{Plan: s.fx}))))
+	}
+	w := worldtest.NewWithOptions(t, opts, mods...)
+	if s.fx != nil {
+		s.fx.w = w
+	}
+	return w
 }
 
 // onOpen has world tests play the open map, so a new shipped map moves none of them.
@@ -131,17 +160,18 @@ func merge(dst, src map[string]any) {
 	}
 }
 
-// sentTo returns the T the last tick sent to player, failing if any T was broadcast or player didn't
-// get exactly one.
-func sentTo[T cardinal.Event](t *testing.T, w *cardinal.TestWorld, playerID string) T {
+// sentTo returns the T the last tick sent to player, failing if any T was sent to no one or player
+// didn't get exactly one. Every sync event names its player in its To field, which its module routes
+// it by.
+func sentTo[T any](t *testing.T, w *worldtest.Harness, playerID string) T {
 	t.Helper()
 	var found []T
-	for _, sent := range w.Events[T]() {
-		if sent.Recipient == "" {
-			t.Fatalf("%s was broadcast; it must be sent per player", sent.Payload.Name())
-		}
-		if sent.Recipient == playerID {
-			found = append(found, sent.Payload)
+	for _, sent := range worldtest.Events[T](w) {
+		switch reflect.ValueOf(sent).FieldByName("To").Interface().(world.Identity) {
+		case "":
+			t.Fatalf("a %T was sent to no one; it must be sent per player", sent)
+		case w.Player(playerID):
+			found = append(found, sent)
 		}
 	}
 	if len(found) != 1 {
@@ -150,7 +180,7 @@ func sentTo[T cardinal.Event](t *testing.T, w *cardinal.TestWorld, playerID stri
 	return found[0]
 }
 
-func bodiesFor(t *testing.T, w *cardinal.TestWorld, playerID string) player.BodySync {
+func bodiesFor(t *testing.T, w *worldtest.Harness, playerID string) player.BodySync {
 	t.Helper()
 	return sentTo[player.BodySync](t, w, playerID)
 }
@@ -191,7 +221,7 @@ func requireMoved(t *testing.T, before, after player.BodySync, dx, dy float64) {
 // draws others back ticks behind the server, so each frame's view is that far before the tick it
 // applies at.
 type client struct {
-	w       *cardinal.TestWorld
+	w       *worldtest.Harness
 	id      string
 	session uint32
 	seq     uint32
@@ -200,7 +230,7 @@ type client struct {
 
 // next is f numbered as c's next frame, with its view.
 func (c *client) next(f playercomp.InputFrame) playercomp.InputFrame {
-	f.Seq, f.ViewTick = c.seq+1, float64(c.w.TickHeight())-c.back
+	f.Seq, f.ViewTick = c.seq+1, float64(nextTick(c.w))-c.back
 	return f
 }
 
@@ -208,7 +238,7 @@ func (c *client) next(f playercomp.InputFrame) playercomp.InputFrame {
 func (c *client) send(f playercomp.InputFrame) playercomp.InputFrame {
 	f = c.next(f)
 	c.seq = f.Seq
-	c.w.Command(c.id, inputOf(c.session, f))
+	c.w.Send(c.w.Player(c.id), inputOf(c.session, f))
 	return f
 }
 
@@ -228,6 +258,9 @@ func (c *client) fire(aimX, aimY float64) uint32 { return c.cast(0, aimX, aimY) 
 // drawLag is how far behind the server a client draws, in ticks: its interpolation delay and some ping,
 // 0.125 s.
 const drawLag = 0.125 * physics.ServerTickRateHz
+
+// nextTick is the number of the tick w runs next, which applies what a test sends now.
+func nextTick(w *worldtest.Harness) uint64 { return uint64(w.TickNum()) + 1 }
 
 // ticks is seconds in whole ticks at this build's rate, so a test states its times in seconds.
 func ticks(seconds float64) int { return timestep.Ticks(seconds) }
@@ -251,15 +284,15 @@ func primary(t *testing.T) (cast.Def, flight.Shot) {
 }
 
 // duel has alice and bob take their Bodies (on opposite teams), standing still.
-func duel(t *testing.T) (w *cardinal.TestWorld, alice, bob *client) {
+func duel(t *testing.T) (w *worldtest.Harness, alice, bob *client) {
 	t.Helper()
-	w = cardinal.NewTestWorld(t, withContent(t))
+	w = newWorld(t, withContent(t))
 	alice, bob = claim(t, w)
 	return w, alice, bob
 }
 
 // claim has alice and bob take their Bodies in w (on opposite teams), standing still.
-func claim(t *testing.T, w *cardinal.TestWorld) (alice, bob *client) {
+func claim(t *testing.T, w *worldtest.Harness) (alice, bob *client) {
 	t.Helper()
 	alice = &client{w: w, id: "alice", session: 1, back: drawLag}
 	bob = &client{w: w, id: "bob", session: 1, back: drawLag}
@@ -273,7 +306,7 @@ func claim(t *testing.T, w *cardinal.TestWorld) (alice, bob *client) {
 }
 
 // join has player take the next free Body in w, standing still. The dev roster's order sets its team.
-func join(t *testing.T, w *cardinal.TestWorld, player string) *client {
+func join(t *testing.T, w *worldtest.Harness, player string) *client {
 	t.Helper()
 	c := &client{w: w, id: player, session: 1, back: drawLag}
 	c.move(0, 0)
@@ -306,7 +339,8 @@ func skirmish(tb testing.TB) (step func()) {
 	m.Objects = []level.Object{
 		spawnAt(0, -5, 0), spawnAt(0, -5, 3), spawnAt(0, -5, -3), spawnAt(1, 5, 0), spawnAt(1, 5, 3), spawnAt(1, 5, -3),
 	}
-	w := cardinal.NewTestWorld(tb, withFiles(onMap(tb, files, m)))
+	w := newWorld(tb, withFiles(onMap(tb, files, m)))
+	w.DisableShadow() // a tick of the shard alone, not the harness's check
 	var players []*client
 	for _, id := range []string{"a1", "b1", "a2", "b2", "a3", "b3"} {
 		players = append(players, &client{w: w, id: id, session: 1, back: drawLag})
@@ -343,14 +377,14 @@ func TestTickAllocations(t *testing.T) {
 	for range ticks(5) {
 		step()
 	}
-	ceiling := map[int]float64{20: 4000, 60: 6000}[physics.ServerTickRateHz] // measured 3,300 and 4,976
+	const ceiling = 500.0 // measured 391 at 20 Hz and 388 at 60 Hz
 	if got := testing.AllocsPerRun(ticks(2), step); got > ceiling {
 		t.Fatalf("a 3v3 tick allocates %.0f times, past its ceiling of %.0f", got, ceiling)
 	}
 }
 
 // echoOf returns the Echo of the player who owns the Body in s, as viewer sees it.
-func echoOf(t *testing.T, w *cardinal.TestWorld, viewer string, owner body) echoSeen {
+func echoOf(t *testing.T, w *worldtest.Harness, viewer string, owner body) echoSeen {
 	t.Helper()
 	for _, e := range sentTo[echo.EchoSync](t, w, viewer).Echoes.All() {
 		if e.PlayerID == owner.PlayerID {
@@ -364,7 +398,7 @@ func echoOf(t *testing.T, w *cardinal.TestWorld, viewer string, owner body) echo
 }
 
 // rowOf is the row viewer's target_sync shows of the Body or Echo id.
-func rowOf(t *testing.T, w *cardinal.TestWorld, viewer string, id uint64) historyplugin.TargetState {
+func rowOf(t *testing.T, w *worldtest.Harness, viewer string, id uint64) historyplugin.TargetState {
 	t.Helper()
 	for r := range sentTo[historyplugin.TargetSync](t, w, viewer).Targets.Values() {
 		if r.EntityID == id {
@@ -387,7 +421,7 @@ type echoSeen struct {
 }
 
 // moveFor sends c's direction for n ticks, then stops it.
-func moveFor(w *cardinal.TestWorld, c *client, x, y float64, n int) {
+func moveFor(w *worldtest.Harness, c *client, x, y float64, n int) {
 	for range n {
 		c.move(x, y)
 		w.Tick()
@@ -397,7 +431,7 @@ func moveFor(w *cardinal.TestWorld, c *client, x, y float64, n int) {
 }
 
 // shots returns the shots in flight that viewer sees.
-func shots(t *testing.T, w *cardinal.TestWorld, viewer string) []projectile.ProjectileState {
+func shots(t *testing.T, w *worldtest.Harness, viewer string) []projectile.ProjectileState {
 	t.Helper()
 	all := slices.Collect(sentTo[projectile.ProjectileSync](t, w, viewer).Projectiles.Values())
 	return slices.DeleteFunc(all, func(s projectile.ProjectileState) bool { return s.Ended })
@@ -410,7 +444,7 @@ func touching(s projectile.ProjectileState, x, y, r float64) bool {
 }
 
 // flyFor ticks n times with no input.
-func flyFor(w *cardinal.TestWorld, n int) {
+func flyFor(w *worldtest.Harness, n int) {
 	for range n {
 		w.Tick()
 	}
@@ -539,78 +573,66 @@ func baked(t *testing.T, path string, data []byte) {
 	}
 }
 
-// ran is a system a tick ran: its type's name and its hook.
-type ran struct{ name, hook string }
-
-// systemsRun returns the systems one tick of the shard runs, in order. Read from the tick's spans, so it
-// is the order that ran, wherever each system was registered.
-func systemsRun(t *testing.T) []ran {
-	t.Helper()
-	spans := tracetest.NewSpanRecorder()
-	traced := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
-	before := otel.GetTracerProvider()
-	otel.SetTracerProvider(traced)
-	t.Cleanup(func() {
-		otel.SetTracerProvider(before)
-		_ = traced.Shutdown(context.Background()) // before forwards to traced for good, so turn it off
-	})
-	cardinal.NewTestWorld(t, shard.Register).Tick()
-
-	var systems []ran
-	for _, span := range spans.Ended() {
-		var s ran
-		for _, kv := range span.Attributes() {
-			switch kv.Key {
-			case "cardinal.system.name":
-				s.name = strings.TrimPrefix(kv.Value.AsString(), "*")
-			case "cardinal.system.hook":
-				s.hook = kv.Value.AsString()
-			}
-		}
-		if s.name != "" && s.hook != "SYSTEM_HOOK_INIT" {
-			systems = append(systems, s)
-		}
-	}
-	return systems
-}
-
 // The map a tick's state names is live before any system reads it: levelstate's system runs first.
 func TestMapIsLiveFirstInTheTick(t *testing.T) {
-	systems := systemsRun(t)
-	if len(systems) == 0 || !strings.HasPrefix(systems[0].name, "levelstate.") {
-		t.Fatalf("a tick runs %v, want a levelstate system first", systems)
+	systems := newWorld(t, withFiles(content.FS)).Schedule()
+	if len(systems) == 0 || systems[0].Module != "levelstate" {
+		t.Fatalf("a tick runs %v first, want a levelstate system", systems[0].Name)
 	}
 }
 
-// Every recorder and sync reads the tick's final state: each runs in PostUpdate, after every writer,
-// from history.RecordWithDeathsSystem to combat.DeathSystem, the one system there that changes the world.
-func TestReadersRunInPostUpdate(t *testing.T) {
-	reader := func(name string) bool {
-		return strings.HasSuffix(name, ".RecordSystem") || strings.HasSuffix(name, ".SyncSystem")
+// Every recorder and sync reads the tick's final state: each runs in the publish stage, after every
+// writer, from history's RecordSystem to combat's DeathSystem, the one system there that changes the
+// world.
+func TestReadersRunInPublish(t *testing.T) {
+	name := func(s world.ScheduledSystem) string { return s.Type.Name() }
+	reader := func(s world.ScheduledSystem) bool {
+		return strings.HasSuffix(name(s), "RecordSystem") || strings.HasSuffix(name(s), "SyncSystem")
 	}
-	var post []string
-	for _, s := range systemsRun(t) {
+	var publish []world.ScheduledSystem
+	for _, s := range newWorld(t, withFiles(content.FS)).Schedule() {
 		switch {
-		case s.hook == "SYSTEM_HOOK_POST_UPDATE":
-			post = append(post, s.name)
-		case reader(s.name) || s.name == "combat.DeathSystem":
-			t.Errorf("%s runs before PostUpdate", s.name)
+		case s.Stage == shard.Publish:
+			publish = append(publish, s)
+		case reader(s) || name(s) == "DeathSystem":
+			t.Errorf("%s runs in %s, before publish", s.Name, s.Stage)
 		}
 	}
-	if len(post) < 2 || post[0] != "history.RecordWithDeathsSystem" || post[len(post)-1] != "combat.DeathSystem" {
-		t.Fatalf("PostUpdate runs %v, want history.RecordWithDeathsSystem first and combat.DeathSystem last", post)
+	if len(publish) < 2 || name(publish[0]) != "RecordSystem" || name(publish[len(publish)-1]) != "DeathSystem" {
+		t.Fatalf("publish runs %v, want history's RecordSystem first and combat's DeathSystem last", publish)
 	}
-	for _, name := range post[1 : len(post)-1] {
-		if !reader(name) {
-			t.Errorf("%s runs in PostUpdate, where only recorders and syncs come before DeathSystem", name)
+	for _, s := range publish[1 : len(publish)-1] {
+		if !reader(s) {
+			t.Errorf("%s runs in publish, where only recorders and syncs come before DeathSystem", s.Name)
 		}
 	}
 }
 
-// Each intent's senders run before the one system that drains its queue, and each system event's
-// emitters before its readers, as the game's source and one tick show.
+// Each intent's pushers run before the one system that drains its queue, and each signal's senders
+// before its receivers, so nothing waits a tick for its reader. (World checks only that a sender runs
+// before some receiver.)
 func TestSendersRunBeforeTheirReceivers(t *testing.T) {
-	queuetest.CheckOrder(t, shard.Register, "../internal", "../../../pkg")
+	last, first := map[string]world.ScheduledSystem{}, map[string]world.ScheduledSystem{}
+	order := map[string]int{}
+	for i, s := range newWorld(t, withFiles(content.FS)).Schedule() {
+		order[s.Name] = i
+		for _, v := range slices.Concat(s.Sends, s.Pushes) {
+			last[v] = s
+		}
+		for _, v := range slices.Concat(s.Recvs, s.Drains) {
+			if _, ok := first[v]; !ok {
+				first[v] = s
+			}
+		}
+	}
+	if len(first) == 0 {
+		t.Fatal("no system receives a signal or drains a queue")
+	}
+	for v, recv := range first {
+		if send, ok := last[v]; ok && order[send.Name] > order[recv.Name] {
+			t.Errorf("%s sends %s after %s receives it", send.Name, v, recv.Name)
+		}
+	}
 }
 
 // spawnOf is where the dev roster's Body i starts on the shipped default map, and its radius, known
@@ -723,49 +745,76 @@ func onMap(t testing.TB, files content.Overlay, m level.Map) content.Overlay {
 }
 
 // duelOn is duel on the shipped map with solids in place of its own.
-func duelOn(t *testing.T, solids ...level.Solid) (w *cardinal.TestWorld, alice, bob *client) {
+func duelOn(t *testing.T, solids ...level.Solid) (w *worldtest.Harness, alice, bob *client) {
 	t.Helper()
-	w = cardinal.NewTestWorld(t, withFiles(onMap(t, content.Overlay{}, openWith(t, solids...))))
+	w = newWorld(t, withFiles(onMap(t, content.Overlay{}, openWith(t, solids...))))
 	alice, bob = claim(t, w)
 	return w, alice, bob
 }
 
 // fxDuelOn is fxDuel on the shipped map with solids in place of its own.
-func fxDuelOn(t *testing.T, solids ...level.Solid) (w *cardinal.TestWorld, alice, bob *client, fx *emitter) {
+func fxDuelOn(t *testing.T, solids ...level.Solid) (w *worldtest.Harness, alice, bob *client, fx *emitter) {
 	t.Helper()
 	fx = &emitter{}
 	files := onMap(t, patched(t, effectKinds), openWith(t, solids...))
-	w = cardinal.NewTestWorld(t, withEmitter(withFiles(files), fx))
+	w = newWorld(t, withEmitter(withFiles(files), fx))
 	alice, bob = claim(t, w)
 	return w, alice, bob, fx
 }
 
 // radiusOf returns the radius of b's collider circle.
-func radiusOf(w *cardinal.TestWorld, b body) float64 {
-	return w.Entity(cardinal.EntityID(b.EntityID)).Get[physics2d.PhysicsBody2D]().Shapes.At(0).Radius
+func radiusOf(t *testing.T, w *worldtest.Harness, b body) float64 {
+	t.Helper()
+	return get[physics2d.PhysicsBody2D](t, w, world.Entity(b.EntityID)).Shapes.At(0).Radius
 }
 
-// emitter sends intents and emits system events in the next tick's PreUpdate, as a reactor would, so
-// each owner drains its intents that tick. An effect then applies from the tick after that; damage and
-// heals apply that tick.
-type emitter struct{ pending []func(*cardinal.World) }
-
-func (e *emitter) Run(w *cardinal.World) {
-	for _, run := range e.pending {
-		run(w)
+// get reads e's T, failing if e has none.
+func get[T any](t *testing.T, w *worldtest.Harness, e world.Entity) T {
+	t.Helper()
+	v, ok := worldtest.Get[T](w, e)
+	if !ok {
+		t.Fatalf("entity %v has no %T", e, v)
 	}
-	e.pending = nil
+	return v
 }
 
-// emit emits ev in the next tick.
-func emit[T interface{ Name() string }](e *emitter, ev T) {
-	e.pending = append(e.pending, func(w *cardinal.World) { w.EmitSystemEvent(ev) })
+// with returns the entities that have a T, in spawn order. Every entity the game spawns is the host's.
+func with[T any](w *worldtest.Harness) []world.Entity {
+	return slices.DeleteFunc(w.OwnedBy(world.HostIdentity), func(e world.Entity) bool { return !worldtest.Has[T](w, e) })
+}
+
+// emitter sends what a test asks for in the next tick, as other systems would: intents to their owners'
+// queues, which each owner drains that tick, and casts to the hooks. An effect then applies from the
+// tick after that; damage and heals apply that tick.
+type emitter struct {
+	w     *worldtest.Harness
+	casts map[world.TickNum][]abilitycomp.AbilityCast
+}
+
+// castSystem sends the casts fx holds for this tick, at the end of the move stage, as CastSystem does
+// before it. A plan by tick number gives the harness's second world the same casts.
+type castSystem struct {
+	Plan  *emitter
+	Casts world.Send[abilitycomp.AbilityCast]
+}
+
+func (s castSystem) Run(t world.Tick) {
+	for _, c := range s.Plan.casts[t.Number] {
+		s.Casts.Send(c)
+	}
+}
+
+// cast sends c in the next tick.
+func (e *emitter) cast(c abilitycomp.AbilityCast) {
+	if e.casts == nil {
+		e.casts = map[world.TickNum][]abilitycomp.AbilityCast{}
+	}
+	next := e.w.TickNum() + 1
+	e.casts[next] = append(e.casts[next], c)
 }
 
 // send sends r to its owner's queue in the next tick.
-func send[R queue.Request](e *emitter, r R) {
-	e.pending = append(e.pending, func(w *cardinal.World) { queue.Send(w, r) })
-}
+func send[R any](e *emitter, r R) { worldtest.PushQueue(e.w, r) }
 
 // effect sends in for b.
 func (e *emitter) effect(b body, in effectcomp.EffectIntent) {
@@ -773,19 +822,17 @@ func (e *emitter) effect(b body, in effectcomp.EffectIntent) {
 	send(e, in)
 }
 
-// withEmitter is setup plus fx, in PreUpdate so the resolvers see what it emits.
-func withEmitter(setup func(*cardinal.World), fx *emitter) func(*cardinal.World) {
-	return func(world *cardinal.World) {
-		setup(world)
-		world.RegisterSystem(fx, cardinal.WithHook(cardinal.PreUpdate))
-	}
+// withEmitter is s plus fx, so the casts fx holds run.
+func withEmitter(s setup, fx *emitter) setup {
+	s.fx = fx
+	return s
 }
 
 // fxDuel is duel, plus fx to emit effects, damage and heals.
-func fxDuel(t *testing.T) (w *cardinal.TestWorld, alice, bob *client, fx *emitter) {
+func fxDuel(t *testing.T) (w *worldtest.Harness, alice, bob *client, fx *emitter) {
 	t.Helper()
 	fx = &emitter{}
-	w = cardinal.NewTestWorld(t, withEmitter(withContent(t, effectKinds), fx))
+	w = newWorld(t, withEmitter(withContent(t, effectKinds), fx))
 	alice, bob = claim(t, w)
 	return w, alice, bob, fx
 }

@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"math"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
+	"github.com/argus-labs/world-engine/world/worldtest"
 
 	"echo_image/pkg/level"
 	"echo_image/pkg/levelstate"
@@ -53,54 +53,68 @@ func config(t *testing.T) levelstate.Config {
 	}
 }
 
-// probe is a PreUpdate system after the plugin. It keeps what it saw last tick.
+// script is what a test's game does and sees, by tick: a script by tick number gives the harness's
+// second world the same asks.
+type script struct {
+	asks   map[world.TickNum]string
+	errs   map[world.TickNum]error
+	shapes map[world.TickNum]int
+}
+
+// asker asks for the map its script names for this tick, after levelstate's system, as a game's system
+// would.
+type asker struct {
+	Script  *script
+	Maps    *levelstate.Maps
+	Current world.WriteSingleton[levelstate.Current]
+}
+
+func (s asker) Run(t world.Tick) {
+	if id, ok := s.Script.asks[t.Number]; ok {
+		s.Script.errs[t.Number] = s.Maps.Change(s.Current, id)
+	}
+}
+
+// probe keeps how many shapes the live map has, as a system after the asker sees it.
 type probe struct {
-	plugin  *levelstate.Plugin
-	shapes  int
-	changed []levelstate.Changed
+	Script *script
+	Live   levelstate.Live
 }
 
-func (s *probe) Run(w *cardinal.World) {
-	s.shapes = s.plugin.Engine().Counters().ShapeCount
-	s.changed = slices.Collect(w.SystemEvents[levelstate.Changed]())
-}
+func (s probe) Run(t world.Tick) { s.Script.shapes[t.Number] = s.Live.Engine().Counters().ShapeCount }
 
-// newWorld registers the plugin first, then the probe, and runs Init.
-func newWorld(t *testing.T, cfg levelstate.Config) (*cardinal.TestWorld, *levelstate.Plugin, *probe) {
+// newWorld runs levelstate's module first, then a game of an asker and a probe, and runs Init.
+func newWorld(t *testing.T, m *levelstate.Maps) (*worldtest.Harness, *script) {
 	t.Helper()
-	p, err := levelstate.NewPlugin(cfg)
+	sc := &script{asks: map[world.TickNum]string{}, errs: map[world.TickNum]error{}, shapes: map[world.TickNum]int{}}
+	const stage world.StageName = "tick"
+	w := worldtest.NewWithOptions(t, world.Options{Stages: []world.StageName{stage}},
+		levelstate.Module(m, stage),
+		world.Module("game", world.Stage(stage,
+			world.System(asker{Script: sc, Maps: m}),
+			world.System(probe{Script: sc, Live: levelstate.Live{Maps: m}}),
+		)),
+	)
+	return w, sc
+}
+
+// maps builds cfg's maps.
+func maps(t *testing.T, cfg levelstate.Config) *levelstate.Maps {
+	t.Helper()
+	m, err := levelstate.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &probe{plugin: p}
-	w := cardinal.NewTestWorld(t, func(w *cardinal.World) {
-		w.RegisterPlugin(p)
-		w.RegisterSystem(s, cardinal.WithHook(cardinal.PreUpdate))
-	})
-	return w, p, s
+	return m
 }
 
-type row struct {
-	Current levelstate.Current
+func state(w *worldtest.Harness) levelstate.Current {
+	return worldtest.GetSingleton[levelstate.Current](w)
 }
 
-// holder returns the entity that holds Current.
-func holder(t *testing.T, w *cardinal.TestWorld) cardinal.Entity {
-	t.Helper()
-	e, err := w.Contains[row]().Iter().Single()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
-func state(t *testing.T, w *cardinal.TestWorld) levelstate.Current {
-	t.Helper()
-	return holder(t, w).Get[levelstate.Current]()
-}
-
-// NewPlugin refuses a map with no ID, a map that doesn't decode, and a default that isn't a map.
-func TestNewPluginRefuses(t *testing.T) {
+// New refuses a map with no ID, a map that doesn't decode, one the game's rules refuse, and a default
+// that isn't a map.
+func TestNewRefuses(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		edit func(*levelstate.Config)
@@ -120,80 +134,67 @@ func TestNewPluginRefuses(t *testing.T) {
 	} {
 		cfg := config(t)
 		c.edit(&cfg)
-		if _, err := levelstate.NewPlugin(cfg); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := levelstate.New(cfg); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error with %q", c.name, err, c.want)
 		}
 	}
 }
 
-// A plugin keeps one world's live map, so a second world can't register it.
-func TestRegisterServesOneWorld(t *testing.T) {
-	p, err := levelstate.NewPlugin(config(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cardinal.NewTestWorld(t, p.Register)
-	var got any
-	func() {
-		defer func() { got = recover() }()
-		cardinal.NewTestWorld(t, p.Register)
-	}()
-	if !strings.Contains(fmt.Sprint(got), "serves one world") {
-		t.Errorf("a second Register: got %v, want a panic", got)
+// Maps never change once built, so any number of worlds share them: each keeps its live map in state.
+func TestMapsServeAnyNumberOfWorlds(t *testing.T) {
+	m := maps(t, config(t))
+	one, sc := newWorld(t, m)
+	other, _ := newWorld(t, m)
+	sc.asks[one.TickNum()+1] = "pillar"
+	one.TickN(2)
+	other.TickN(2)
+	if a, b := state(one).ID, state(other).ID; a != "pillar" || b != "open" {
+		t.Fatalf("live maps %q and %q, want pillar in the world that asked and open in the other", a, b)
 	}
 }
 
-// Change keeps the live map for the rest of the tick. The next tick's first system swaps it in, raises the
-// epoch and emits Changed, so every later system sees the new map and the event.
+// Change keeps the live map for the rest of the tick. The next tick's first system swaps it in and raises
+// the epoch, so every later system sees the new map.
 func TestChangeSwapsFirstInTheNextTick(t *testing.T) {
 	cfg := config(t)
-	w, p, s := newWorld(t, cfg)
+	w, sc := newWorld(t, maps(t, cfg))
+	asked := w.TickNum() + 1
+	sc.asks[asked] = "pillar"
 	w.Tick()
-	if err := p.Change(w.World, "pillar"); err != nil {
-		t.Fatal(err)
-	}
-	if got := state(t, w); got.ID != "open" || got.Next != "pillar" || p.Engine().Counters().ShapeCount != 4 {
-		t.Fatalf("before the next tick: state %+v, want open live and pillar next", got)
+	if got := state(w); sc.errs[asked] != nil || got.ID != "open" || got.Next != "pillar" || sc.shapes[asked] != 4 {
+		t.Fatalf("the tick it asked: error %v, state %+v and %d shapes seen, want open live and pillar next",
+			sc.errs[asked], got, sc.shapes[asked])
 	}
 	w.Tick()
 	want := levelstate.Current{ID: "pillar", Hash: sha256.Sum256(cfg.Maps["pillar"]), Epoch: 2}
-	if got := state(t, w); got != want {
-		t.Errorf("state %+v, want %+v", got, want)
-	}
-	if s.shapes != 5 || len(p.Map().Solids) != 1 {
-		t.Errorf("a later system saw %d shapes and Map %d solids, want pillar's 5 and 1", s.shapes, len(p.Map().Solids))
-	}
-	if want := []levelstate.Changed{{Previous: "open", ID: "pillar", Epoch: 2}}; !slices.Equal(s.changed, want) {
-		t.Errorf("a later system saw %+v, want %+v", s.changed, want)
-	}
-	w.Tick()
-	if len(s.changed) != 0 {
-		t.Errorf("the tick after saw %+v, want nothing", s.changed)
+	if got := state(w); got != want || sc.shapes[asked+1] != 5 {
+		t.Errorf("the next tick: state %+v and %d shapes seen, want %+v and pillar's 5", got, sc.shapes[asked+1], want)
 	}
 }
 
 // Asking for the live map changes nothing.
 func TestChangeToTheLiveMapChangesNothing(t *testing.T) {
 	cfg := config(t)
-	w, p, s := newWorld(t, cfg)
-	if err := p.Change(w.World, "open"); err != nil {
-		t.Fatal(err)
-	}
-	w.Tick()
+	w, sc := newWorld(t, maps(t, cfg))
+	sc.asks[w.TickNum()+1] = "open"
+	w.TickN(2)
 	want := levelstate.Current{ID: "open", Hash: sha256.Sum256(cfg.Maps["open"]), Epoch: 1}
-	if got := state(t, w); got != want || len(s.changed) != 0 {
-		t.Errorf("state %+v and %+v, want %+v and nothing", got, s.changed, want)
+	if got := state(w); got != want {
+		t.Errorf("state %+v, want %+v", got, want)
 	}
 }
 
 // Change refuses a map the build lacks, and leaves state as it was.
 func TestChangeRefusesAMapTheBuildLacks(t *testing.T) {
 	cfg := config(t)
-	w, p, _ := newWorld(t, cfg)
-	if err := p.Change(w.World, "cave"); err == nil || !strings.Contains(err.Error(), `no map "cave"`) {
+	w, sc := newWorld(t, maps(t, cfg))
+	asked := w.TickNum() + 1
+	sc.asks[asked] = "cave"
+	w.Tick()
+	if err := sc.errs[asked]; err == nil || !strings.Contains(err.Error(), `no map "cave"`) {
 		t.Errorf("got %v, want an error", err)
 	}
-	if got, want := state(t, w), (levelstate.Current{
+	if got, want := state(w), (levelstate.Current{
 		ID: "open", Hash: sha256.Sum256(cfg.Maps["open"]), Epoch: 1,
 	}); got != want {
 		t.Errorf("state %+v, want %+v", got, want)

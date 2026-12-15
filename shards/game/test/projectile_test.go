@@ -18,13 +18,14 @@ import (
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
+	"github.com/argus-labs/world-engine/world/worldtest"
 )
 
 // firstTouch is the step, counted from the one c's shot left on, whose path first touches a circle of
 // radius r that lies dist from where it left, along its path. Its speed and size come from body_sync.
-func firstTouch(t *testing.T, w *cardinal.TestWorld, c *client, dist, r float64) int {
+func firstTouch(t *testing.T, w *worldtest.Harness, c *client, dist, r float64) int {
 	t.Helper()
 	s := bodiesFor(t, w, c.id).You.Shots.At(0)
 	return int((dist - r - s.Radius) / (math.Hypot(s.VelX, s.VelY) * physics.SecondsPerTick))
@@ -32,7 +33,7 @@ func firstTouch(t *testing.T, w *cardinal.TestWorld, c *client, dist, r float64)
 
 // fireAtEcho has alice fire at bob's Echo and checks the shot left. It returns the step after that
 // whose path first touches the Echo, short of the shot's range.
-func fireAtEcho(t *testing.T, w *cardinal.TestWorld, alice *client) int {
+func fireAtEcho(t *testing.T, w *worldtest.Harness, alice *client) int {
 	t.Helper()
 	from := yourBody(t, bodiesFor(t, w, "alice"))
 	to := echoOf(t, w, "alice", yourBody(t, bodiesFor(t, w, "bob")))
@@ -50,14 +51,14 @@ func fireAtEcho(t *testing.T, w *cardinal.TestWorld, alice *client) int {
 }
 
 // endedShots returns the shots viewer saw end this tick, each where it ended.
-func endedShots(t *testing.T, w *cardinal.TestWorld, viewer string) []projectile.ProjectileState {
+func endedShots(t *testing.T, w *worldtest.Harness, viewer string) []projectile.ProjectileState {
 	t.Helper()
 	all := slices.Collect(sentTo[projectile.ProjectileSync](t, w, viewer).Projectiles.Values())
 	return slices.DeleteFunc(all, func(s projectile.ProjectileState) bool { return !s.Ended })
 }
 
 // flyUntilEnded ticks until viewer sees shots end, at most n ticks, and returns where they ended.
-func flyUntilEnded(t *testing.T, w *cardinal.TestWorld, viewer string, n int) []projectile.ProjectileState {
+func flyUntilEnded(t *testing.T, w *worldtest.Harness, viewer string, n int) []projectile.ProjectileState {
 	t.Helper()
 	for range n {
 		w.Tick()
@@ -97,7 +98,7 @@ func TestShotDamagesEnemyEcho(t *testing.T) {
 // HP 0, alive until the shot reached it, in its echo_sync and its target_sync alike. Then it's gone.
 func TestKilledEchoLastsUntilTheShotReachesIt(t *testing.T) {
 	_, shot := primary(t)
-	w := cardinal.NewTestWorld(t, withContent(t, map[string]string{
+	w := newWorld(t, withContent(t, map[string]string{
 		"player/tuning.json": fmt.Sprintf(`{"champions": {"starter": {"max_hp": %v}}}`, shot.Damage),
 	}))
 	alice, bob := claim(t, w)
@@ -121,7 +122,7 @@ func TestKilledEchoLastsUntilTheShotReachesIt(t *testing.T) {
 			t.Fatalf("bob's Echo is still sent a tick after it died: %+v", e)
 		}
 	}
-	if w.Entity(cardinal.EntityID(got.EntityID)).Has[combatcomp.Health]() {
+	if worldtest.Has[combatcomp.Health](w, world.Entity(got.EntityID)) {
 		t.Fatal("bob's Echo is still in the world a tick after it died")
 	}
 }
@@ -129,7 +130,7 @@ func TestKilledEchoLastsUntilTheShotReachesIt(t *testing.T) {
 // An enemy Body on the path in front of bob's Echo where alice drew it stops the shot there: bob stood
 // half over his Echo, toward her, and walked off after her view. The Echo takes no damage.
 func TestEnemyBodyBlocksShot(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withContent(t, deepWindow)) // a view 0.375 s back
+	w := newWorld(t, withContent(t, deepWindow)) // a view 0.375 s back
 	alice, bob := claim(t, w)
 	moveFor(w, bob, -1, 0, ticks(0.1))
 	drawn := yourBody(t, bodiesFor(t, w, "bob"))
@@ -170,7 +171,7 @@ func TestBodyOnItsEchoShieldsIt(t *testing.T) {
 // A shot meets bob where alice drew him: he walked off its path after her view, and it still stops on
 // him.
 func TestShotHitsWhereTheViewHadIt(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withContent(t, deepWindow)) // a view 0.4 s back
+	w := newWorld(t, withContent(t, deepWindow)) // a view 0.4 s back
 	alice, bob := claim(t, w)
 	moveFor(w, bob, 0, -1, ticks(0.5))          // off his Echo
 	alice.back = 0.4 * physics.ServerTickRateHz // her views at step k are of the tick before he leaves, 0.35 s before it
@@ -208,18 +209,18 @@ func TestShotHitsWhereTheViewHadIt(t *testing.T) {
 func TestViewNeverGoesBack(t *testing.T) {
 	for _, c := range []struct {
 		name    string
-		between func(w *cardinal.TestWorld, alice *client)
+		between func(w *worldtest.Harness, alice *client)
 	}{
-		{"one session", func(*cardinal.TestWorld, *client) {}},
-		{"new session", func(_ *cardinal.TestWorld, alice *client) { alice.restart() }},
-		{"after a view that isn't a number", func(w *cardinal.TestWorld, alice *client) {
+		{"one session", func(*worldtest.Harness, *client) {}},
+		{"new session", func(_ *worldtest.Harness, alice *client) { alice.restart() }},
+		{"after a view that isn't a number", func(w *worldtest.Harness, alice *client) {
 			alice.back = math.NaN()
 			alice.move(0, 0)
 			w.Tick()
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := cardinal.NewTestWorld(t, withContent(t, deepWindow)) // a view 0.375 s back
+			w := newWorld(t, withContent(t, deepWindow)) // a view 0.375 s back
 			alice, bob := claim(t, w)
 			moveFor(w, bob, 0, -1, ticks(0.5)) // off his Echo
 			alice.back = 0.075 * physics.ServerTickRateHz
@@ -248,7 +249,7 @@ func TestViewNeverGoesBack(t *testing.T) {
 // and sends no frame, her shot is judged as every screen draws the tick, and flies on past where her
 // older view drew bob.
 func TestShotOfAClientWithNoFrameIsJudgedNow(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withContent(t, deepWindow)) // a view 0.4 s back
+	w := newWorld(t, withContent(t, deepWindow)) // a view 0.4 s back
 	alice, bob := claim(t, w)
 	moveFor(w, bob, 0, -1, ticks(0.5)) // off his Echo
 	alice.back = 0.4 * physics.ServerTickRateHz
@@ -257,7 +258,7 @@ func TestShotOfAClientWithNoFrameIsJudgedNow(t *testing.T) {
 	w.Tick()
 	k := firstTouch(t, w, alice, math.Hypot(to.X-from.X, to.Y-from.Y), to.Radius)
 	alice.restart()
-	w.Command(alice.id, inputOf(alice.session))
+	w.Send(w.Player(alice.id), inputOf(alice.session))
 	for i := 1; i <= k; i++ {
 		if i > k-ticks(0.35) {
 			bob.move(0, 1)
@@ -277,7 +278,7 @@ func TestShotMeetsTargetBetweenRows(t *testing.T) {
 		up   int // where her screen drew him as her shot's center passed him, above the path
 		hits bool
 	}{{0, true}, {4, false}} {
-		w := cardinal.NewTestWorld(t, withContent(t, map[string]string{"ability/tuning.json": fmt.Sprintf(
+		w := newWorld(t, withContent(t, map[string]string{"ability/tuning.json": fmt.Sprintf(
 			`{"abilities": {"dash": {"params": {"distance": %v, "seconds": 0.3}}}}`, 0.3*physics.ServerTickRateHz)}))
 		alice, bob := claim(t, w)
 		moveFor(w, bob, -1, 0, ticks(0.4)) // off his Echo, toward her
@@ -363,8 +364,8 @@ func TestEchoShotHitsLive(t *testing.T) {
 	moveFor(w, bob, 0, 1, ticks(0.5)) // off his Echo
 	mine := echoOf(t, w, "alice", yourBody(t, bodiesFor(t, w, "alice")))
 	target := echoOf(t, w, "alice", yourBody(t, bodiesFor(t, w, "bob")))
-	cause := abilitycomp.Cause{Caster: cardinal.EntityID(mine.EntityID), Ability: kit(t)[0]}
-	emit(fx, abilitycomp.AbilityCast{Cause: cause, AimX: target.X - mine.X, AimY: target.Y - mine.Y})
+	cause := abilitycomp.Cause{Caster: world.Entity(mine.EntityID), Ability: kit(t)[0]}
+	fx.cast(abilitycomp.AbilityCast{Cause: cause, AimX: target.X - mine.X, AimY: target.Y - mine.Y})
 	_, shot := primary(t)
 	ended := flyUntilEnded(t, w, "bob",
 		int(math.Ceil(math.Hypot(target.X-mine.X, target.Y-mine.Y)/(shot.Speed*physics.SecondsPerTick)))+1)
@@ -383,7 +384,7 @@ func TestEchoShotHitsLive(t *testing.T) {
 // Shots pass allies: alice's shot flies through carol, her teammate 2 m in front of her, and carol's
 // Echo, where she drew them.
 func TestShotPassesThroughAllies(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withFiles(twoVsTwo(t)))
+	w := newWorld(t, withFiles(twoVsTwo(t)))
 	alice, _ := claim(t, w)
 	join(t, w, "carol")
 	from := yourBody(t, bodiesFor(t, w, "alice"))
@@ -405,7 +406,7 @@ func TestShotPassesThroughAllies(t *testing.T) {
 // Each is sent once more, at its range, its last tick flown from where the one before ended.
 func TestShotExpiresAtRange(t *testing.T) {
 	fx := &emitter{}
-	w := cardinal.NewTestWorld(t, withEmitter(withContent(t), fx))
+	w := newWorld(t, withEmitter(withContent(t), fx))
 	claim(t, w)
 	def, shot := primary(t)
 	hook, _ := hooks.Bind(def.Hook, def.Params) // primary checked it
@@ -445,7 +446,7 @@ func TestShotExpiresAtRange(t *testing.T) {
 // shot for the old one.
 func TestNewShotTakesAnEndedOnesSlotButNotItsID(t *testing.T) {
 	fx := &emitter{}
-	w := cardinal.NewTestWorld(t, withEmitter(withContent(t), fx))
+	w := newWorld(t, withEmitter(withContent(t), fx))
 	claim(t, w)
 	def, shot := primary(t)
 	hook, _ := hooks.Bind(def.Hook, def.Params) // primary checked it
@@ -463,12 +464,12 @@ func TestNewShotTakesAnEndedOnesSlotButNotItsID(t *testing.T) {
 	if len(first) != 1 || len(ended) != 1 || len(next) != 1 {
 		t.Fatalf("%d shots, then %d ended, then %d, want one each", len(first), len(ended), len(next))
 	}
-	was, now := cardinal.EntityID(first[0].EntityID), cardinal.EntityID(next[0].EntityID)
-	if ended[0].EntityID != first[0].EntityID || uint32(now) != uint32(was) || now == was {
-		t.Fatalf("shot %v ended as %d, then shot %v; want the new one in its slot (the low 32 bits), with its own ID",
+	was, now := world.Entity(first[0].EntityID), world.Entity(next[0].EntityID)
+	if ended[0].EntityID != first[0].EntityID || now.Index() != was.Index() || now == was {
+		t.Fatalf("shot %v ended as %d, then shot %v; want the new one in its slot (its index), with its own ID",
 			was, ended[0].EntityID, now)
 	}
-	if w.Entity(was).Has[projectilecomp.Projectile]() {
+	if worldtest.Has[projectilecomp.Projectile](w, was) {
 		t.Fatalf("the ended shot's ID %v still names an entity", was)
 	}
 }
@@ -546,7 +547,7 @@ func TestShotMeetsEchoWhereItIsNow(t *testing.T) {
 	hook, _ := hooks.Bind(def.Hook, def.Params) // primary checked it
 	a := yourBody(t, bodiesFor(t, w, "alice"))
 	x := now.X + step + tuningOf[echo.EchoTuning](t).HitRadius + shot.Radius - step/2
-	send(fx, projectilecomp.LaunchIntent{Shot: hook.Refs.Shots[0], Owner: cardinal.EntityID(a.EntityID), Team: a.Team,
+	send(fx, projectilecomp.LaunchIntent{Shot: hook.Refs.Shots[0], Owner: world.Entity(a.EntityID), Team: a.Team,
 		From: physics2d.Vec2{X: x, Y: now.Y - 0.3}, Dir: physics2d.Vec2{Y: 1}})
 	bob.move(1, 0)
 	w.Tick()
@@ -559,14 +560,14 @@ func TestShotMeetsEchoWhereItIsNow(t *testing.T) {
 // content: a 2v2, and a shot that passes Bodies).
 func TestShotMeetsAnEchoTheTickItSpawns(t *testing.T) {
 	fx := &emitter{}
-	w := cardinal.NewTestWorld(t, withEmitter(withFiles(twoVsTwo(t, map[string]string{
+	w := newWorld(t, withEmitter(withFiles(twoVsTwo(t, map[string]string{
 		"projectile/tuning.json": `{"shots": {"lance": {"speed": 15, "range": 20, "radius": 0.15, "damage": 10,
 			"meets": [{"kinds": ["body"], "do": "pass"}]}}}`,
 	})), fx))
 	claim(t, w)
 	b := yourBody(t, bodiesFor(t, w, "bob"))
 	// carol joins at (-3, 0), and her Echo spawns there as bob's lance flies up through her Body.
-	send(fx, projectilecomp.LaunchIntent{Shot: "lance", Owner: cardinal.EntityID(b.EntityID), Team: b.Team,
+	send(fx, projectilecomp.LaunchIntent{Shot: "lance", Owner: world.Entity(b.EntityID), Team: b.Team,
 		From: physics2d.Vec2{X: -3, Y: -0.7}, Dir: physics2d.Vec2{Y: 1}})
 	join(t, w, "carol")
 	if got := echoOf(t, w, "alice", yourBody(t, bodiesFor(t, w, "carol"))); got.HP != got.MaxHP-10 {
@@ -576,7 +577,7 @@ func TestShotMeetsAnEchoTheTickItSpawns(t *testing.T) {
 
 // shootEcho has alice fire kit slot 0 at bob's Echo, and ticks until the shot is gone. It returns his
 // Echo's HP then.
-func shootEcho(t *testing.T, w *cardinal.TestWorld, alice *client) float64 {
+func shootEcho(t *testing.T, w *worldtest.Harness, alice *client) float64 {
 	t.Helper()
 	from, bob := yourBody(t, bodiesFor(t, w, "alice")), yourBody(t, bodiesFor(t, w, "bob"))
 	to := echoOf(t, w, "alice", bob)
@@ -595,7 +596,7 @@ func shootEcho(t *testing.T, w *cardinal.TestWorld, alice *client) float64 {
 // A shot type's own rules come before the defaults: a shot that passes Bodies hits the Echo behind an
 // enemy Body, half over it (test content).
 func TestShotTypeRulesComeFirst(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withContent(t, map[string]string{
+	w := newWorld(t, withContent(t, map[string]string{
 		"ability/tuning.json": `{"kits": {"starter": ["lance"]},
 			"abilities": {"lance": {"aimed": true, "hook": "launch", "params": {"shot": "lance"}}}}`,
 		"projectile/tuning.json": `{"shots": {"lance": {"speed": 15, "range": 20, "radius": 0.15, "damage": 10,
@@ -613,7 +614,7 @@ func TestShotTypeRulesComeFirst(t *testing.T) {
 // content).
 func TestShotRulesSeeTags(t *testing.T) {
 	fx := &emitter{}
-	w := cardinal.NewTestWorld(t, withEmitter(withContent(t, effectKinds, map[string]string{
+	w := newWorld(t, withEmitter(withContent(t, effectKinds, map[string]string{
 		"ability/tuning.json": `{"kits": {"starter": ["needle"]},
 			"abilities": {"needle": {"aimed": true, "hook": "launch", "params": {"shot": "needle"}}}}`,
 		"projectile/tuning.json": `{"shots": {"needle": {"speed": 15, "range": 20, "radius": 0.15, "damage": 10,
@@ -641,7 +642,7 @@ func TestLaunchOrderIsFixed(t *testing.T) {
 		Team: 1, From: physics2d.Vec2{Y: 5}, Dir: physics2d.Vec2{Y: 1}}
 	teams := func(order ...projectilecomp.LaunchIntent) map[uint64]uint8 {
 		fx := &emitter{}
-		w := cardinal.NewTestWorld(t, withEmitter(withContent(t), fx))
+		w := newWorld(t, withEmitter(withContent(t), fx))
 		claim(t, w)
 		for _, in := range order {
 			send(fx, in)

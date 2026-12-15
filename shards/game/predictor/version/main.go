@@ -9,4 +9,4 @@ import (
 	echoimage "echo_image"
 )
 
-func main() { fmt.Println(echoimage.SimVersion()) }
+func main() { fmt.Println(echoimage.SimVersion()) } //world:allow nondet a build tool, not the sim

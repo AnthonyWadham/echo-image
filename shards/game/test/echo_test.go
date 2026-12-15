@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 )
 
 // echoDelay returns the Echo delay of the champion dev Bodies play, in ticks.
@@ -33,7 +33,7 @@ func TestYouStateHasYourEchosPath(t *testing.T) {
 		{"short", 0.1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := cardinal.NewTestWorld(t, withContent(t, map[string]string{
+			w := newWorld(t, withContent(t, map[string]string{
 				"echo/tuning.json": fmt.Sprintf(`{"champions": {"starter": {"delay_seconds": %v}}}`, c.delay),
 			}))
 			alice, _ := claim(t, w)
@@ -73,14 +73,14 @@ func TestEchoRetracesItsBody(t *testing.T) {
 	})
 	for _, c := range []struct {
 		name  string
-		setup func(*cardinal.World)
+		setup setup
 		delay int
 	}{
 		{"shipped", withContent(t), echoDelay(t)},
 		{"quick", quick, 2 * physics.ServerTickRateHz},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := cardinal.NewTestWorld(t, c.setup)
+			w := newWorld(t, c.setup)
 			alice, _ := claim(t, w)
 			spawn := yourBody(t, bodiesFor(t, w, "alice"))
 			var path []body
@@ -151,7 +151,7 @@ func TestEnemyBodyOnEchoDoesNotHurtIt(t *testing.T) {
 
 // A champion's Echo can have no anti-camp, or another area (test content: a champion with none).
 func TestChampionWithoutAntiCamp(t *testing.T) {
-	w := cardinal.NewTestWorld(t, withContent(t, map[string]string{
+	w := newWorld(t, withContent(t, map[string]string{
 		"player/tuning.json": `{"champions": {"ghost": {"move_speed": 5, "radius": 0.5, "max_hp": 100}},
 			"dev_champion": "ghost"}`,
 		"ability/tuning.json": `{"kits": {"ghost": ["bolt"]}}`,
@@ -171,7 +171,7 @@ func TestEchoDeathPutsItsPlayerOut(t *testing.T) {
 	w, alice, bob, fx := fxDuel(t)
 	a := yourBody(t, bodiesFor(t, w, "alice"))
 	mine := echoOf(t, w, "alice", a)
-	send(fx, combatcomp.DamageIntent{Target: cardinal.EntityID(mine.EntityID), Amount: mine.MaxHP})
+	send(fx, combatcomp.DamageIntent{Target: world.Entity(mine.EntityID), Amount: mine.MaxHP})
 	w.Tick() // her Echo dies; out applies from the next tick
 
 	b := yourBody(t, bodiesFor(t, w, "bob"))

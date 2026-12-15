@@ -76,9 +76,10 @@ func New(config Config) (*Maps, error) {
 	return m, nil
 }
 
-// Module declares Current and the system that keeps it, at Init and first in stage. List the module
-// before the game's, so the map is live before anything in stage reads it.
-func (m *Maps) Module(stage world.StageName) world.ModuleDef {
+// Module declares Current and the system that keeps m's live map in it, at Init and first in stage.
+// List the module before the game's, so the map is live before anything in stage reads it. It is a
+// function, not a method of Maps, so `world gen` finds the module and pins Current in world.lock.
+func Module(m *Maps, stage world.StageName) world.ModuleDef {
 	return world.Module("levelstate",
 		world.Singleton[Current](),
 		world.Stage(stage, world.Init(ReconcileSystem{Maps: m}), world.System(ReconcileSystem{Maps: m})),

@@ -5,6 +5,7 @@ import (
 	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/history/past"
 	"echo_image/pkg/input"
+	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability"
 	"echo_image/shards/game/internal/ability/cast"
 	"echo_image/shards/game/internal/echo"
@@ -13,7 +14,10 @@ import (
 	"echo_image/shards/game/internal/player"
 	playercomp "echo_image/shards/game/internal/player/component"
 	"echo_image/shards/game/internal/projectile"
+	"echo_image/shards/game/shard"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -21,16 +25,18 @@ import (
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
-	"github.com/vmihailenco/msgpack/v5"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
+	"github.com/argus-labs/world-engine/world/wire"
 )
 
-// TestWireFixtures pins each payload's bytes in testdata/wire, which the client checks too
+// TestWireFixtures pins each payload's bytes in testdata/wire as the shard's codec writes them: World's
+// protobuf, by the field numbers world.lock pins. The client checks the same files
 // (client/src/game/wire_fixtures.test.ts). A renamed field fails here instead of silently zeroing on
 // the other side.
 func TestWireFixtures(t *testing.T) {
-	in := player.Input{Session: 305419896, Frames: cardinal.SliceOf(
+	catalog := catalogOf(t)
+	in := player.Input{Session: 305419896, Frames: world.ListOf(
 		playercomp.InputFrame{Seq: 1, MoveX: 1},
 		playercomp.InputFrame{
 			Seq: 2, MoveX: 0.7071067811865476, MoveY: -0.7071067811865476, AimX: 3.5, AimY: -1.25, Buttons: 1,
@@ -38,10 +44,11 @@ func TestWireFixtures(t *testing.T) {
 		},
 	)}
 	samples := []struct {
-		name    string
-		payload any
+		name   string
+		encode func(*testing.T, *wire.Catalog) []byte
 	}{
-		{"body_sync", player.BodySync{
+		{"body_sync", encoded(player.BodySync{
+			To:          "alice",
 			Tick:        9007199254740993, // 2^53+1, past float64 precision
 			TickSeconds: 0.05,
 			SimVersion:  "go1.27.1+0123456789abcdef",
@@ -51,64 +58,61 @@ func TestWireFixtures(t *testing.T) {
 				InputSession: 4294967295, InputAck: 42, InputQueued: 3, InputCap: 10, InputTarget: 4,
 				MoveSpeed: 5, SnapSeconds: 0.6, FadeSeconds: 0.125, Champion: "starter",
 				InputHealth: input.Health{Coasts: 7, DroppedFrames: 2, OversizedInputs: 1, FlooredViews: 4294967295},
-				Cooldowns: cardinal.SliceOf(
+				Cooldowns: world.ListOf(
 					cast.Cooldown{Ability: "bolt", ReadyTick: 9007199254740993},
 					cast.Cooldown{Ability: "dash", ReadyTick: 0},
 				),
-				Effects: cardinal.SliceOf(
+				Effects: world.ListOf(
 					status.Entry{Kind: "slow", Tags: interact.CC, Stat: status.MoveSpeed, Value: -4000, Source: 2,
 						Start: 9007199254740993, End: 18446744073709551615, Serial: 1, Stacking: status.PerSource},
 					status.Entry{Kind: "dash", Tags: interact.EndsOnCC, Pass: interact.Wall, VelX: -12.5, VelY: 16.25,
 						Source: 1, Start: 7, End: 13, Serial: 2},
 				),
 				EffectsNext: 4294967295,
-				Shots: cardinal.SliceOf(player.ShotState{
+				Shots: world.ListOf(player.ShotState{
 					Type: "bolt", Ability: "bolt", Seq: 4294967295, Launch: 1, PrevX: -4.75, PrevY: 2.125, X: -4.25, Y: 1.5,
 					VelX: 9, VelY: -12, Radius: 0.15, Remaining: 17.75,
 				}),
 				EchoDelay: 100,
 				Echo:      9007199254740993,
-				EchoPath:  cardinal.SliceOf(physics2d.Vec2{X: -3.5, Y: 0.25}, physics2d.Vec2{X: -3.25, Y: 0.5}),
+				EchoPath:  world.ListOf(physics2d.Vec2{X: -3.5, Y: 0.25}, physics2d.Vec2{X: -3.25, Y: 0.5}),
 			},
-			Bodies: cardinal.SliceOf(
+			Bodies: world.ListOf(
 				player.BodyState{EntityID: 1, PlayerID: 1, Nickname: "Player One", Champion: "starter",
 					HP: 62.5, MaxHP: 100},
 				player.BodyState{EntityID: 9007199254740993, PlayerID: 2, Nickname: "Échø ✦", Champion: "rook",
-					Effects: cardinal.SliceOf(status.Shown{Kind: "out", End: 18446744073709551615},
+					Effects: world.ListOf(status.Shown{Kind: "out", End: 18446744073709551615},
 						status.Shown{Kind: "stun", End: 13})},
 			),
-		}},
-		{"echo_sync", echo.EchoSync{Tick: 7, Echoes: cardinal.SliceOf(
+		})},
+		{"echo_sync", encoded(echo.EchoSync{To: "alice", Tick: 7, Echoes: world.ListOf(
 			echo.EchoState{EntityID: 3, PlayerID: 1,
-				Effects: cardinal.SliceOf(status.Shown{Kind: "phase", End: 9007199254740993}), HP: 62.5, MaxHP: 100},
+				Effects: world.ListOf(status.Shown{Kind: "phase", End: 9007199254740993}), HP: 62.5, MaxHP: 100},
 			echo.EchoState{EntityID: 4, PlayerID: 2, MaxHP: 100},
-		)}},
-		{"ability_sync", ability.AbilitySync{Tick: 7, Abilities: cardinal.SliceOf(
+		)})},
+		{"ability_sync", encoded(ability.AbilitySync{To: "alice", Tick: 7, Abilities: world.ListOf(
 			ability.AbilityState{Body: 1, Slot: 0, Ability: "bolt", ReadyTick: 18446744073709551615},
-		)}},
-		{"projectile_sync", projectile.ProjectileSync{Tick: 8, Projectiles: cardinal.SliceOf(
+		)})},
+		{"projectile_sync", encoded(projectile.ProjectileSync{To: "alice", Tick: 8, Projectiles: world.ListOf(
 			projectile.ProjectileState{EntityID: 18446744073709551615, Type: "bolt", Caster: 4294967295,
 				Team: 1, PrevX: -0.5, PrevY: -6.75, X: 0.125, Y: -7.5, Radius: 0.15, Until: 1},
 			projectile.ProjectileState{EntityID: 10, Type: "bolt", Caster: 3, Team: 0, PrevX: 2.25, PrevY: 0.5,
 				X: 2.5, Y: 1, Radius: 0.15, Until: 0.375, Ended: true, OnTarget: true, Target: 4, OffsetX: -0.625,
 				OffsetY: 0.125},
-		)}},
-		{"projectile_sync_empty", projectile.ProjectileSync{Tick: 9}},
-		{"target_sync", historyplugin.TargetSync{Tick: 9007199254740993, Targets: cardinal.SliceOf(
+		)})},
+		{"projectile_sync_empty", encoded(projectile.ProjectileSync{To: "alice", Tick: 9})},
+		{"target_sync", encoded(historyplugin.TargetSync{To: "alice", Tick: 9007199254740993, Targets: world.ListOf(
 			historyplugin.TargetState{EntityID: 1, Kind: uint64(interact.Body), Owner: 0, Team: 0, X: 1.5,
 				Y: -2, Radius: 0.5, Tags: uint64(interact.Stunned | interact.CC), Until: 1},
 			historyplugin.TargetState{EntityID: 18446744073709551615, Kind: uint64(interact.Echo), Owner: 2,
 				Team: 1, X: 3, Y: -1.25, Radius: 0.5, Until: 0.625},
-		)}},
-		{"input", in},
+		)})},
+		{"input", encoded(in)},
 	}
 	for _, s := range samples {
 		t.Run(s.name, func(t *testing.T) {
-			got, err := msgpack.Marshal(s.payload) // as Cardinal's schema.Serialize does
-			if err != nil {
-				t.Fatal(err)
-			}
-			path := filepath.Join("testdata", "wire", s.name+".msgpack")
+			got := s.encode(t, catalog)
+			path := filepath.Join("testdata", "wire", s.name+".pb")
 			if *update {
 				if err := os.WriteFile(path, got, 0o644); err != nil {
 					t.Fatal(err)
@@ -120,21 +124,29 @@ func TestWireFixtures(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !bytes.Equal(got, want) {
-				t.Fatalf("%T no longer encodes as %s. If intended, run "+
+				t.Fatalf("%s no longer encodes as %s. If intended, run "+
 					"`go test ./shards/game/test -run TestWireFixtures -update` and update its type in client/src/game",
-					s.payload, path)
+					s.name, path)
 			}
 		})
 	}
 
 	// The client's own encoding of the input sample, written by client/src/game/wire_fixtures.test.ts.
 	t.Run("input_client", func(t *testing.T) {
-		raw, err := os.ReadFile(filepath.Join("testdata", "wire", "input_client.msgpack"))
+		raw, err := os.ReadFile(filepath.Join("testdata", "wire", "input_client.pb"))
+		if errors.Is(err, fs.ErrNotExist) {
+			t.Skip("the client writes input_client.pb once it speaks World's protobuf (phase 3 of " +
+				"docs/research/world-migration.md)")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		codec, err := wire.CodecFor[player.Input](catalog)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var got player.Input
-		if err := msgpack.Unmarshal(raw, &got); err != nil {
+		if err := codec.Decode(raw, &got); err != nil {
 			t.Fatal(err)
 		}
 		gotFrames, wantFrames := slices.Collect(got.Frames.Values()), slices.Collect(in.Frames.Values())
@@ -145,6 +157,34 @@ func TestWireFixtures(t *testing.T) {
 				got.Session, gotFrames, in.Session, wantFrames)
 		}
 	})
+}
+
+// The shard's types are the ones world.lock pins, so the server binds its codecs and boots. `world gen`
+// finds modules by reading source, so a module it can't see (a method's, say) leaves its types out of
+// the lock, and only a bind like the server's shows it.
+func TestShardMatchesItsLock(t *testing.T) { catalogOf(t) }
+
+// catalogOf binds the shipped shard's types to its world.lock and generated codecs, as the server does
+// before it serves anything.
+func catalogOf(t *testing.T) *wire.Catalog {
+	t.Helper()
+	catalog, err := wire.BindText(newWorld(t, withFiles(content.FS)).Schema(), shard.WireLock(), shard.WireCodecs()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return catalog
+}
+
+// encoded encodes v with the catalog's codec for T, as the shard sends it.
+func encoded[T any](v T) func(*testing.T, *wire.Catalog) []byte {
+	return func(t *testing.T, c *wire.Catalog) []byte {
+		t.Helper()
+		codec, err := wire.CodecFor[T](c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return codec.Append(nil, &v)
+	}
 }
 
 // viewFixture is testdata/view.json: targets as a few ticks of syncs show them, and where views across

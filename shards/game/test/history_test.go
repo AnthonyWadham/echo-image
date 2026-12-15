@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/history/past"
@@ -42,11 +42,10 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 	predicted := func(what string, id uint64) {
 		t.Helper()
 		r := rowOf(t, w, "alice", id)
-		if !w.Entity(cardinal.EntityID(r.EntityID)).Get[historyplugin.History]().Predicted {
+		if !get[historyplugin.History](t, w, world.Entity(r.EntityID)).Predicted {
 			t.Fatalf("%s %d isn't predicted", what, r.EntityID)
 		}
 	}
-	type hasHistory struct{ History historyplugin.History }
 	for i := range keep + 4 {
 		bob.move(0, 1) // stunned at first, then he walks
 		w.Tick()
@@ -57,17 +56,17 @@ func TestHistoryIsWhatSyncsShow(t *testing.T) {
 			sent[s.EntityID] = s
 		}
 		held := 0
-		for e := range w.Contains[hasHistory]().Iter() {
+		for _, e := range with[historyplugin.History](w) {
 			held++
-			s, ok := sent[uint64(e.ID())]
+			s, ok := sent[uint64(e)]
 			if !ok {
-				t.Fatalf("tick %d: target_sync lacks recorded thing %d", targets.Tick, e.ID())
+				t.Fatalf("tick %d: target_sync lacks recorded thing %d", targets.Tick, e)
 			}
 			stunned = stunned || interact.Kind(s.Kind) == interact.Body && interact.Tags(s.Tags)&interact.Stunned != 0
-			check(fmt.Sprintf("target %d", s.EntityID), e.Get[historyplugin.History](), past.Row{Tick: targets.Tick,
+			check(fmt.Sprintf("target %d", s.EntityID), get[historyplugin.History](t, w, e), past.Row{Tick: targets.Tick,
 				Kind: s.Kind, Side: interactplugin.Side{Owner: s.Owner, Team: s.Team}, Center: box2d.Vec2{X: s.X, Y: s.Y},
 				Radius: s.Radius, Tags: s.Tags, Until: s.Until}, i >= keep)
-			if s.Owner != uint64(e.Get[team.Owner]().Entity) {
+			if s.Owner != uint64(get[team.Owner](t, w, e).Entity) {
 				t.Fatalf("target_sync sent %+v, want its owner", s)
 			}
 		}

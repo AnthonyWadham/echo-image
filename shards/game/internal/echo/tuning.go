@@ -2,6 +2,8 @@ package echo
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/physics"
@@ -35,8 +37,8 @@ func (t EchoTuning) Validate() error {
 	if t.HitRadius <= 0 || t.DeathEffect == "" {
 		return fmt.Errorf("echo_tuning: need hit_radius > 0 and a death_effect, got %+v", t)
 	}
-	for id, d := range t.Champions {
-		if d.DelayTicks() < 1 {
+	for _, id := range slices.Sorted(maps.Keys(t.Champions)) {
+		if d := t.Champions[id]; d.DelayTicks() < 1 {
 			return fmt.Errorf("echo_tuning: %q's delay_seconds %.3f rounds to %d ticks at %d Hz; need >= 1 tick",
 				id, d.DelaySeconds, d.DelayTicks(), physics.ServerTickRateHz)
 		}

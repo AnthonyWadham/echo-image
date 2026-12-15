@@ -153,6 +153,13 @@ struct interact.Side {
   Team uint8 = 2
 }
 
+singleton levelstate.Current = 30 {
+  ID string = 1
+  Hash bytes<32> = 2
+  Epoch uint32 = 3
+  Next string = 4
+}
+
 struct past.Row {
   Tick uint64 = 1
   Kind uint64 = 2
@@ -399,3 +406,4 @@ component team.Team = 29 {
 }
 
 revision ccb9c3a2c987de34635495b37c6f83024c5c0fde9084f900ece49ce8a5d78086 epoch 1 schema e17ec955189d33bc5196b031823bce197b3cb6c2231d29d0176f0bd6866d4d49
+revision b4c54fbb1bf68172680ee66ab01f53ba3d001070440d25a42a86eb78a19db7a5 epoch 1 schema 01dfe33886fab586622471321391075d7f0e0a242376493bbdfddc0f6cc3eb63

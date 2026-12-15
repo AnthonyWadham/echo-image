@@ -3,6 +3,7 @@ package status
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 
 	interactplugin "echo_image/pkg/interact"
@@ -41,8 +42,8 @@ func (Tuning) JSONFile() string { return "effect/tuning.json" }
 
 // Validate runs at load time; a returned error panics the boot — fail loud on bad content.
 func (t Tuning) Validate() error {
-	for kind, def := range t.Kinds {
-		if _, _, err := def.resolve(kind); err != nil {
+	for _, kind := range slices.Sorted(maps.Keys(t.Kinds)) {
+		if _, _, err := t.Kinds[kind].resolve(kind); err != nil {
 			return err
 		}
 	}

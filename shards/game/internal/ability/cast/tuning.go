@@ -3,6 +3,8 @@ package cast
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 
 	"echo_image/pkg/timestep"
 	"echo_image/shards/game/internal/ability/hooks"
@@ -39,7 +41,8 @@ func (d Def) CooldownTicks() uint64 {
 // error, and so is a hook that needs aim on an ability that isn't aimed.
 func (t *Tuning) Bind() error {
 	t.bound = map[string]hooks.Hook{}
-	for id, d := range t.Abilities {
+	for _, id := range slices.Sorted(maps.Keys(t.Abilities)) {
+		d := t.Abilities[id]
 		h, err := hooks.Bind(d.Hook, d.Params)
 		if err != nil {
 			return fmt.Errorf("ability_tuning: %q: %w", id, err)
@@ -57,13 +60,13 @@ func (t Tuning) Refs(id string) hooks.Refs { return t.bound[id].Refs }
 
 // Validate checks every cooldown, and that every kit names known abilities.
 func (t Tuning) Validate() error {
-	for id, d := range t.Abilities {
-		if d.CooldownSeconds < 0 {
+	for _, id := range slices.Sorted(maps.Keys(t.Abilities)) {
+		if d := t.Abilities[id]; d.CooldownSeconds < 0 {
 			return fmt.Errorf("ability_tuning: %q cooldown_seconds must be >= 0, got %v", id, d.CooldownSeconds)
 		}
 	}
-	for champion, kit := range t.Kits {
-		for _, id := range kit {
+	for _, champion := range slices.Sorted(maps.Keys(t.Kits)) {
+		for _, id := range t.Kits[champion] {
 			if _, ok := t.Abilities[id]; !ok {
 				return fmt.Errorf("ability_tuning: %q's kit names unknown ability %q", champion, id)
 			}
