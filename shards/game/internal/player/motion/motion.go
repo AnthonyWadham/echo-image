@@ -1,6 +1,6 @@
 // Package motion is how a player Body moves each tick: the direction its input asks for, and the step
 // through the map. player.MovementSystem runs it on the server, and the client predictor
-// (internal/predict) runs the same code for its own Body. It imports no Cardinal, so it builds for wasm
+// (internal/predict) runs the same code for its own Body. It imports no World, so it builds for wasm
 // and gives the same bits there.
 package motion
 

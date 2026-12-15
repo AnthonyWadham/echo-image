@@ -17,8 +17,7 @@ corner or a pillar differs by its sampling, a few cm. Every system honors this:
   `player.MovementSystem` moves a Body by `velocity * dt`, so units/second is constant across tick
   rates — a faster tick rate must never move anything faster.
 - **Durations & delays are configured in seconds and converted to ticks** by `timestep.Ticks`
-  (`round(seconds * Rate)`), the one place that converts — never stored as a raw tick count, the
-  snapshot interval (`SnapshotRate`, 0.5 s) included. The Echo delay, cooldowns, and any ring-buffer
+  (`round(seconds * Rate)`), the one place that converts — never stored as a raw tick count. The Echo delay, cooldowns, and any ring-buffer
   sizing all derive from seconds so they hold their wall-clock meaning when the rate changes.
 - **Discrete vs continuous.** A discrete event (a projectile hit, a spawn) applies a fixed amount and is
   already rate-independent. A continuous effect (DoT, regen, movement) must scale by `dt`.
@@ -26,8 +25,8 @@ corner or a pillar differs by its sampling, a few cm. Every system honors this:
   float64, so a continuous source applies its fraction each tick, with no accumulator. Never round it
   per tick, or a DoT rounds toward zero at high tick rates.
 - **One source of truth for the rate.** Read `physics.ServerTickRateHz` (or a `physics` `dt` helper);
-  never hardcode `20`. `main.go` already feeds it to both the Cardinal `WorldOptions.TickRate` and the
-  physics2d step. A build tag picks it: `timestep.Rate` is 20, or 60 built with `-tags rate60`
+  never hardcode `20`. `main.go` sets World's `server.Options.TickRate` to it, and the physics step
+  takes its length from the tick. A build tag picks it: `timestep.Rate` is 20, or 60 built with `-tags rate60`
   (`rate20.go`, `rate60.go`), and the sim version says which. A `tick_rate` in `world.toml` would win
   over it, so `main.go` fails the boot unless it is unset or the build's. `world build` passes no build
   tags yet, so a deployed shard runs 20 Hz (F23 in `docs/research/foundation-review.md`).

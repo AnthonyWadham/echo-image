@@ -7,11 +7,13 @@ paths:
 
 ```
 shards/game/
-  main.go                       checks world.toml's tick_rate, makes the world and calls
-                                  shard.Register, nothing else
-  shard/     package shard       the wiring: Register, and RegisterWith for a test's content and metrics
-    shard.go                    registration wiring ONLY
+  main.go                       loads the catalog, checks world.toml's tick_rate and runs
+                                  world.Main(shard.Definition(...)), nothing else
+  shard/     package shard       the manifest: Modules and Stages, which tests boot as main does
+    shard.go                    the module list ONLY, in schedule order
     catalog.go                  every content file, loaded at boot, and the IDs across files checked
+    wire.gen.go, shard.proto,   written by `go tool world gen` from shard.go: Definition, the wire
+    world.lock                    codecs, and the pinned schema; committed, never edited
   test/      package test        the world tests (only _test.go files) and their testdata
   content/   package content     embedded JSON config (go:embed), namespaced content/<feature>/*.json,
                                   and Load, the one strict loader
@@ -19,11 +21,11 @@ shards/game/
     interact/ package interact    Echo's rule words: Kind (the Box2D category bits), Map, Solid, Tags,
                                   and Filter (pkg/interact's filter bound to them) — imports only
                                   pkg/interact
-    physics/  package physics    plugin config (physics.go) + Match (categories.go)
-                                  + NewBody2D, WorldPoint helpers
+    physics/  package physics    World's physics module, configured (Module), + NewBody2D,
+                                  WorldPoint and CircleTouches helpers
       mover/  package mover      Box2D's geometric mover (walls stop a circle, it slides along them)
                                   and the landing rule: pure functions over a map's level.Shapes and
-                                  *box2d.World, no Cardinal import. Game code, not a plugin: a game
+                                  *box2d.World, no World import. Game code, not a plugin: a game
                                   copies it and changes it
     combat/   package combat      damage: damage_system.go (the one writer of HP), death_system.go
                                   (removes what died, after the syncs)
@@ -36,14 +38,14 @@ shards/game/
     arena/    package arena       the game's side of its maps: Schema (the kinds wall, fill and bounds, the spawn
                                   type), Spawns and CheckSpawns, CheckMap (rules.go: the map rules a
                                   Body needs), and ArenaTuning (the maps that ship)
-                                  — no Cardinal import
+                                  — no World import
     player/   package player      player Body: spawn_system.go (the one Body constructor),
                                   input_system.go, movement_system.go, input_command.go,
                                   elimination_system.go, sync_system.go, tuning.go (champions)
       component/  package component   Player, Champion, InputFrame + InputQueue (pkg/input bound to it), MoveSpeed,
                                       BodyClaimed — player's leaf
       motion/     package motion      how a Body moves each tick: Step (the server's move, and the
-                                      predictor's), Land, Unit, Blockers — no Cardinal import
+                                      predictor's), Land, Unit, Blockers — no World import
     echo/     package echo        the Echo replay: spawn_system.go, replay_system.go, sync_system.go,
                                   elimination_system.go, tuning.go, doc.go
       component/  package component   Echo, PathHistory — echo's leaf
@@ -55,7 +57,7 @@ shards/game/
       component/  package component   Abilities (cooldowns by ability ID), AbilityCast + Cause —
                                       ability's leaf
       cast/       package cast        the cast gate (Gate), Cooldowns, Tuning (kits, abilities, their
-                                      bound hooks) — no Cardinal import
+                                      bound hooks) — no World import
       hooks/      package hooks       what abilities do: one hook per name (launch_hook.go,
                                       dash_hook.go), Bind, Out — standard library, timestep and status only
     projectile/ package projectile  shots: launch_system.go (the one shot constructor) →
@@ -64,10 +66,10 @@ shards/game/
                                   (ProjectileTuning = flight.Tuning), doc.go
       component/  package component   Projectile, LaunchIntent, ShotEnded — projectile's leaf
       flight/     package flight      one tick of a shot's flight and what it meets first: Tuning (shot
-                                      types, the default rules), Launch, and Fly — no Cardinal import
-    history/    package history       Echo's wiring of the history plugin (pkg/history): game.go (Game:
-                                  tags from effects, views from input queues, viewer.All),
-                                  record_system.go (RecordWithDeathsSystem: deaths from combat),
+                                      types, the default rules), Launch, and Fly — no World import
+    history/    package history       Echo's systems for the history plugin (pkg/history): game.go
+                                  (tags from effects, views from input queues), scene_system.go,
+                                  record_system.go (deaths from combat), target_sync_system.go,
                                   tuning.go (HistoryTuning = past.Tuning), doc.go
     effect/   package effect      timed effects on any entity: resolve_system.go (the one writer of
                                   Effects), tuning.go (EffectTuning = status.Tuning), doc.go
@@ -75,28 +77,28 @@ shards/game/
                                       or asks for an effect without importing effect's systems
       status/     package status      the rules: Entry, Fold, Sweep, Tuning (what each kind does),
                                       Intent, Apply — standard library and interact only
-    viewer/   package viewer      All: Echo's viewers for the netsync plugin (each claimed Body's
-                                  player)
+    viewer/   package viewer      Viewers.All: Echo's viewers for the netsync plugin (each claimed
+                                  Body's player)
     predict/  package predict     the client's own Body ahead of the server: Reset from a body_sync,
                                   target_syncs kept in Seen (past.Seen), Step per frame, new or
                                   replayed (cast gate, move, hooks, its shots at the frame's view,
-                                  its effects), through the map it names — no Cardinal import
+                                  its effects), through the map it names — no World import
   predictor/  package main        js/wasm only: predict for the browser, with content.FS embedded
                                   (client/scripts/predictor.mjs)
     version/  package main        prints echoimage.SimVersion, which predictor.mjs stamps into the wasm
 ```
 
 Plugins in `pkg/` (rules in `kit-packages.md`):
-- `history`: lag compensation's server half (History, RecordSystem, SceneSystem, SyncSystem and its
-  target_sync). `history/past`: its pure core (Row, the view rule, Window, Scene) and a client
-  predictor's copy of the rows (Seen).
+- `history`: lag compensation's server half (History, and the Recorder, Builder and Targets a game's
+  systems hold; the Scene resource and the target_sync event). `history/past`: its pure core (Row,
+  the view rule, Window, Scene) and a client predictor's copy of the rows (Seen).
 - `input`: an entity's input queue on the server (Queue over the game's Frame: Enqueue, Advance,
   Pacing, the view floor).
 - `interact`: the rule engine.
 - `netsync`: who may receive what (Items by audience and seenBy; no events of its own).
 - `predict`: prediction's client half (Steps, for agreeing with the server) and Version (which build a
   sim is).
-- `team`: Team, Owner, SideOf.
+- `team`: Team, Owner, Sides.
 - `timestep`: the tick rate the server, the physics step and the predictor share.
 
 The repo root holds one Go package, `echoimage` (`sim.go`): `SimVersion`, which build of the sim a
@@ -106,31 +108,30 @@ Current dependency direction (must stay acyclic, from `go list`, 2026-12-14): a 
 package depends on **physics**, the plugins in `pkg/`, **interact**, **viewer**, and any
 **`<feature>/component`** leaves it reads — never another feature's behavior package:
 - `player → {physics, interact, viewer, arena, pkg/history, pkg/input, pkg/levelstate, pkg/netsync,
-  pkg/queue, pkg/team, pkg/timestep, player/component, player/motion, ability/cast,
-  ability/component, combat/component, echo/component, effect/component, effect/status,
-  projectile/component}`
+  pkg/team, pkg/timestep, player/component, player/motion, ability/cast, ability/component,
+  combat/component, echo/component, effect/component, effect/status, projectile/component}`
 - `arena → {interact, pkg/level, physics/mover, player/motion}`
-- `ability → {viewer, pkg/netsync, pkg/queue, pkg/team, ability/cast, ability/component,
-  ability/hooks, effect/component, effect/status, player/component, projectile/component}`
-- `projectile → {physics, viewer, pkg/history/past, pkg/levelstate, pkg/netsync, pkg/queue,
-  pkg/team, combat/component, projectile/component, projectile/flight}`
+- `ability → {viewer, pkg/netsync, pkg/team, ability/cast, ability/component, ability/hooks,
+  effect/component, effect/status, player/component, projectile/component}`
+- `projectile → {physics, viewer, pkg/history, pkg/history/past, pkg/levelstate, pkg/netsync,
+  pkg/team, ability/component, combat/component, projectile/component, projectile/flight}`
 - `history → {viewer, pkg/history, pkg/history/past, combat/component, effect/component,
   player/component}`
-- `area → {physics, interact, pkg/interact, pkg/queue, pkg/team, area/component, combat/component,
+- `area → {physics, interact, pkg/interact, pkg/team, area/component, combat/component,
   effect/component}`
-- `combat → {pkg/queue, combat/component}`
-- `echo → {physics, interact, viewer, pkg/history, pkg/netsync, pkg/queue, pkg/team,
-  pkg/timestep, area/component, combat/component, echo/component, effect/component, effect/status,
+- `combat → {ability/component, combat/component}`
+- `echo → {physics, interact, viewer, pkg/history, pkg/netsync, pkg/team, pkg/timestep,
+  area/component, combat/component, echo/component, effect/component, effect/status,
   player/component}`
-- `effect → {pkg/queue, effect/component, effect/status}`
+- `effect → {interact, effect/component, effect/status}`
 
 `viewer` imports only `pkg/netsync`, `pkg/team` and `player/component`, so any feature can sync
-through it. Every `component` leaf imports only cardinal (and the physics2d component types; effect's
+through it. Every `component` leaf imports only `world` (and World's physics types; effect's
 leaf also imports `effect/status` and `interact`, ability's imports `ability/cast` for `Cooldown`,
 player's imports `player/motion` and `pkg/input` (for `InputQueue`), combat's and projectile's leaves import ability's leaf for `Cause`,
 projectile's imports `projectile/flight` for `End`), so they're dependency *sinks* — a feature can read
 another's components without ever closing a cycle.
-The shared sim code imports no Cardinal: `pkg/timestep` imports only math, `physics/mover` only box2d
+The shared sim code imports no World: `pkg/timestep` imports only math, `physics/mover` only box2d
 and `pkg/level`;
 `interact` only `pkg/interact`; `effect/status` and `ability/hooks` only the standard library (and
 `interact` and `pkg/interact` for status, `pkg/timestep` and `effect/status` for hooks); and
@@ -154,18 +155,18 @@ name their JSON file by path string in `JSONFile()`.
 2. **Colocate a feature's components, systems, and events in that one package.** Split into
    sub-packages only when a package genuinely gets large (~10+ files), and split **by sub-feature**
    (`combat/status`), **never by layer** (no `components/` `systems/` `events/` trio upfront).
-3. **Descriptive package names, no stutter.** `physics.NewPlugin` not `physics.NewPhysicsPlugin`;
-   `physics.NewBody2D` not `physics.NewPhysicsBody2D`. This keeps `shard.go` free of import aliases
-   except a plugin's `<name>plugin`. The rule targets verb/function stutter; an eponymous type in a
+3. **Descriptive package names, no stutter.** `physics.NewBody2D` not `physics.NewPhysicsBody2D`.
+   This keeps `shard.go` free of import aliases except a plugin's `<name>plugin`. The rule targets verb/function stutter; an eponymous type in a
    single-concept package (`team.Team`, like stdlib `list.List`) is fine.
 4. **A component/event lives in the package that owns it.** Promote to a *cross-cutting* `shared`/`core`
    package only when ownership is genuinely ambiguous — not preemptively. (This is about ambiguous
    *ownership*; a feature's OWN `component/` leaf is a different, deliberately-early split — see File
    layout rule 2.)
-5. **`shard.go` is wiring only** — register plugins/systems in order, no logic.
-6. **Each feature registers its own types** in `register.go`: `RegisterTypes(w)` registers every
-   component (including its `component/` leaf's), command, system event and queue the feature owns.
-   `shard.go` calls each feature's `RegisterTypes` before registering systems.
+5. **`shard.go` is the module list only:** modules and systems in schedule order, no logic.
+6. **Each feature declares its own types** in `register.go`: `Module()` returns a module of every
+   component (including its `component/` leaf's), command, signal, queue and event the feature owns.
+   `shard.Modules` lists each feature's module before the `game` module of systems. A module
+   constructor is a package-level function, never a method, so `world gen` finds it.
 
 ### File layout within a package
 
@@ -186,7 +187,7 @@ can read another's data without risking an import cycle.
    first time two features reference each other's state. The leaf holds component *types* only — rows,
    systems, client events, commands, and tunings stay in the behavior package. One exception: a type
    another feature sends or reads lives in the owner's leaf too — an intent sent to its queue
-   (`combat/component.DamageIntent`) or a system event others react to (`player/component.BodyClaimed`,
+   (`combat/component.DamageIntent`) or a signal others react to (`player/component.BodyClaimed`,
    `ability/component.AbilityCast`) — so no feature imports another's systems.
    - **This is NOT the "split by layer" anti-pattern.** Separating *data* (a genuine leaf) from
      *behavior* is a real dependency boundary; splitting *behavior* into `systems/`/`events/` dirs is
@@ -208,10 +209,10 @@ can read another's data without risking an import cycle.
      and retrofitting the leaf later means touching every importer. The leaf is one file and the
      boundary is real, so we pay it early. (Contrast the `shared`/`core` promotion in directory rule 4,
      which stays on-demand because cross-cutting *ownership* is genuinely uncertain until it happens.)
-3. **Split a concept's system into its own file only when two systems' registration ORDER is
+3. **Split a concept's system into its own file only when two systems' schedule ORDER is
    load-bearing** — then the file boundary documents the pipeline. ability's `cast_system.go` (the
-   gate, emits `AbilityCast`) and `cast_hook_system.go` (runs the hooks) are separate *because* the
-   gate runs in PreUpdate and the hooks in Update; likewise projectile's `launch_system.go` →
+   gate, sends `AbilityCast`) and `cast_hook_system.go` (runs the hooks) are separate *because* the
+   gate runs in `move` and the hooks in `act`; likewise projectile's `launch_system.go` →
    `flight_system.go`. Don't split just because a file feels big.
 4. **A cross-cutting vocabulary many features import gets its own home, even when small**
    (`interact` — the kinds, tags and relations every rule uses).

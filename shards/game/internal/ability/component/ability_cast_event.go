@@ -22,8 +22,8 @@ func (c Cause) Compare(o Cause) int {
 		cmp.Compare(c.Seq, o.Seq))
 }
 
-// AbilityCast is emitted the tick a Body casts an ability, as its Cause. Aim is a unit vector, or (0, 0)
-// for an ability that isn't aimed.
+// AbilityCast is the signal sent the tick a Body casts an ability, as its Cause. Aim is a unit vector,
+// or (0, 0) for an ability that isn't aimed.
 type AbilityCast struct {
 	Cause
 	AimX, AimY float64

@@ -1,6 +1,6 @@
 // Package mover moves a circle through a map's shapes the way Box2D's geometric character mover does: it
 // stops at the shapes a query filter accepts and slides along them. It imports box2d and level, not
-// Cardinal, so a client predictor built for wasm can run the same code and get the same bits.
+// World, so a client predictor built for wasm can run the same code and get the same bits.
 package mover
 
 import (

@@ -15,14 +15,14 @@ paths:
 ---
 
 # Client sync (`netsync`)
-- **Events are the only way to push data to clients.** Cardinal has no client queries (removed in
-  world-engine #915) and no automatic component sync.
-- **Each feature sends its own sync event** from its own `SyncSystem`, registered last:
+- **Events are the only way echo pushes data to clients.** World's replicated tables could replace
+  the syncs; that is phase 4 of `docs/research/world-migration.md`, its own decision.
+- **Each feature sends its own sync event** from its own `SyncSystem`, in `publish`:
   `player.BodySync`, `echo.EchoSync`, `ability.AbilitySync`, `projectile.ProjectileSync` and
-  `history.TargetSync`. Each goes to every player with `w.SendTo` every tick and is complete — an
-  entity missing from it is gone or hidden — so joining or reconnecting needs nothing else. Clients
-  interpolate each stream on `Tick * TickSeconds`. A new synced feature adds its own event and
-  `SyncSystem`; `netsync` doesn't change.
+  `history.TargetSync`. Each is a `world.Event` routed by its `To` field, one to each player every
+  tick, and is complete — an entity missing from it is gone or hidden — so joining or reconnecting
+  needs nothing else. Clients interpolate each stream on `Tick * TickSeconds`. A new synced feature
+  adds its own event and `SyncSystem`; `netsync` doesn't change.
 - **One rule draws and judges every view.** View v is drawn from the states at ticks ⌈v⌉ − 1 and ⌈v⌉,
   v − (⌈v⌉ − 1) of the way through the newer one's tick, so a whole tick is its own end; without both,
   nothing is drawn (`Timeline.sample`, then `blend`). The server and the predictor place targets by the
@@ -55,13 +55,14 @@ paths:
   tick), in `ProjectileState` and `ShotState`. Every screen draws its tick from there, never from an
   older sync (`Placed.PrevX`), so a new shot leaves its launcher. Your predictor keeps it on a reset, so
   your shot flies on when nothing replays.
-- **An entity's EntityID names it across ticks, and never names another.** It is 64 bits: a slot in
-  the low 32, that slot's generation in the high 32. Cardinal gives a freed slot out again at once, so
-  a shot launched the tick after another ended takes its slot, but the generation moves on, and 0 is
-  never an entity. `EntityViews` keys views and blends by `EntityID`, the predictor keys each thing's
-  rows by it, and a hit names its target (`flight.Hit.Target`). A stored link (`Cause.Caster`,
-  `team.Owner`) to an entity that ended stops resolving, never naming a newer one. On the wire an ID is
-  a `uint64`: a `bigint` in the client, a decimal string into the predictor.
+- **An entity's EntityID names it across ticks, and never names another.** It is World's 64-bit
+  `world.Entity`: a slot index in the high 32, that slot's generation in the low 32. World frees a
+  slot when the tick commits and gives it out again at once, so a shot launched the tick after
+  another ended takes its slot, but the generation moves on, and 0 is never an entity. `EntityViews`
+  keys views and blends by `EntityID`, the predictor keys each thing's rows by it, and a hit names
+  its target (`flight.Hit.Target`). A stored link (`Cause.Caster`, `team.Owner`) to an entity that
+  ended stops resolving, never naming a newer one. On the wire an ID is a `uint64`: a `bigint` in
+  the client, a decimal string into the predictor.
 - **Each thing's state is sent once.** A Body's or Echo's row in `TargetSync` is its only spot, size,
   team, owner, tags and `Until`. `BodyState` and `EchoState` send only what rows lack (player, look,
   HP), joined to the row by `EntityID`. Your own row comes in `You` too (`Team`, `X`, `Y`, `Radius`),
@@ -71,10 +72,10 @@ paths:
   with its last `End` (`status.Shown`), never their numbers or sources. `ProjectileState.Type` names a
   shot's type. A client keys its visuals by these IDs, so a new champion or effect kind needs no new
   field or tag.
-- **`netsync` (`pkg/netsync`) decides who may receive what, never what is sent.** Echo's `viewer.All(w)`
-  lists the players with a claimed Body. `netsync.Items[S]` collects a feature's per-entity state with
-  an **audience** and filters it once per viewer team (`Lists`). The plugin imports only `cardinal`
-  and `team`.
+- **`netsync` (`pkg/netsync`) decides who may receive what, never what is sent.** Echo's
+  `viewer.Viewers` lists the players with a claimed Body. `netsync.Items[S]` collects a feature's
+  per-entity state with an **audience** and filters it once per viewer team (`Lists`). The plugin
+  imports only `world` and `team`.
 - **Audience:** `Everyone` (every team `seenBy` allows) or `Allies` (only the entity's own team, e.g.
   ability cooldowns — enemies never receive them).
 - **Never `Broadcast` game state.** Any client can subscribe to any event name, so a broadcast is
@@ -85,8 +86,8 @@ paths:
   shot's caster; at its end, its target). A gone one (`AddGone`) is judged by where it last was
   (`netsync.Last`). When Echo adds invisibility, an Echo must be judged by its owner too: an invisible
   Body's Echo replays its path. The plugin then needs a hook for the game's vision rule.
-- **Cost.** Cardinal writes one stream message per event, so each synced feature adds one message per
-  player per tick. Serialization repeats once per player; bandwidth equals a broadcast.
+- **Cost.** Each synced feature sends one event per player per tick, so serialization repeats once
+  per player, and bandwidth equals a broadcast.
 - **Player IDs are only trustworthy with Argus auth.** DEV auth trusts the `X-Player-ID` header.
 - **Clients predict their own Body with the server's own code.** Each tick a client sends
   `Input{Session, Frames}` with its recent unacked frames — each frame is move, aim, buttons and the
@@ -198,7 +199,8 @@ paths:
 - **Input trouble is counted, never logged** (`InputQueue.Health`, `player.InputMetrics`). Coasts,
   frames dropped past the cap, oversized Inputs and floored views add to the Body's counts, which
   `YouState.InputHealth` shows on its HUD, and to the shard's otel counters (`echo.input.*`, plus a
-  queue-depth histogram) on the meter Cardinal installs. No per-player labels: unbounded.
+  queue-depth histogram) on the meter provider `main.go` passes `shard.Definition` (otel's global).
+  No per-player labels: unbounded.
 - **Systems act on input through `InputQueue.Applied(tick)`**, so each frame acts once: movement sets
   velocity from it, abilities cast from it. Buttons ride in the frame (like a Source or Overwatch
   user command), so a shot leaves from where the client predicted its Body when it fired.

@@ -17,23 +17,24 @@ paths:
 - **A definition is a Go type implementing `JSONFile()`** (`content.File`). Optional: `Bind()`
   (binds what decoding can't, e.g. `cast.Tuning` binds each ability's hook) and `Validate()` (one
   file's invariants).
-- **The shard loads every file once at boot** (`loadCatalog` in `shards/game/shard/catalog.go`), then checks
-  the IDs one file names in another: each ability's shots and effect kinds (hooks list theirs in
-  `Refs`), and each champion's kit, Echo and Echo area. A champion with no Echo could never be
-  eliminated. `TestBadContentFailsTheBoot` pins both kinds of failure.
+- **The shard loads every file once at boot** (`shard.LoadCatalog`, in
+  `shards/game/shard/catalog.go`), then checks the IDs one file names in another: each ability's
+  shots and effect kinds (hooks list theirs in `Refs`), and each champion's kit, Echo and Echo area.
+  A champion with no Echo could never be eliminated. `TestBadContentFailsTheBoot` pins both kinds of
+  failure.
 - **Each system that reads config holds its file** in a typed `Tuning` field, set in `shard.go` from
   the catalog. Content never changes after boot, so a system reads it directly, never a copy per
   entity.
 - **Tests change content with `withContent`** (`harness_test.go`): it deep-merges JSON patches into the
-  shipped files and boots the real `shard.RegisterWith` from that `fs.FS`; `patched` gives a predictor the same.
-  Use it for test-only shot types and champions; never add test content to the shipped files.
+  shipped files and boots the real `shard.Definition` from that `fs.FS` (`newWorld`); `patched` gives
+  a predictor the same. Use it for test-only shot types and champions; never add test content to the shipped files.
   A test with walls declares its map before boot: `onMap` writes a test map into the files, and
   `duelOn` and `fxDuelOn` are `duel` and `fxDuel` on one. The shard's own world has no wall to add.
   World tests play the shipped open map: `patched` lists only it (`onOpen`), so a new shipped map moves
   none of them. A test map starts from it (`openMap`, `openWith`), so it keeps the edge and spawns the
   map rules need.
-  A test that reads metrics passes its own meter provider to `shard.RegisterWith`. Never swap otel's global
-  one: it stays wired into every later world.
+  A test that reads metrics passes its own meter provider in its `setup` (`meters`). Never swap
+  otel's global one: it stays wired into every later world.
 - **Every test Body comes from `spawnBody`.** A test that needs more players patches the dev roster
   (`dev_spawns` in `content/player/tuning.json`), gives it a map with a spawn for each (`twoVsTwo`),
   and adds them with `join`. Players claim free Bodies in roster order.

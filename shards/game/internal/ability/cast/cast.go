@@ -1,4 +1,4 @@
-// Package cast is the Cardinal-free core of abilities: the ability rows, the gate that decides what a
+// Package cast is the World-free core of abilities: the ability rows, the gate that decides what a
 // frame casts and the cooldowns it starts, and Run, which runs each cast's hook. ability.CastSystem and
 // ability.CastHookSystem run them on the server, and the client predictor (internal/predict) runs the
 // same code. It imports only the standard library and other pure packages, so it builds for wasm.

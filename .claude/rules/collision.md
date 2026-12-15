@@ -15,7 +15,7 @@ paths:
 # Collision handling: deferred intents, rule-driven shots, per-feature contact reactions
 - **Damage is deferred.** A damage source sends `DamageIntent`, and a heal `HealIntent`, to combat's
   queue (both in the `combat/component` leaf, so a source never imports combat's systems).
-  `combat.DamageResolveSystem` (Update, registered *after* every sender) drains them and is the
+  `combat.DamageResolveSystem` (`act`, listed *after* every pusher) drains them and is the
   **only** place HP changes. `Health` is otherwise only given (a claim) and moved (to an Echo).
   Sources today: `projectile.FlightSystem` (shot hits) and `area.AreaSystem` (anti-camp); no heals yet.
 - **HP stays between 0 and `MaxHP`.** For each target the resolver takes the tick's damage, then its
@@ -108,15 +108,15 @@ paths:
     without its view's syncs makes the step blind, which forces a replay. `End.View` is the view each
     end was judged at, which `TestPredictionMatchesServer` compares.
   - Plan and limits: `docs/research/favor-the-shooter.md`.
-- **Contact reactions** (pickups, triggers; none exist yet): `physics2d` emits `ContactBegin/End` +
-  `TriggerBegin/End` system events each tick (on PreUpdate). Blocking and sliding aren't reactions
-  (a Body's happen in `player.MovementSystem`, see Movement and walls); these events carry category
-  bits, not meaning. **A feature that reacts to contacts declares its own receiver** over that stream
-  and does a **single pass** for *its* kinds only, matching by **category bits** (`physics.Match` —
-  integer compare, *never* a reverse ECS type lookup) and **sending intents**. It is **not** a global
-  router.
-- **Know the cost of that model:** the engine keeps ONE shared event queue per type, so each reactor
-  re-scans the *whole* contact stream — N reactors × C contacts/tick = **O(N·C)** `Match` calls. Fine
+- **Contact reactions** (pickups, triggers; none exist yet): World's physics module sends
+  `ContactBegin/End` + `TriggerBegin/End` signals from its step, at the end of `move`, so a reactor
+  in `act` receives them. Blocking and sliding aren't reactions (a Body's happen in
+  `player.MovementSystem`, see Movement and walls); these signals carry category bits, not meaning.
+  **A feature that reacts to contacts declares its own receiver** over that stream and does a
+  **single pass** for *its* kinds only, matching by **category bits** (an integer compare, *never* a
+  reverse ECS type lookup) and **sending intents**. It is **not** a global router.
+- **Know the cost of that model:** every receiver of a signal sees its whole stream, so each reactor
+  re-scans the *whole* contact stream — N reactors × C contacts/tick = **O(N·C)** compares. Fine
   while reactors are few. Because no layer sees the whole stream, a contact two reactors both match is
   handled by both (safe *only* because effects are deferred commutative intents), and a contact **no**
   reactor claims is silently dropped. To confirm masks during bring-up, register a **Debug-level
@@ -131,7 +131,7 @@ paths:
 ### Collision filtering & teams
 - **Every collision or overlap check is a Box2D query. Never hand-write one.** No distance or overlap
   math between entities, and no loop over every target: ask Box2D with a cast, overlap or ray, through
-  physics2d, `Physics.Engine()` (Bodies and Echoes) or `Levels.Engine()` (the live map's walls and
+  a `physics2d.Query` field (Bodies and Echoes) or `Levels.Engine()` (the live map's walls and
   edge), and decide pass or stop in its callback. Box2D's tree is what keeps
   it scalable, and every shape is already in it. A Box2D pair cast (`box2d.ShapeCastCircle`) on a shape
   the tree found counts too, as does one on what a component saved, found by its own
@@ -153,7 +153,7 @@ paths:
 - **Team allegiance is NOT a category bit.** "Enemy" is relational (team A's enemies are teams B and
   C, who aren't allies of each other) and teams are assigned dynamically at match start — you can't
   bake that into a fixed bit. Friend/foe is decided **in gameplay code** from `Team`/owner components
-  at collision time: `team.SideOf` reads a thing's side, and a rule matches the `interactplugin.Relation`
+  at collision time: `team.Sides.Of` reads a thing's side, and a rule matches the `interactplugin.Relation`
   between two sides (own, ally, enemy, neutral), so teamless neutral geometry is never an ally or an
   enemy. This is *not* the "reverse type lookup" the classification
   rule forbids — that
@@ -161,7 +161,7 @@ paths:
 - **Owner vs team.** Anti-camp self-damage (Echo overlapping its OWN Body) is an **owner** match
   (relation `own`); friendly fire (a shot passing through everything on its own team) is a **team**
   match (`own` or `ally`). Bodies (themselves), Echoes and shots carry `team.Owner` and the owner's
-  `Team`, and `team.SideOf` turns them into an `interactplugin.Side` for `Relation`. A "same-team = don't
+  `Team`, and `team.Sides.Of` turns them into an `interactplugin.Side` for `Relation`. A "same-team = don't
   collide" bit/`groupIndex` scheme is therefore wrong for damage — it would suppress the owner-match
   self-collision.
 - `groupIndex` can't express same-team pass-through for movement: the mover uses Box2D queries, and

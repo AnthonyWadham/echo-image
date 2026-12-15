@@ -1,4 +1,4 @@
-// Package timestep is the fixed timestep that Cardinal ticks, the physics step and a client predictor
+// Package timestep is the fixed timestep that World ticks, the physics step and a client predictor
 // all run at: 20 Hz, or 60 Hz built with -tags rate60. It imports only math, so a predictor builds it
 // for wasm. Every duration becomes ticks through Ticks, and nowhere else.
 package timestep

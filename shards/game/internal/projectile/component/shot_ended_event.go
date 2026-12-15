@@ -8,9 +8,9 @@ import (
 	"echo_image/shards/game/internal/projectile/flight"
 )
 
-// ShotEnded is emitted the tick a shot ends, for every end: its range, the map, or a Body or Echo. Its
-// last tick's flight began at Prev, and End is where, when in the tick and on what. It lives in this leaf
-// so any feature can react to a shot's end without importing projectile's systems.
+// ShotEnded is the signal sent the tick a shot ends, for every end: its range, the map, or a Body or
+// Echo. Its last tick's flight began at Prev, and End is where, when in the tick and on what. It lives
+// in this leaf so any feature can react to a shot's end without importing projectile's systems.
 type ShotEnded struct {
 	Shot      world.Entity
 	Type      string // shot type ID

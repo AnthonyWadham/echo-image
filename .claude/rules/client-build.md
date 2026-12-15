@@ -17,5 +17,5 @@ paths:
   golang image), and `SimVersion` hashes the release. `predictor.mjs` builds with exactly that Go
   (`GOTOOLCHAIN`), whatever is installed. Bump it with the CLI's image.
 - **Client pairing.** The Unity client (`/mnt/z/Echo`) still uses `dev.world.sdk` v0.6.0 and its
-  generated protobuf C#, which doesn't match the MessagePack payloads. It needs updating before it
-  can talk to this shard again.
+  generated protobuf C#, made for Cardinal. It needs World's session protocol and `world gen`'s
+  schema before it can talk to this shard again.

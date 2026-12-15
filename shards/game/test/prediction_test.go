@@ -1178,7 +1178,7 @@ func sharedCore(t *testing.T) []string {
 var exactMath = map[string]bool{"remainder": true, "mod": true, "modf": true, "floor": true, "ceil": true,
 	"trunc": true, "round": true, "roundtoeven": true, "frexp": true, "ldexp": true}
 
-// The shared core imports no Cardinal (a component leaf pulls in about 737 packages), and builds with
+// The shared core imports no World (a component leaf pulls in its whole runtime), and builds with
 // no fused multiply-add on targets that have one. An FMA rounds a*b+c once, so it gives other bits
 // than a target that can't fuse, like wasm. Fix a hit by rounding the product: float64(a*b). It calls
 // only exactMath of the math package: use box2d's FMA-free helpers (box2d.Length) for the rest.

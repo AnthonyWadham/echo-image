@@ -1,6 +1,6 @@
 // Package arena is the game's side of its maps: the kinds of their shapes, the type of their objects,
 // and which maps ship. pkg/level reads and builds a map, and pkg/levelstate keeps the live one. It
-// imports no Cardinal, so the predictor can read maps too.
+// imports no World, so the predictor can read maps too.
 package arena
 
 import (

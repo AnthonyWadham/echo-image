@@ -3,7 +3,7 @@
 // state after your last applied frame, and steps each frame the server hasn't applied yet as one tick
 // of the server's own code, so with no surprises it lands on the server's bits. Your shots meet each
 // recorded thing (a Body or Echo) where your screen drew it, as the server's FlightSystem judges them. What others
-// do (effects they put on you, kills) comes with the next state. It imports no Cardinal:
+// do (effects they put on you, kills) comes with the next state. It imports no World:
 // shards/game/predictor builds it for the browser.
 package predict
 

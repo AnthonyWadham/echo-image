@@ -23,7 +23,7 @@ paths:
   both call, runs it and hands each request to a `cast.Sink`: launches numbered within the cast, from
   the caster, and effects as intents from it. `ability.CastHookSystem`'s sink sends them as intents with
   the cast's Cause and the caster's Owner and Team; the predictor's keeps your shots and the effects on
-  your Body. Hooks never write state, never import Cardinal, and never branch on a champion or another
+  your Body. Hooks never write state, never import World, and never branch on a champion or another
   ability's ID.
   - Shared hooks make common abilities JSON-only: `launch` (one shot along the aim) and `dash`. Make a
     shared hook at the third copy of an idea; a unique hook is named after its ability.

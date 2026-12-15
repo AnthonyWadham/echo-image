@@ -34,7 +34,7 @@ paths:
   Rules for what blocks a Body (`blocked_by`) come with the first rule beyond walls and bounds.
 - **`Velocity2D` is the Body's velocity this tick** in units per second, clipped against the walls it
   touched. Coasting through a late frame uses the last frame, never `Velocity2D`, so a dash doesn't leak
-  into the coast. The physics plugin also needs the component on every physics body.
+  into the coast. The physics module also needs the component on every physics body.
 - **A Body gets no `ContactBegin/End`** with walls or other Bodies. A static sensor still fires
   `TriggerBegin/End` for it.
 - **A Body whose center is inside a blocker lands first** (`mover.Land`: the nearest spot on a 0.25 m
@@ -43,10 +43,10 @@ paths:
   covers a phase ending inside a wall. The boot's map rules make sure every wall cell a pass reaches
   lands; `Step` says `stuck` if one doesn't, and `MovementSystem` logs it as an error.
 - **The mover is shared sim code** the client predictor runs too, so it must stay deterministic: no
-  Cardinal import, FMA-free arithmetic (`float64(a*b)`, or box2d helpers like `box2d.MulAdd`), and
+  World import, FMA-free arithmetic (`float64(a*b)`, or box2d helpers like `box2d.MulAdd`), and
   planes sorted by `(Normal.X, Normal.Y, Offset)`, never by ShapeID. So must the cast gate, hooks,
   shot flight and effect rules. `TestSharedCoreIsDeterministic` checks every package the predictor
   links from this module and world-engine (`go list -deps`, so a new import is scanned the day it
-  lands): no Cardinal import, no FMA instruction on arm64, amd64/v3 or wasm, and no `math` call but the
+  lands): no World import, no FMA instruction on arm64, amd64/v3 or wasm, and no `math` call but the
   exact ones (floor, mod, …).
   **Never `math.Hypot`:** it fuses on arm64. Use `box2d.Length`.

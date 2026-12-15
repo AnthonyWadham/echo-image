@@ -1,7 +1,8 @@
 # echo_image — agent guide
 
-A Cardinal (Argus **World Engine**) authoritative game backend in Go. Game logic lives in
-**shards** (each shard = one Cardinal `World` process). The gameplay shard is `shards/game`.
+An authoritative game backend in Go on Argus **World Engine**'s `world` framework. Game logic lives
+in **shards** (each shard = one World process, built from its modules). The gameplay shard is
+`shards/game`.
 
 This file is the always-loaded index: build rules, the rules that hold everywhere, and where each
 system's decisions live. **Game design** (the *what*) is [`docs/GDD.md`](docs/GDD.md); this is the *how*.
@@ -11,11 +12,12 @@ Update the matching file when we make a new decision.
 
 ## Build & run
 
-> **⛔ Do NOT run the game or touch the MCP.** Never run `world start` / `world stop` / `world purge`
-> / `world reload`, and never call the Cardinal MCP tools (`send_command`, `query`, `introspect`,
-> `get_shard_logs`, …). **The user starts, stops, and runs the game manually.** Only use the MCP
-> *after* the user explicitly says the game is running. Building/vetting the Go code locally
-> (`go build ./...`) is fine; spinning up the cluster is the user's job.
+> **⛔ Do NOT run the game.** Never run `world dev`, `world start`, `world stop`, `world reload`,
+> `world purge` or `world build`. **The user starts, stops, and runs the game manually.** Use the live
+> commands (`world inspect`, `state`, `send`, `step`, `pause`, `resume`, `reset`, `status`, `logs`)
+> and any game MCP tools only *after* the user explicitly says the game is running. Building,
+> vetting and testing locally is fine: `go build`, `go test`, and `go tool world gen`, `check`,
+> `vet` and `schedule`.
 
 - **From the repo root, with moon:** `moon run client:dev` (serve the client), `client:test`,
   `client:build`, `client:typecheck`, `echo:check` (`scripts/check.sh`), `echo:check-go`,
@@ -26,11 +28,12 @@ Update the matching file when we make a new decision.
   check at both rates (gofmt, vet, wasm vet, Go and client tests); `git config core.hooksPath
   .githooks` makes each push run it first (on the working tree, not the pushed commits). CI
   (`.github/workflows/check.yml`) runs its Go half, `scripts/check.sh go`, on amd64 and arm64 for
-  every push and pull request. The client half joins once the SDK's MessagePack codec is on npm and
-  `client/package.json` pins it in place of the `../../go-ecs` alias.
-  The world tests in `shards/game/test` run real ticks through `shard.Register` with
-  `cardinal.NewTestWorld`, so a missing registration fails there; they also pin the client-sync,
-  prediction, ability, shot, Echo, area, damage and effect rules in `.claude/rules/`.
+  every push and pull request. The client half joins with phase 3 of
+  [`docs/research/world-migration.md`](docs/research/world-migration.md), World's TypeScript SDK.
+  The world tests in `shards/game/test` run real ticks of `shard.Definition` in `worldtest`, which
+  runs every tick on a second world that must agree, so a missing declaration or a nondeterministic
+  system fails there; they also pin the client-sync, prediction, ability, shot, Echo, area, damage
+  and effect rules in `.claude/rules/`.
 - **Mutation checks:** `go run ./scripts/mutate` breaks each rule in `scripts/mutate/mutants.json` once,
   in a temporary copy (never the working tree), and fails if a check fails with no mutant, a test misses
   one, or its old text is gone. `scripts/check.sh` runs `go run ./scripts/mutate -anchors`, which checks
@@ -42,8 +45,15 @@ Update the matching file when we make a new decision.
   `go get github.com/argus-labs/world-engine@<commit or tag>`, in a commit of its own that says why.
   No `vendor/`: the shard's Docker build downloads modules itself.
 - `world.toml` declares the shards.
-- **No codegen.** Commands, events, components and system events are encoded as MessagePack by
-  reflection; a type only needs `Name()` and a registration.
+- **World's generated code is committed.** `go tool world gen` writes `shards/game/shard/world.lock`
+  (the pinned schema), `wire.gen.go` (`Definition` and the protobuf codecs) and `shard.proto` from the
+  modules. Rerun it after changing a state or message type, and commit the output; pass `--rename` for
+  a rename, so the type keeps its wire number. `scripts/check.sh` runs `world gen --check`, and
+  `TestShardMatchesItsLock` fails on a stale lock. A module constructor is a package-level function,
+  never a method, or `gen` can't find it.
+- **`world vet --enforce` checks World's determinism rules** (in `check.sh`). Silence a finding only
+  with `//world:allow <rule> <reason>`, where the code runs outside the tick (boot, tools) or its
+  order can't change a result.
 - More test, client-build and toolchain details: `.claude/rules/build-and-test.md`,
   `client-build.md`, `kit-packages.md`.
 
@@ -51,13 +61,14 @@ Update the matching file when we make a new decision.
 
 ## Layout in one look
 
-- `shards/game/main.go` checks the tick rate and makes the world; `shard/shard.go` is wiring only; `shard/catalog.go` loads content.
+- `shards/game/main.go` runs `world.Main` at the build's tick rate; `shard/shard.go` lists the modules
+  in schedule order; `shard/catalog.go` loads content; `world gen` writes the rest of `shard/`.
 - `shards/game/internal/<feature>/` = one package per feature (systems, commands, events, `tuning.go`,
   `doc.go`), with its components in a `<feature>/component` leaf. Never a layer bucket (`system/`, …).
 - `shards/game/content/<feature>/*.json` = embedded data; `shards/game/test/` = the world tests, one harness.
 - `shards/game/predictor/` = the wasm predictor; `client/` = the three.js client.
 - `pkg/` = plugins: no game words, built to move to world-engine (`history`, `input`, `interact`, `level`,
-  `levelstate`, `netsync`, `predict`, `queue`, `team`, `timestep`).
+  `levelstate`, `netsync`, `predict`, `team`, `timestep`).
 - Full tree, dependency direction and file-layout rules: `.claude/rules/layout.md`.
 
 ## Rules that hold everywhere (detail in the file named)
@@ -66,12 +77,13 @@ Update the matching file when we make a new decision.
   `timestep.Ticks`; never hardcode `20`. Tests run at 20 and 60 Hz. → `tick-rate.md`
 - **Every collision or overlap check is a Box2D query.** No hand-written distance math, no loop over
   every target. → `collision.md`
-- **Shared sim code is deterministic:** no Cardinal import, FMA-free, never `math.Hypot`
+- **Shared sim code is deterministic:** no World import, FMA-free, never `math.Hypot`
   (`TestSharedCoreIsDeterministic`). → `movement.md`
-- **A change to state another feature owns is an intent to its owner's queue** (`pkg/queue`); only the
-  owner writes it (`combat.DamageResolveSystem` is the one writer of HP). → `owner-queues.md`, `collision.md`
-- **Emitters register before readers, senders before drains; PostUpdate only reads; every receiver sorts
-  by a full key** (`TestSendersRunBeforeTheirReceivers`). → `registration-order.md`
+- **A change to state another feature owns is an intent to its owner's queue** (`world.Queue`); only
+  the owner writes it (`combat.DamageResolveSystem` is the one writer of HP). → `owner-queues.md`,
+  `collision.md`
+- **Senders come before receivers, pushers before the drainer; `publish` only reads; every receiver
+  sorts by a full key** (`TestSendersRunBeforeTheirReceivers`). → `registration-order.md`
 - **Content is data:** one loader (`content.Load`), never another JSON loader; a champion, shot type or
   rule is JSON, not code; the GDD's rules are default content. → `content.md`, `interact-rules.md`, `abilities.md`
 - **Never `Broadcast` game state;** `netsync` decides who may receive what. → `netsync.md`
@@ -88,10 +100,10 @@ agents: read the file before changing that system.
 | Repo layout, conventions, file layout | `.claude/rules/layout.md` | |
 | Tick rate | `.claude/rules/tick-rate.md` | `pkg/timestep` |
 | X meets Y rules (`interact`) | `.claude/rules/interact-rules.md` | `pkg/interact` |
-| Owner queues, delayed events | `.claude/rules/owner-queues.md` | `pkg/queue/doc.go`, `queuetest.CheckOrder`, `docs/research/owner-queues.md` |
+| Owner queues | `.claude/rules/owner-queues.md` | `docs/research/owner-queues.md` |
 | Collision, shots, damage, teams, lag compensation | `.claude/rules/collision.md` | `pkg/history/doc.go`, `docs/research/favor-the-shooter.md` |
 | Movement and walls | `.claude/rules/movement.md` | |
-| System registration order | `.claude/rules/registration-order.md` | `shards/game/shard/shard.go` |
+| System order, stages | `.claude/rules/registration-order.md` | `shards/game/shard/shard.go`, `go tool world schedule` |
 | Content, maps, test content | `.claude/rules/content.md` | `pkg/level/doc.go`, `docs/research/map-loading-strategy.md` |
 | Client sync, input, prediction | `.claude/rules/netsync.md` | `pkg/netsync/doc.go`, `pkg/input/doc.go`, `pkg/predict/doc.go`, `docs/research/predictor-on-every-client.md` |
 | Abilities and effects | `.claude/rules/abilities.md` | `docs/research/character-foundation.md`, `system-architecture-design.md` |
@@ -101,38 +113,38 @@ agents: read the file before changing that system.
 
 ---
 
-## Engine cheat-sheet (Cardinal)
+## Engine cheat-sheet (World)
 
-- **Systems** are structs with `Run(w *cardinal.World)`, registered in `shard.go` with
-  `world.RegisterSystem(&feature.FooSystem{...}, cardinal.WithHook(...))`. Dependencies (content,
-  plugins) are struct fields set there. Log with `w.Logger()`.
-- **Search rows:** `w.Contains[Row]()` / `w.Exact[Row]()`, where `Row` is a struct whose fields are
-  component types. `.Iter()` yields `cardinal.Entity` handles; `.GetByID(id)` fetches one (error if it
-  doesn't match). `w.Create[Row]()` spawns an entity with those components, zeroed. On a handle:
-  `e.Get[T]()` (a copy), `e.Set(v)`, `e.Has[T]()`, `e.ID()`, `e.Destroy()`; `w.Entity(id)` binds a
-  stored id. `Contains` matches any archetype that includes the row's components; `Exact` matches only
-  that set.
-- **Commands & system events:** `for cmd := range w.Commands[T]()` (`cmd.Payload`; `cmd.Player()` is
-  the sender's player ID, false if a shard sent it);
-  `w.EmitSystemEvent(v)`; `for e := range w.SystemEvents[T]()`.
-- **Intents (`pkg/queue`):** the owner calls `queue.Declare[T](w)` in `RegisterTypes`; any system
-  sends with `queue.Send(w, T{…})` (`queue.SendAt` for a later tick); the owner's one system takes them
-  with `queue.Drain(w, compare)`, once a tick (Go infers T from `compare`).
-- **Registration is explicit.** Every component, command, event and system event must be registered
-  before `StartGame` (the owning feature's `RegisterTypes`); an unregistered one panics on first use.
-- **Components, commands & system events** implement `Name() string` — unique, stable across runs, and
-  `[A-Za-z_][A-Za-z0-9_]*` (no hyphens/dots/spaces).
-- **Field rules:** values only — no Go slices, maps, pointers or interfaces in a component, command
-  or event (a plain slice shares its backing array, so writes skip `Set`). Use `cardinal.Slice[T]`
-  for a variable-length list: edit it in place (`Set`, `Append`, `Delete`), then `Set` the component. Component
-  leaves use the plugin's own types (`physics2d/component`), so they don't import the plugin.
-- **Physics body = a trio of components:** `Transform2D` (pose, authoritative) + `Velocity2D` +
-  `PhysicsBody2D` (Box2D body + collider shapes). Use `physics.NewBody2D` for correct Box2D defaults
-  (bare `PhysicsBody2D{}` literals are inactive/asleep with zero gravity scale — almost never right).
-- **System hooks:** `cardinal.Init` (once), `cardinal.PreUpdate`, `cardinal.Update` (default),
-  `cardinal.PostUpdate`. Registration order within a hook = execution order.
-- **Commands** are MessagePack on the wire. Route commands by the authenticated `cmd.Player()`, not a
-  client-supplied id.
+- **A module** (`world.Module(name, parts...)`) declares types (`world.Component[T]()`, `Singleton`,
+  `Command`, `Signal`, `Queue`, `Event` with `world.To`, `Resource`) and systems
+  (`world.Stage(stage, world.System(S{...}), world.Init(...))`). Each feature's `Module()` declares
+  its types; `shard.Modules` lists the modules. Systems run by stage, then module, then list order.
+- **Systems** are structs with `Run(t world.Tick)` (`t.Number` is the tick; the first is 1). World
+  binds the handle fields when the game starts; any other field is config, set in `shard.go`
+  (content `Tuning`, metrics). Log through a `world.Log` field.
+- **Tables:** `world.Read[T]` (`Get(e)`, `Has`, `All()`) and `world.Write[T]` (adds `Set(e, v)`,
+  `Update(e, f)`, `Mut(e)`, `Delete(e)`). There are no archetypes or row structs: hold a handle per
+  component you need. `world.ReadSingleton`/`WriteSingleton` for one value; `world.Res[T]` for a
+  derived cache, rebuilt from state, never saved.
+- **Entities:** `world.Entity` is 64-bit and generational, so an ended entity's ID never names
+  another. `world.Entities` spawns (`Spawn(owner)`; `world.HostIdentity` for the game's own) and
+  destroys: `Destroy` hides the entity at once and frees its slot when the tick commits.
+- **Commands:** `world.Cmds[T]` with `Each(func(c world.Cmd[T]) error)`: `c.Body`, and `c.Sender`, a
+  `world.Identity` (`Player()` is the player, false for the host or a shard). Route by the sender,
+  never a client-supplied id. A returned error (`world.Reject`) undoes the command and is its reply.
+- **Within a tick:** `world.Send[T]`/`world.Recv[T]` carry a signal to the systems after the sender.
+  **Across ticks:** `world.Push[T]`/`world.Drain[T]` (one drainer). **To clients:** `world.Emit[T]`,
+  routed by the event's `To` field. All three are protobuf on the wire, from `world gen`'s codecs.
+- **State rules:** values only, at any depth: no Go slices, maps, pointers, interfaces or unexported
+  fields (World refuses them). A list is `world.List[T]`: edit your copy (`Append`, `Set`, `Delete`),
+  then `Set` the row. A lookup table is `world.Map[K, V]`. World names a type `<module>.<Type>` and
+  pins it in `world.lock`.
+- **Physics body = a trio of components** from `world/physics` (imported as `physics2d`):
+  `Transform2D` (pose, authoritative) + `Velocity2D` + `PhysicsBody2D` (Box2D body + collider
+  shapes). Use `physics.NewBody2D` for correct Box2D defaults (bare `PhysicsBody2D{}` literals are
+  inactive/asleep with zero gravity scale — almost never right).
+- **Tests** use `worldtest` (`newWorld` in `harness_test.go`): `w.Tick()`, `w.Send(w.Player(id), cmd)`,
+  `worldtest.Get`/`Set`/`Signals`/`Events`/`PushQueue`, and `w.Schedule()` for order checks.
 
 ---
 
@@ -154,5 +166,7 @@ agents: read the file before changing that system.
   [`owner-queues.md`](docs/research/owner-queues.md).
 - **Backlog of ideas and decisions for later:** [`docs/backlog.md`](docs/backlog.md). Read it when
   asked what to build next, and add to it when asked to save an idea.
-- World Engine source (incl. the `physics2d` plugin) lives at `../world-engine`, for reading. The build
-  uses the pinned module (see Build & run): a local `replace` would leave its code out of `SimVersion`.
+- **World Engine source, at the pinned version:** `go list -m -f '{{.Dir}}'
+  github.com/argus-labs/world-engine` (`world`, `world/physics`, `world/worldtest`). The
+  `../world-engine` checkout may be on another commit. Never add a local `replace`: it would leave its
+  code out of `SimVersion`.

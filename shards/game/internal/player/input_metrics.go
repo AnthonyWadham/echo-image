@@ -7,7 +7,7 @@ import (
 )
 
 // InputMetrics counts input health over every Body for ops: from otel's global meters, the shard's,
-// which Cardinal's telemetry exports with its own. Each Body's own counts are its InputQueue.Health.
+// which main.go passes to shard.Definition. Each Body's own counts are its InputQueue.Health.
 type InputMetrics struct {
 	coasts, dropped, oversized, floored metric.Int64Counter
 	queued                              metric.Int64Histogram
