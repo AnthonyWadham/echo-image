@@ -67,6 +67,10 @@ message component_InputFrame {
   double ViewTick = 7;
 }
 
+// The signal debug.ResetRequested, type ID 31.
+message debug_ResetRequested {
+}
+
 // The struct echo.EchoState.
 message echo_EchoState {
   uint64 EntityID = 1;

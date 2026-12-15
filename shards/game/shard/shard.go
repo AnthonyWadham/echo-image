@@ -3,6 +3,7 @@ package shard
 
 import (
 	"github.com/argus-labs/world-engine/world"
+	"github.com/argus-labs/world-engine/world/server"
 	"go.opentelemetry.io/otel/metric"
 
 	echoimage "echo_image"
@@ -96,5 +97,13 @@ func Modules(c Catalog, meters metric.MeterProvider) []world.ModuleDef {
 			),
 		),
 		physics.Module(Move),
+		// Lets world reset (the debug service) start the game over: server.DebugModule, with its
+		// system in a stage, since World refuses a stageless system in a world that declares stages.
+		// The reset applies when the tick commits, so the first stage works and publish keeps
+		// DeathSystem last.
+		world.Module(server.DebugModuleName,
+			world.Signal[server.ResetRequested](world.External),
+			world.Stage(Move, world.System(server.ResetSystem{})),
+		),
 	}
 }

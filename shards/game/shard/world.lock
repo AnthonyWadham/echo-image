@@ -80,6 +80,9 @@ struct component.InputFrame {
   ViewTick double = 7
 }
 
+signal debug.ResetRequested = 31 {
+}
+
 component echo.Echo = 8 {
   PlayerID uint32 = 1
 }
@@ -407,3 +410,4 @@ component team.Team = 29 {
 
 revision ccb9c3a2c987de34635495b37c6f83024c5c0fde9084f900ece49ce8a5d78086 epoch 1 schema e17ec955189d33bc5196b031823bce197b3cb6c2231d29d0176f0bd6866d4d49
 revision b4c54fbb1bf68172680ee66ab01f53ba3d001070440d25a42a86eb78a19db7a5 epoch 1 schema 01dfe33886fab586622471321391075d7f0e0a242376493bbdfddc0f6cc3eb63
+revision d8410589a3fc6ffb99cfb2d05b94ffc978aa09f17416222195a3ee5c6ace234c epoch 1 schema 118f493cd98a29ba80ab2115f1201f995bf157d37493c0e024188ec4c16403f5

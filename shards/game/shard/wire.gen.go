@@ -57,6 +57,7 @@ func WireCodecs() []wire.Generated {
 		wire.GeneratedCodec(0xc6ff596fe781e49f, wireAppendComponentDownable, wireDecodeComponentDownable, wireEqualComponentDownable),                      // combat.Downable
 		wire.GeneratedCodec(0xcdf092cd173ced37, wireAppendComponentHealIntent, wireDecodeComponentHealIntent, wireEqualComponentHealIntent),                // combat.HealIntent
 		wire.GeneratedCodec(0xc1f558372bc668c7, wireAppendComponentHealth, wireDecodeComponentHealth, wireEqualComponentHealth),                            // combat.Health
+		wire.GeneratedCodec(0x9f09bab72a869fcf, wireAppendServerResetRequested, wireDecodeServerResetRequested, wireEqualServerResetRequested),             // debug.ResetRequested
 		wire.GeneratedCodec(0x36746723468a7420, wireAppendComponentEcho, wireDecodeComponentEcho, wireEqualComponentEcho),                                  // echo.Echo
 		wire.GeneratedCodec(0xca975f190acfdf98, wireAppendEchoEchoSync, wireDecodeEchoEchoSync, wireEqualEchoEchoSync),                                     // echo.EchoSync
 		wire.GeneratedCodec(0x1048a8e22d44a242, wireAppendComponentPathHistory, wireDecodeComponentPathHistory, wireEqualComponentPathHistory),             // echo.PathHistory
@@ -425,6 +426,10 @@ func wireAppendProjectileProjectileSync(b []byte, v *projectile.ProjectileSync) 
 	b = wire.AppendUint(b, 2, v.Tick)
 	b = wireFieldListOfProjectileProjectileState(b, 3, &v.Projectiles)
 
+	return b
+}
+
+func wireAppendServerResetRequested(b []byte, v *server.ResetRequested) []byte {
 	return b
 }
 
@@ -1164,6 +1169,12 @@ func wireDecodeProjectileProjectileSync(r *wire.Reader, v *projectile.Projectile
 	}
 }
 
+func wireDecodeServerResetRequested(r *wire.Reader, v *server.ResetRequested) {
+	for r.Next() {
+		r.Skip()
+	}
+}
+
 func wireDecodeStatusEntry(r *wire.Reader, v *status.Entry) {
 	for r.Next() {
 		switch r.Num() {
@@ -1433,6 +1444,10 @@ func wireEqualProjectileProjectileSync(a, b *projectile.ProjectileSync) bool {
 	return a.To == b.To &&
 		a.Tick == b.Tick &&
 		a.Projectiles.EqualFunc(b.Projectiles, wireSameProjectileProjectileState)
+}
+
+func wireEqualServerResetRequested(a, b *server.ResetRequested) bool {
+	return *a == *b
 }
 
 func wireEqualStatusEntry(a, b *status.Entry) bool {
