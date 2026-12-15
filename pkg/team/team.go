@@ -6,7 +6,7 @@
 package team
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/pkg/interact"
 )
@@ -16,24 +16,26 @@ type Team struct {
 	ID uint8
 }
 
-// Name is the ECS component name.
-func (Team) Name() string { return "team" }
-
 // Owner is the entity a thing acts for: itself, or the one that made it.
 type Owner struct {
-	Entity cardinal.EntityID
+	Entity world.Entity
 }
 
-// Name is the ECS component name.
-func (Owner) Name() string { return "owner" }
-
-// SideOf returns who e acts for, for interact rules. e must have an Owner and a Team.
-func SideOf(e cardinal.Entity) interact.Side {
-	return interact.Side{Owner: uint64(e.Get[Owner]().Entity), Team: e.Get[Team]().ID}
+// Module declares Team and Owner.
+func Module() world.ModuleDef {
+	return world.Module("team", world.Component[Team](), world.Component[Owner]())
 }
 
-// RegisterTypes registers Team and Owner with the world.
-func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[Team]()
-	w.RegisterComponent[Owner]()
+// Sides reads allegiance. A system holds one to find who an entity acts for.
+type Sides struct {
+	Teams  world.Read[Team]
+	Owners world.Read[Owner]
+}
+
+// Of returns who e acts for, for interact rules. e must have an Owner and a Team.
+func (s Sides) Of(e world.Entity) interact.Side {
+	t, _ := s.Teams.Get(e)
+	o, _ := s.Owners.Get(e)
+
+	return interact.Side{Owner: uint64(o.Entity), Team: t.ID}
 }

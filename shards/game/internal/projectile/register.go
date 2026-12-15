@@ -1,17 +1,18 @@
 package projectile
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
-	"echo_image/pkg/queue"
 	"echo_image/shards/game/internal/projectile/component"
 )
 
-// RegisterTypes registers the projectile feature's component, the queue it drains and its events with
-// the world.
-func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[component.Projectile]()
-	queue.Declare[component.LaunchIntent](w)
-	w.RegisterSystemEvent[component.ShotEnded]()
-	w.RegisterEvent[ProjectileSync]()
+// Module declares the projectile feature's component, the queue LaunchSystem drains, ShotEnded, and
+// its sync event, sent to one player.
+func Module() world.ModuleDef {
+	return world.Module("projectile",
+		world.Component[component.Projectile](),
+		world.Queue[component.LaunchIntent](),
+		world.Signal[component.ShotEnded](),
+		world.Event[ProjectileSync](world.To(func(s ProjectileSync) world.Identity { return s.To })),
+	)
 }

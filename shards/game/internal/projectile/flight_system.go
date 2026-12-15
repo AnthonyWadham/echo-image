@@ -1,13 +1,15 @@
 package projectile
 
 import (
-	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"log/slog"
 
+	"github.com/argus-labs/world-engine/pkg/box2d"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
+
+	historyplugin "echo_image/pkg/history"
 	"echo_image/pkg/history/past"
 	"echo_image/pkg/levelstate"
-	"echo_image/pkg/queue"
 	"echo_image/pkg/team"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/physics"
@@ -15,7 +17,7 @@ import (
 	"echo_image/shards/game/internal/projectile/flight"
 )
 
-// FlightSystem (Update, after LaunchSystem, before combat.DamageResolveSystem) moves every shot one
+// FlightSystem (act, after LaunchSystem, before combat.DamageResolveSystem) moves every shot one
 // tick along its path with flight.Fly, the code the client predictor flies its own shots with, and
 // resolves the first thing on it that the shot doesn't pass. Rules decide what a shot does on meeting
 // each thing: the shot type's own, then the defaults (GDD §7). It passes the thing or stops there, and
@@ -28,61 +30,73 @@ import (
 // tick, as the client's predictor does. O(P·(log N + K log K + K·R)) for P shots, N shapes, K things, R
 // rules.
 type FlightSystem struct {
-	Tuning ProjectileTuning
-	Scene  *past.Scene // this tick's recorded things, as history.SceneSystem built it
-	Levels *levelstate.Plugin
+	Tuning      ProjectileTuning
+	Scene       world.Res[*historyplugin.Scene] // this tick's recorded things, as history.SceneSystem built it
+	Levels      levelstate.Live
+	Entities    world.Entities
+	Projectiles world.Write[component.Projectile]
+	Transforms  world.Write[physics2d.Transform2D]
+	Sides       team.Sides
+	Damage      world.Push[combatcomp.DamageIntent]
+	Ended       world.Send[component.ShotEnded]
+	Log         world.Log
 }
 
-func (s *FlightSystem) Run(w *cardinal.World) {
-	var shots []cardinal.Entity
-	for e := range w.Contains[projectileRow]().Iter() {
-		shots = append(shots, e)
+func (s FlightSystem) Run(world.Tick) {
+	var shots []world.Entity
+	for e := range s.Projectiles.All() {
+		if s.Transforms.Has(e) && s.Sides.Teams.Has(e) && s.Sides.Owners.Has(e) {
+			shots = append(shots, e)
+		}
 	}
 	if len(shots) == 0 {
 		return
 	}
-	world := s.Levels.Engine()
+	engine, scene := s.Levels.Engine(), s.Scene.Get().Past()
 	// Resolved after the search finished, since a resolved shot is destroyed.
 	for _, shot := range shots {
-		fly(w, world, s.Tuning, s.Scene, shot)
+		s.fly(engine, scene, shot)
 	}
 }
 
-func fly(w *cardinal.World, world *box2d.World, tuning ProjectileTuning, scene *past.Scene, shot cardinal.Entity) {
-	p := shot.Get[component.Projectile]()
-	def, ok := tuning.Shots[p.Type]
+func (s FlightSystem) fly(engine *box2d.World, scene *past.Scene, shot world.Entity) {
+	p, _ := s.Projectiles.Get(shot)
+	def, ok := s.Tuning.Shots[p.Type]
 	if !ok {
-		w.Logger().Error().Str("type", p.Type).Msg("removed a shot of unknown type")
-		shot.Destroy()
+		s.Log.Error("removed a shot of unknown type", slog.String("type", p.Type))
+		s.Entities.Destroy(shot)
 		return
 	}
+	pose, _ := s.Transforms.Get(shot)
 	f := flight.Flight{
-		Pos:       box2d.Vec2(shot.Get[physics2d.Transform2D]().Position),
+		Pos:       box2d.Vec2(pose.Position),
 		Velocity:  box2d.Vec2(p.Velocity),
 		Radius:    p.Radius,
 		Remaining: p.Remaining,
 	}
-	side := team.SideOf(shot)
+	side := s.Sides.Of(shot)
 	a, ok := scene.Client(uint64(p.Cause.Caster), side)
 	if !p.Predicted || !ok {
 		a = scene.Present(side)
 	}
-	next, end, over := tuning.Fly(world, def, f, a, scene, physics.SecondsPerTick)
+	next, end, over := s.Tuning.Fly(engine, def, f, a, scene, physics.SecondsPerTick)
 	if !over {
 		p.Remaining, p.Prev = next.Remaining, physics2d.Vec2(f.Pos)
-		shot.Set(p)
-		shot.Set(physics2d.Transform2D{Position: physics2d.Vec2(next.Pos)})
+		s.Projectiles.Set(shot, p)
+		s.Transforms.Set(shot, physics2d.Transform2D{Position: physics2d.Vec2(next.Pos)})
 		return
 	}
 	if end.Hit.Meet.Payload {
-		queue.Send(w, combatcomp.DamageIntent{
-			Target: cardinal.EntityID(end.Hit.Target), Credit: shot.Get[team.Owner]().Entity, Cause: p.Cause,
+		owner, _ := s.Sides.Owners.Get(shot)
+		s.Damage.Push(combatcomp.DamageIntent{
+			Target: world.Entity(end.Hit.Target), Credit: owner.Entity, Cause: p.Cause,
 			Amount: p.Damage, Until: end.Until,
 		})
 	}
-	w.EmitSystemEvent(component.ShotEnded{
-		Shot: shot.ID(), Type: p.Type, Cause: p.Cause, Predicted: p.Predicted,
-		Team: shot.Get[team.Team]().ID, Radius: p.Radius, Prev: f.Pos, End: end,
+	t, _ := s.Sides.Teams.Get(shot)
+	s.Ended.Send(component.ShotEnded{
+		Shot: shot, Type: p.Type, Cause: p.Cause, Predicted: p.Predicted,
+		Team: t.ID, Radius: p.Radius, Prev: f.Pos, End: end,
 	})
-	shot.Destroy()
+	s.Entities.Destroy(shot)
 }

@@ -1,17 +1,14 @@
+// Package shard is the game's manifest: the modules World builds the shard from, in schedule order.
 package shard
 
 import (
-	"io/fs"
-
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"go.opentelemetry.io/otel"
+	"github.com/argus-labs/world-engine/world"
 	"go.opentelemetry.io/otel/metric"
 
 	echoimage "echo_image"
 	historyplugin "echo_image/pkg/history"
-	"echo_image/pkg/history/past"
+	"echo_image/pkg/levelstate"
 	"echo_image/pkg/team"
-	"echo_image/shards/game/content"
 	"echo_image/shards/game/internal/ability"
 	"echo_image/shards/game/internal/area"
 	"echo_image/shards/game/internal/combat"
@@ -23,98 +20,81 @@ import (
 	"echo_image/shards/game/internal/projectile"
 )
 
-// Register installs the plugins, game types and systems.
-func Register(world *cardinal.World) { RegisterWith(world, content.FS, otel.GetMeterProvider()) }
+// The stages a tick runs, in order: move is the predictor's step (input, casts, moves, the Echo
+// replay, then the physics step), act is everything the moves set off, and publish reads the tick's
+// final state and sends it. A new writer goes in act.
+const (
+	Move    world.StageName = "move"
+	Act     world.StageName = "act"
+	Publish world.StageName = "publish"
+)
 
-// RegisterWith is Register with the content in fsys and the game's metrics in meters, so a test can
-// change content or read the metrics.
-func RegisterWith(world *cardinal.World, fsys fs.FS, meters metric.MeterProvider) {
-	// Content: loaded strictly and checked once, so bad content fails the boot.
-	c, err := loadCatalog(fsys)
-	if err != nil {
-		panic(err)
-	}
+// Stages are the stages in run order, for the world's options.
+var Stages = []world.StageName{Move, Act, Publish}
 
-	// Map (Init, then PreUpdate first): the live map is set before any system reads it.
-	world.RegisterPlugin(c.levels)
-
-	// Every type a system uses, before StartGame.
-	team.RegisterTypes(world)
-	player.RegisterTypes(world)
-	echo.RegisterTypes(world)
-	ability.RegisterTypes(world)
-	projectile.RegisterTypes(world)
-	historyplugin.RegisterTypes(world)
-	combat.RegisterTypes(world)
-	effect.RegisterTypes(world)
-	area.RegisterTypes(world)
-
-	// Physics plugin: built here so areas can query it, registered after every mover.
-	physicsPlugin := physics.NewPlugin()
-
-	// Input, cast, move (PreUpdate, after the map): the predictor's step order, before the physics plugin.
+// Modules is the game: the map first, so the live map is set before any system reads it; then each
+// feature's types; then the game's systems; then physics, whose step runs after every mover. The
+// game's metrics go to meters.
+//
+//world:game
+func Modules(c Catalog, meters metric.MeterProvider) []world.ModuleDef {
 	inputMetrics, err := player.NewInputMetrics(meters)
 	if err != nil {
 		panic(err)
 	}
-	world.RegisterSystem(&player.InputSystem{Tuning: c.movement, Metrics: inputMetrics},
-		cardinal.WithHook(cardinal.PreUpdate))
-	world.RegisterSystem(&ability.CastSystem{Tuning: c.abilities}, cardinal.WithHook(cardinal.PreUpdate))
-	world.RegisterSystem(&player.MovementSystem{Tuning: c.movement, Levels: c.levels},
-		cardinal.WithHook(cardinal.PreUpdate))
-
-	// Echo replay (PreUpdate, after movement, before the physics plugin).
-	world.RegisterSystem(&echo.ReplaySystem{}, cardinal.WithHook(cardinal.PreUpdate))
-
-	// Physics plugin (PreUpdate, after every mover).
-	world.RegisterPlugin(physicsPlugin)
-
-	// Dev roster (Init): replace with command-driven spawning.
-	world.RegisterSystem(&player.DevSpawnSystem{Tuning: c.movement, Levels: c.levels},
-		cardinal.WithHook(cardinal.Init))
-
-	// Echo spawn (Update): reads PreUpdate's BodyClaimed.
-	world.RegisterSystem(&echo.SpawnSystem{Tuning: c.echoes})
-
-	// Scene (Update, after echo.SpawnSystem, before every judge).
-	scene := past.NewScene(c.history.Window)
-	world.RegisterSystem(&historyplugin.SceneSystem{Scene: scene, Game: history.Game()})
-
-	// Ability hooks (Update, before every receiver of their intents).
-	world.RegisterSystem(&ability.CastHookSystem{Tuning: c.abilities})
-
-	// Projectiles (Update): launch, then fly, so a shot moves the tick it launches.
-	world.RegisterSystem(&projectile.LaunchSystem{Tuning: c.shots})
-	world.RegisterSystem(&projectile.FlightSystem{Tuning: c.shots, Scene: scene, Levels: c.levels})
-
-	// Areas (Update).
-	world.RegisterSystem(&area.AreaSystem{Tuning: c.areas, Physics: physicsPlugin})
-
-	// Combat (Update, after every DamageIntent and HealIntent sender).
-	world.RegisterSystem(&combat.DamageResolveSystem{})
-
-	// Elimination (Update, after damage resolves, before effects).
-	world.RegisterSystem(&player.EliminationSystem{Tuning: c.movement})
-	world.RegisterSystem(&echo.EliminationSystem{Tuning: c.echoes})
-
-	// Effects (Update, after every EffectIntent sender and status reader).
-	world.RegisterSystem(&effect.ResolveSystem{Tuning: c.effects})
-
-	// PostUpdate reads the tick's final state: a new writer goes in Update.
-	post := cardinal.WithHook(cardinal.PostUpdate)
-
-	// Histories (PostUpdate, first).
-	world.RegisterSystem(&history.RecordWithDeathsSystem{
-		Plugin: historyplugin.RecordSystem{Window: c.history.Window, Game: history.Game()},
-	}, post)
-
-	// Client sync (PostUpdate): each feature sends each player this tick's final state it may see.
-	world.RegisterSystem(&player.SyncSystem{Tuning: c.movement, SimVersion: echoimage.SimVersion()}, post)
-	world.RegisterSystem(&echo.SyncSystem{}, post)
-	world.RegisterSystem(&ability.SyncSystem{Tuning: c.abilities}, post)
-	world.RegisterSystem(&projectile.SyncSystem{}, post)
-	world.RegisterSystem(&historyplugin.SyncSystem{Game: history.Game()}, post)
-
-	// Deaths (PostUpdate, last, after each sync).
-	world.RegisterSystem(&combat.DeathSystem{}, post)
+	levels := levelstate.Live{Maps: c.levels}
+	return []world.ModuleDef{
+		c.levels.Module(Move),
+		team.Module(),
+		player.Module(),
+		echo.Module(),
+		ability.Module(),
+		projectile.Module(),
+		historyplugin.Module(c.history.Window),
+		combat.Module(),
+		effect.Module(),
+		area.Module(),
+		world.Module("game",
+			// Input, cast, move: the predictor's step order, before the physics step. The Echo replay
+			// follows movement. The dev roster (Init) follows the map: replace it with command-driven
+			// spawning.
+			world.Stage(Move,
+				world.Init(player.DevSpawnSystem{Tuning: c.movement, Levels: levels}),
+				world.System(player.InputSystem{Tuning: c.movement, Metrics: inputMetrics}),
+				world.System(ability.CastSystem{Tuning: c.abilities}),
+				world.System(player.MovementSystem{Tuning: c.movement, Levels: levels}),
+				world.System(echo.ReplaySystem{}),
+			),
+			world.Stage(Act,
+				// Echo spawn reads move's BodyClaimed; the scene follows it, before every judge.
+				world.System(echo.SpawnSystem{Tuning: c.echoes}),
+				world.System(history.SceneSystem{}),
+				// Ability hooks, before every drainer of their intents.
+				world.System(ability.CastHookSystem{Tuning: c.abilities}),
+				// Projectiles: launch, then fly, so a shot moves the tick it launches.
+				world.System(projectile.LaunchSystem{Tuning: c.shots}),
+				world.System(projectile.FlightSystem{Tuning: c.shots, Levels: levels}),
+				world.System(area.AreaSystem{Tuning: c.areas}),
+				// Combat, after every DamageIntent and HealIntent pusher.
+				world.System(combat.DamageResolveSystem{}),
+				// Elimination, after damage resolves, before effects.
+				world.System(player.BodyEliminationSystem{Tuning: c.movement}),
+				world.System(echo.EchoEliminationSystem{Tuning: c.echoes}),
+				// Effects, after every EffectIntent pusher and status reader.
+				world.System(effect.ResolveSystem{Tuning: c.effects}),
+			),
+			world.Stage(Publish,
+				// Histories first, then each feature sends each player this tick's final state it may
+				// see, then deaths, after each sync.
+				world.System(history.RecordSystem{Recorder: historyplugin.Recorder{Window: c.history.Window}}),
+				world.System(player.BodySyncSystem{Tuning: c.movement, SimVersion: echoimage.SimVersion()}),
+				world.System(echo.EchoSyncSystem{}),
+				world.System(ability.AbilitySyncSystem{Tuning: c.abilities}),
+				world.System(projectile.ProjectileSyncSystem{}),
+				world.System(history.TargetSyncSystem{}),
+				world.System(combat.DeathSystem{}),
+			),
+		),
+		physics.Module(Move),
+	}
 }

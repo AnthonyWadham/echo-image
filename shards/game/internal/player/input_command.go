@@ -1,7 +1,7 @@
 package player
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/shards/game/internal/player/component"
 )
@@ -11,8 +11,5 @@ import (
 // Body by the authenticated player ID on the command.
 type Input struct {
 	Session uint32
-	Frames  cardinal.Slice[component.InputFrame]
+	Frames  world.List[component.InputFrame]
 }
-
-// Name is the command name clients (and the MCP send_command) use.
-func (Input) Name() string { return "input" }

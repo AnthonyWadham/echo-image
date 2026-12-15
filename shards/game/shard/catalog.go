@@ -19,9 +19,9 @@ import (
 	"echo_image/shards/game/internal/projectile"
 )
 
-// catalog is every content file the shard reads, loaded once at boot. Each system gets the file it
+// Catalog is every content file the shard reads, loaded once at boot. Each system gets the file it
 // reads.
-type catalog struct {
+type Catalog struct {
 	movement  player.MovementTuning
 	echoes    echo.EchoTuning
 	abilities ability.AbilityTuning
@@ -29,13 +29,13 @@ type catalog struct {
 	effects   effect.EffectTuning
 	areas     area.AreaTuning
 	history   history.HistoryTuning
-	levels    *levelstate.Plugin // the maps content/arena lists, each built
+	levels    *levelstate.Maps // the maps content/arena lists, each built
 }
 
-// loadCatalog loads each file from fsys with content.Load, then checks the IDs one file names in
+// LoadCatalog loads each file from fsys with content.Load, then checks the IDs one file names in
 // another. Any error fails the boot.
-func loadCatalog(fsys fs.FS) (catalog, error) {
-	var c catalog
+func LoadCatalog(fsys fs.FS) (Catalog, error) {
+	var c Catalog
 	var errs [8]error
 	c.movement, errs[0] = content.Load[player.MovementTuning](fsys)
 	c.echoes, errs[1] = content.Load[echo.EchoTuning](fsys)
@@ -54,7 +54,7 @@ func loadCatalog(fsys fs.FS) (catalog, error) {
 // loadLevels decodes each map arena/tuning.json lists, builds it into a Box2D world of its own, and checks
 // it holds a spawn for each player the dev roster puts on each team, and that a Body of each radius can
 // play all of it.
-func loadLevels(fsys fs.FS, players map[uint8]int, radii []float64) (*levelstate.Plugin, error) {
+func loadLevels(fsys fs.FS, players map[uint8]int, radii []float64) (*levelstate.Maps, error) {
 	t, err := content.Load[arena.ArenaTuning](fsys)
 	if err != nil {
 		return nil, err
@@ -63,13 +63,13 @@ func loadLevels(fsys fs.FS, players map[uint8]int, radii []float64) (*levelstate
 	if err != nil {
 		return nil, err
 	}
-	return levelstate.NewPlugin(levelstate.Config{Maps: files, Schema: arena.Schema(), Default: t.DefaultMap,
+	return levelstate.New(levelstate.Config{Maps: files, Schema: arena.Schema(), Default: t.DefaultMap,
 		Check: arena.Rules(players, radii)})
 }
 
 // lineUp checks the IDs one file names in another: each ability's shots and effect kinds, and each
 // champion's kit, Echo and Echo area. A champion without an Echo could never be eliminated.
-func (c catalog) lineUp() error {
+func (c Catalog) lineUp() error {
 	var errs []error
 	for _, id := range slices.Sorted(maps.Keys(c.abilities.Abilities)) {
 		refs := c.abilities.Refs(id)
@@ -118,6 +118,6 @@ func (c catalog) lineUp() error {
 
 // CheckContent is the boot's check of the content in fsys: the error a boot with it would fail by.
 func CheckContent(fsys fs.FS) error {
-	_, err := loadCatalog(fsys)
+	_, err := LoadCatalog(fsys)
 	return err
 }

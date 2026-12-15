@@ -1,18 +1,20 @@
 package player
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/shards/game/internal/player/component"
 )
 
-// RegisterTypes registers the player feature's components, command, and events with the world.
-func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[component.Player]()
-	w.RegisterComponent[component.Champion]()
-	w.RegisterComponent[component.InputQueue]()
-	w.RegisterComponent[component.MoveSpeed]()
-	w.RegisterCommand[Input]()
-	w.RegisterSystemEvent[component.BodyClaimed]()
-	w.RegisterEvent[BodySync]()
+// Module declares the player feature's components, command, signal and event.
+func Module() world.ModuleDef {
+	return world.Module("player",
+		world.Component[component.Player](),
+		world.Component[component.Champion](),
+		world.Component[component.InputQueue](),
+		world.Component[component.MoveSpeed](),
+		world.Command[Input](),
+		world.Signal[component.BodyClaimed](),
+		world.Event[BodySync](world.To(func(s BodySync) world.Identity { return s.To })),
+	)
 }

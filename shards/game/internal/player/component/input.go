@@ -27,14 +27,15 @@ func (f InputFrame) Move() (x, y float64) { return motion.Unit(f.MoveX, f.MoveY)
 // Aim returns the aim direction as a unit vector, or (0, 0) for none or a bad value.
 func (f InputFrame) Aim() (x, y float64) { return motion.Unit(f.AimX, f.AimY) }
 
-// Name names Echo's input stream: its queue is the input_queue component.
-func (InputFrame) Name() string { return "input" }
-
 // Sequence is f's Seq, for the input plugin.
 func (f InputFrame) Sequence() uint32 { return f.Seq }
 
 // RenderTick is f's ViewTick, for the input plugin.
 func (f InputFrame) RenderTick() float64 { return f.ViewTick }
 
-// InputQueue is a Body's input stream: the input plugin's queue of Echo's frames.
-type InputQueue = input.Queue[InputFrame]
+// InputQueue is a Body's input stream: the input plugin's queue of Echo's frames. It is a type of its
+// own, since World takes no generic type in a component; Queue converts it to call the plugin.
+type InputQueue input.Queue[InputFrame]
+
+// Queue is q as the input plugin's queue.
+func (q InputQueue) Queue() input.Queue[InputFrame] { return input.Queue[InputFrame](q) }

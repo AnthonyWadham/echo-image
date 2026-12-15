@@ -8,12 +8,12 @@ import (
 	"slices"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/pkg/level"
 )
 
-// Current is the live map, in state. One entity holds it.
+// Current is the live map, in state: a singleton.
 type Current struct {
 	// ID names the live map.
 	ID string
@@ -25,23 +25,6 @@ type Current struct {
 	Next string
 }
 
-// Name is the component name.
-func (Current) Name() string { return "levelstate_current" }
-
-// Changed is emitted by the first system of a tick that changes the live map: after Change, or after a
-// restore whose map file differs in this build.
-type Changed struct {
-	// Previous names the map live before, or is "" if none was.
-	Previous string
-	// ID names the live map.
-	ID string
-	// Epoch is the live map's.
-	Epoch uint32
-}
-
-// Name is the system event name.
-func (Changed) Name() string { return "levelstate_changed" }
-
 // Config is a game's maps: each file by map ID, the schema they're read with, the map live at boot, and
 // the game's rules for a map.
 type Config struct {
@@ -52,12 +35,11 @@ type Config struct {
 	Check func(m level.Map, world *box2d.World) error
 }
 
-// Plugin keeps the live map of one world.
-type Plugin struct {
-	maps       map[string]*built
-	defaultID  string
-	live       *built
-	registered bool
+// Maps is every map a build ships, decoded, built and checked. It never changes once New returns, so
+// any number of worlds may share it.
+type Maps struct {
+	byID      map[string]*built
+	defaultID string
 }
 
 // built is one map, decoded and built.
@@ -67,69 +49,72 @@ type built struct {
 	hash   [sha256.Size]byte
 }
 
-// NewPlugin decodes each map, builds it into a Box2D world of its own and checks it. It returns the first
+// New decodes each map, builds it into a Box2D world of its own and checks it. It returns the first
 // error, in ID order: a map with no ID, a map that doesn't decode or that Check refuses, or a default that
 // isn't one of the maps.
-func NewPlugin(config Config) (*Plugin, error) {
-	p := &Plugin{maps: make(map[string]*built, len(config.Maps)), defaultID: config.Default}
+func New(config Config) (*Maps, error) {
+	m := &Maps{byID: make(map[string]*built, len(config.Maps)), defaultID: config.Default}
 	for _, id := range slices.Sorted(maps.Keys(config.Maps)) {
 		if id == "" {
 			return nil, errors.New("levelstate: a map has no ID")
 		}
 		data := config.Maps[id]
-		m, shapes, err := level.Load(data, config.Schema)
+		lm, shapes, err := level.Load(data, config.Schema)
 		if err != nil {
 			return nil, fmt.Errorf("levelstate: map %s: %w", id, err)
 		}
 		if config.Check != nil {
-			if err := config.Check(m, shapes.World()); err != nil {
+			if err := config.Check(lm, shapes.World()); err != nil {
 				return nil, fmt.Errorf("levelstate: map %s: %w", id, err)
 			}
 		}
-		p.maps[id] = &built{m: m, shapes: shapes, hash: sha256.Sum256(data)}
+		m.byID[id] = &built{m: lm, shapes: shapes, hash: sha256.Sum256(data)}
 	}
-	live, ok := p.maps[config.Default]
-	if !ok {
+	if _, ok := m.byID[config.Default]; !ok {
 		return nil, fmt.Errorf("levelstate: default map %q isn't one of the maps", config.Default)
 	}
-	p.live = live
-	return p, nil
+	return m, nil
 }
 
-// Register registers Current, Changed and the system that keeps them, at Init and in PreUpdate. Register
-// the plugin before any other PreUpdate system, so the map is live before anything reads it. A plugin
-// serves one world: a second call panics.
-func (p *Plugin) Register(w *cardinal.World) {
-	if p.registered {
-		panic(errors.New("levelstate: the plugin serves one world; make another with NewPlugin"))
-	}
-	w.RegisterComponent[Current]()
-	w.RegisterSystemEvent[Changed]()
-	w.RegisterSystem(&reconcileSystem{plugin: p}, cardinal.WithHook(cardinal.Init))
-	w.RegisterSystem(&reconcileSystem{plugin: p, emit: true}, cardinal.WithHook(cardinal.PreUpdate))
-	p.registered = true
+// Module declares Current and the system that keeps it, at Init and first in stage. List the module
+// before the game's, so the map is live before anything in stage reads it.
+func (m *Maps) Module(stage world.StageName) world.ModuleDef {
+	return world.Module("levelstate",
+		world.Singleton[Current](),
+		world.Stage(stage, world.Init(ReconcileSystem{Maps: m}), world.System(ReconcileSystem{Maps: m})),
+	)
 }
 
 // Change makes id the live map from the next tick. Asking for the live map changes nothing. It returns an
 // error for a map the build lacks.
-func (p *Plugin) Change(w *cardinal.World, id string) error {
-	if _, ok := p.maps[id]; !ok {
+func (m *Maps) Change(current world.WriteSingleton[Current], id string) error {
+	if _, ok := m.byID[id]; !ok {
 		return fmt.Errorf("levelstate: no map %q", id)
 	}
-	e := current(w)
-	c := e.Get[Current]()
-	c.Next = id
-	e.Set(c)
+	current.Mut().Next = id
 	return nil
 }
 
-// Engine returns the Box2D world built from the live map, for queries only: never step or change it. The
-// first system of a tick may swap it, so get it each tick.
-func (p *Plugin) Engine() *box2d.World { return p.live.shapes.World() }
+// live returns the map state names. It panics if the build lacks it: the snapshot came from another build.
+func (m *Maps) live(id string) *built {
+	b, ok := m.byID[id]
+	if !ok {
+		panic(fmt.Errorf("levelstate: map %q isn't in this build; run world purge", id))
+	}
+	return b
+}
+
+// Live reads the live map. A system holds one, with Maps set where the system is made.
+type Live struct {
+	Maps    *Maps
+	Current world.ReadSingleton[Current]
+}
+
+// Engine returns the Box2D world built from the live map, for queries only: never step or change it.
+func (l Live) Engine() *box2d.World { return l.Maps.live(l.Current.Get().ID).shapes.World() }
 
 // Shapes returns the live map's shapes, for a mover's queries: their World is Engine's. Read them only.
-// The first system of a tick may swap them, so get them each tick.
-func (p *Plugin) Shapes() *level.Shapes { return p.live.shapes }
+func (l Live) Shapes() *level.Shapes { return l.Maps.live(l.Current.Get().ID).shapes }
 
-// Map returns the live map as decoded. Read it only. It lives as long as Engine's world.
-func (p *Plugin) Map() level.Map { return p.live.m }
+// Map returns the live map as decoded. Read it only.
+func (l Live) Map() level.Map { return l.Maps.live(l.Current.Get().ID).m }

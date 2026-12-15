@@ -1,43 +1,38 @@
+// Command game is the gameplay shard: World runs it from shard.Modules at the build's tick rate.
 package main
 
 import (
 	"fmt"
-	"os"
-	"strconv"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
+	"github.com/argus-labs/world-engine/world/server"
+	"go.opentelemetry.io/otel"
 
 	"echo_image/pkg/timestep"
-	"echo_image/shards/game/internal/physics"
+	"echo_image/shards/game/content"
 	"echo_image/shards/game/shard"
 )
 
 func main() {
-	if err := checkTickRate(os.Getenv("CARDINAL_TICK_RATE")); err != nil {
-		panic(err.Error())
-	}
-	world, err := cardinal.NewWorld(cardinal.WorldOptions{
-		TickRate:     physics.ServerTickRateHz,
-		SnapshotRate: uint32(timestep.Ticks(0.5)), // ticks between snapshots: half a second at any rate
-	})
+	c, err := shard.LoadCatalog(content.FS)
 	if err != nil {
 		panic(err.Error())
 	}
-	shard.Register(world)
-	world.StartGame()
+	world.Main(shard.Definition(c, otel.GetMeterProvider(), func(opts *server.Options) {
+		rate, err := tickRate(opts.TickRate)
+		if err != nil {
+			panic(err.Error())
+		}
+		opts.TickRate, opts.Stages = rate, shard.Stages
+	}))
 }
 
-// checkTickRate fails unless env, world.toml's tick_rate as the World CLI passes it, is unset or this
-// build's rate. Cardinal would run at it in place of WorldOptions.TickRate, but the build tag sets the
-// rate the sim and every client predictor step at.
-func checkTickRate(env string) error {
-	if env == "" {
-		return nil
-	}
-	n, err := strconv.ParseUint(env, 10, 32)
-	if err != nil || (n != 0 && n != timestep.Rate) {
-		return fmt.Errorf("world.toml's tick_rate is %q, but this shard is built for %d Hz: unset it", env,
+// tickRate is the rate the shard runs at: this build's, which its sim and every client predictor
+// step at. set, world.toml's tick_rate as the World CLI passes it, must be unset (0) or the same.
+func tickRate(set int) (int, error) {
+	if set != 0 && set != timestep.Rate {
+		return 0, fmt.Errorf("world.toml's tick_rate is %d, but this shard is built for %d Hz: unset it", set,
 			timestep.Rate)
 	}
-	return nil
+	return timestep.Rate, nil
 }

@@ -3,7 +3,7 @@
 package component
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/shards/game/internal/ability/cast"
 )
@@ -13,11 +13,8 @@ import (
 // The Body's constructor adds an empty one; only ability.CastSystem writes it, with cast.Gate's
 // cooldowns.
 type Abilities struct {
-	Cooldowns cardinal.Slice[cast.Cooldown]
+	Cooldowns world.List[cast.Cooldown]
 }
-
-// Name is the ECS component name.
-func (Abilities) Name() string { return "abilities" }
 
 // ReadyTick is when ability can be cast again: 0 if it never was cast.
 func (a Abilities) ReadyTick(ability string) uint64 {

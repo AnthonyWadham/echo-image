@@ -1,7 +1,7 @@
 package echo
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/pkg/netsync"
 	combatcomp "echo_image/shards/game/internal/combat/component"
@@ -10,37 +10,41 @@ import (
 	"echo_image/shards/game/internal/viewer"
 )
 
-// syncRow is what players see of an Echo beyond its row.
-type syncRow struct {
-	Echo    component.Echo
-	Health  combatcomp.Health
-	Effects effectcomp.Effects
+// EchoSyncSystem (publish) sends each player the Echoes they may see, as EchoSync. One that died this
+// tick is sent once more, at HP 0: its row says when it died. O(E) to collect, then one event per
+// player.
+type EchoSyncSystem struct {
+	Viewers viewer.Viewers
+	Echoes  world.Read[component.Echo]
+	Health  world.Read[combatcomp.Health]
+	Effects world.Read[effectcomp.Effects]
+	Syncs   world.Emit[EchoSync]
 }
 
-// SyncSystem (PostUpdate) sends each player the Echoes they may see, with SendTo. One
-// that died this tick is sent once more, at HP 0: its row says when it died. O(E) to collect, then one
-// send per player.
-type SyncSystem struct{}
-
-func (s *SyncSystem) Run(w *cardinal.World) {
-	viewers := viewer.All(w)
+func (s EchoSyncSystem) Run(t world.Tick) {
+	viewers := s.Viewers.All()
 	if len(viewers) == 0 {
 		return
 	}
-	var echoes netsync.Items[EchoState]
-	next := w.TickHeight() + 1
-	for e := range w.Contains[syncRow]().Iter() {
-		h := e.Get[combatcomp.Health]()
+	tick := uint64(t.Number)
+	echoes := netsync.Items[EchoState]{Teams: s.Viewers.Teams}
+	next := tick + 1
+	for e, echo := range s.Echoes.All() {
+		h, hasHealth := s.Health.Get(e)
+		fx, hasEffects := s.Effects.Get(e)
+		if !hasHealth || !hasEffects {
+			continue
+		}
 		echoes.Add(e, netsync.Everyone, EchoState{
-			EntityID: uint64(e.ID()),
-			PlayerID: e.Get[component.Echo]().PlayerID,
-			Effects:  e.Get[effectcomp.Effects]().Shown(next),
+			EntityID: uint64(e),
+			PlayerID: echo.PlayerID,
+			Effects:  fx.Shown(next),
 			HP:       h.HP,
 			MaxHP:    h.MaxHP,
 		})
 	}
 	lists := echoes.Lists(viewers)
 	for _, v := range viewers {
-		w.SendTo(v.Player, EchoSync{Tick: w.TickHeight(), Echoes: lists.For(v)})
+		s.Syncs.Send(EchoSync{To: v.Player, Tick: tick, Echoes: lists.For(v)})
 	}
 }

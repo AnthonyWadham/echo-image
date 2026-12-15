@@ -1,0 +1,401 @@
+# world.lock pins this shard's wire schema: the type ID of every registered type and the
+# number of every field. Neither is ever reused. `world gen` writes this file: commit it and
+# review its diffs, but do not edit it by hand.
+#
+# The revision lines at the end are its history, one for each run of `world gen` that changed it:
+# an ID chained over the revision before, the protocol epoch and the schema hash. Never merge two
+# locks: on a conflict here, take the lock of the branch you merge into and run `world gen` again.
+version 1
+epoch 1
+
+component ability.Abilities = 1 {
+  Cooldowns list<cast.Cooldown> = 1
+}
+
+struct ability.AbilityState {
+  Body uint64 = 1
+  Slot uint32 = 2
+  Ability string = 3
+  ReadyTick uint64 = 4
+}
+
+event ability.AbilitySync = 2 {
+  To string = 1
+  Tick uint64 = 2
+  Abilities list<ability.AbilityState> = 3
+}
+
+component area.Area = 3 {
+  Kind string = 1
+  Start uint64 = 2
+}
+
+struct box2d.Vec2 {
+  X double = 1
+  Y double = 2
+}
+
+struct cast.Cooldown {
+  Ability string = 1
+  ReadyTick uint64 = 2
+}
+
+queue combat.DamageIntent = 4 {
+  Target entity = 1
+  Credit entity = 2
+  Cause component.Cause = 3
+  Amount double = 4
+  Until double = 5
+}
+
+component combat.Downable = 5 {
+}
+
+queue combat.HealIntent = 6 {
+  Target entity = 1
+  Credit entity = 2
+  Cause component.Cause = 3
+  Amount double = 4
+}
+
+component combat.Health = 7 {
+  HP double = 1
+  MaxHP double = 2
+}
+
+struct component.Cause {
+  Caster entity = 1
+  Ability string = 2
+  Tick uint64 = 3
+  Seq uint32 = 4
+}
+
+struct component.InputFrame {
+  Seq uint32 = 1
+  MoveX double = 2
+  MoveY double = 3
+  AimX double = 4
+  AimY double = 5
+  Buttons uint32 = 6
+  ViewTick double = 7
+}
+
+component echo.Echo = 8 {
+  PlayerID uint32 = 1
+}
+
+struct echo.EchoState {
+  EntityID uint64 = 1
+  PlayerID uint32 = 2
+  Effects list<status.Shown> = 3
+  HP double = 4
+  MaxHP double = 5
+}
+
+event echo.EchoSync = 9 {
+  To string = 1
+  Tick uint64 = 2
+  Echoes list<echo.EchoState> = 3
+}
+
+component echo.PathHistory = 10 {
+  Poses list<physics2d.Vec2> = 1
+  Head sint64 = 2
+}
+
+queue effect.EffectIntent = 11 {
+  Target uint64 = 1
+  Kind string = 2
+  Ticks uint64 = 3
+  Value sint32 = 4
+  VelX double = 5
+  VelY double = 6
+  Source uint64 = 7
+}
+
+component effect.Effects = 12 {
+  Next uint32 = 1
+  List list<status.Entry> = 2
+}
+
+component history.History = 13 {
+  Rows list<past.Row> = 1
+  Predicted bool = 2
+}
+
+struct history.TargetState {
+  EntityID uint64 = 1
+  Kind uint64 = 2
+  Owner uint64 = 3
+  Team uint8 = 4
+  X double = 5
+  Y double = 6
+  Radius double = 7
+  Tags uint64 = 8
+  Until double = 9
+}
+
+event history.TargetSync = 14 {
+  To string = 1
+  Tick uint64 = 2
+  Targets list<history.TargetState> = 3
+}
+
+struct input.Health {
+  Coasts uint32 = 1
+  DroppedFrames uint32 = 2
+  OversizedInputs uint32 = 3
+  FlooredViews uint32 = 4
+}
+
+struct interact.Side {
+  Owner uint64 = 1
+  Team uint8 = 2
+}
+
+struct past.Row {
+  Tick uint64 = 1
+  Kind uint64 = 2
+  Side interact.Side = 3
+  Center box2d.Vec2 = 4
+  Radius double = 5
+  Tags uint64 = 6
+  Until double = 7
+}
+
+singleton physics2d.ActiveContacts = 15 {
+  Pairs list<physics2d.ContactPair> = 1
+}
+
+struct physics2d.ColliderShape {
+  ShapeType uint8 = 1
+  LocalOffset physics2d.Vec2 = 2
+  LocalRotation double = 3
+  IsSensor bool = 4
+  Radius double = 5
+  HalfExtents physics2d.Vec2 = 6
+  Vertices array<8,physics2d.Vec2> = 7
+  VertexCount sint64 = 8
+  ChainPoints list<physics2d.Vec2> = 9
+  EdgeVertices array<2,physics2d.Vec2> = 10
+  CapsuleCenter1 physics2d.Vec2 = 11
+  CapsuleCenter2 physics2d.Vec2 = 12
+  Friction double = 13
+  Restitution double = 14
+  Density double = 15
+  CategoryBits uint64 = 16
+  MaskBits uint64 = 17
+  GroupIndex sint32 = 18
+}
+
+struct physics2d.ContactPair {
+  EntityA entity = 1
+  ShapeA sint64 = 2
+  EntityB entity = 3
+  ShapeB sint64 = 4
+  SensorA bool = 5
+  SensorB bool = 6
+  FilterA physics2d.ShapeFilter = 7
+  FilterB physics2d.ShapeFilter = 8
+}
+
+component physics2d.PhysicsBody2D = 16 {
+  BodyType uint8 = 1
+  LinearDamping double = 2
+  AngularDamping double = 3
+  GravityScale double = 4
+  Active bool = 5
+  Awake bool = 6
+  SleepingAllowed bool = 7
+  Bullet bool = 8
+  FixedRotation bool = 9
+  SleepStamp uint64 = 10
+  Shapes list<physics2d.ColliderShape> = 11
+}
+
+struct physics2d.ShapeFilter {
+  CategoryBits uint64 = 1
+  MaskBits uint64 = 2
+  GroupIndex sint32 = 3
+}
+
+public component physics2d.Transform2D = 17 {
+  Position physics2d.Vec2 = 1
+  Rotation double = 2
+}
+
+struct physics2d.Vec2 {
+  X double = 1
+  Y double = 2
+}
+
+public component physics2d.Velocity2D = 18 {
+  Linear physics2d.Vec2 = 1
+  Angular double = 2
+}
+
+struct player.BodyState {
+  EntityID uint64 = 1
+  PlayerID uint32 = 2
+  Nickname string = 3
+  Champion string = 4
+  Effects list<status.Shown> = 5
+  HP double = 6
+  MaxHP double = 7
+}
+
+event player.BodySync = 19 {
+  To string = 1
+  Tick uint64 = 2
+  TickSeconds double = 3
+  SimVersion string = 4
+  MapID string = 5
+  You player.YouState = 6
+  Bodies list<player.BodyState> = 7
+}
+
+component player.Champion = 20 {
+  ID string = 1
+}
+
+command player.Input = 21 {
+  Session uint32 = 1
+  Frames list<component.InputFrame> = 2
+}
+
+component player.InputQueue = 22 {
+  Session uint32 = 1
+  Pending list<component.InputFrame> = 2
+  Last component.InputFrame = 3
+  LastTick uint64 = 4
+  ViewFloor double = 5
+  Target sint64 = 6
+  Coasted uint64 = 7
+  Health input.Health = 8
+}
+
+component player.MoveSpeed = 23 {
+  Value double = 1
+}
+
+component player.Player = 24 {
+  ID uint32 = 1
+  Persona string = 2
+  Nickname string = 3
+}
+
+struct player.ShotState {
+  Type string = 1
+  Ability string = 2
+  Seq uint32 = 3
+  Launch uint32 = 4
+  PrevX double = 5
+  PrevY double = 6
+  X double = 7
+  Y double = 8
+  VelX double = 9
+  VelY double = 10
+  Radius double = 11
+  Remaining double = 12
+}
+
+struct player.YouState {
+  Body uint64 = 1
+  Team uint8 = 2
+  X double = 3
+  Y double = 4
+  Radius double = 5
+  InputSession uint32 = 6
+  InputAck uint32 = 7
+  InputQueued uint32 = 8
+  InputCap uint32 = 9
+  InputTarget uint32 = 10
+  InputHealth input.Health = 11
+  MoveSpeed double = 12
+  SnapSeconds double = 13
+  FadeSeconds double = 14
+  Champion string = 15
+  Cooldowns list<cast.Cooldown> = 16
+  Effects list<status.Entry> = 17
+  EffectsNext uint32 = 18
+  Shots list<player.ShotState> = 19
+  EchoDelay uint32 = 20
+  Echo uint64 = 21
+  EchoPath list<physics2d.Vec2> = 22
+}
+
+queue projectile.LaunchIntent = 25 {
+  Shot string = 1
+  Cause component.Cause = 2
+  Launch uint32 = 3
+  Owner entity = 4
+  Team uint8 = 5
+  From physics2d.Vec2 = 6
+  Dir physics2d.Vec2 = 7
+}
+
+component projectile.Projectile = 26 {
+  Type string = 1
+  Cause component.Cause = 2
+  Launch uint32 = 3
+  Predicted bool = 4
+  Velocity physics2d.Vec2 = 5
+  Prev physics2d.Vec2 = 6
+  Radius double = 7
+  Damage double = 8
+  Remaining double = 9
+}
+
+struct projectile.ProjectileState {
+  EntityID uint64 = 1
+  Type string = 2
+  Caster uint64 = 3
+  Team uint8 = 4
+  PrevX double = 5
+  PrevY double = 6
+  X double = 7
+  Y double = 8
+  Radius double = 9
+  Until double = 10
+  Ended bool = 11
+  OnTarget bool = 12
+  Target uint64 = 13
+  OffsetX double = 14
+  OffsetY double = 15
+}
+
+event projectile.ProjectileSync = 27 {
+  To string = 1
+  Tick uint64 = 2
+  Projectiles list<projectile.ProjectileState> = 3
+}
+
+struct status.Entry {
+  Kind string = 1
+  Tags uint64 = 2
+  Pass uint64 = 3
+  Stat uint8 = 4
+  Value sint32 = 5
+  VelX double = 6
+  VelY double = 7
+  Source uint64 = 8
+  Start uint64 = 9
+  End uint64 = 10
+  Serial uint32 = 11
+  Stacking uint8 = 12
+}
+
+struct status.Shown {
+  Kind string = 1
+  End uint64 = 2
+}
+
+component team.Owner = 28 {
+  Entity entity = 1
+}
+
+component team.Team = 29 {
+  ID uint8 = 1
+}
+
+revision ccb9c3a2c987de34635495b37c6f83024c5c0fde9084f900ece49ce8a5d78086 epoch 1 schema e17ec955189d33bc5196b031823bce197b3cb6c2231d29d0176f0bd6866d4d49

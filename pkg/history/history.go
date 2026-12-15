@@ -3,20 +3,17 @@ package history
 import (
 	"slices"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/pkg/history/past"
 )
 
 // History is a thing's rows from its last ticks, as each tick's sync showed it. Its constructor adds it;
-// then every screen draws the thing and every judge finds it. Only RecordSystem writes it.
+// then every screen draws the thing and every judge finds it. Only a Recorder writes it.
 type History struct {
-	Rows      cardinal.Slice[past.Row] // a ring: tick t's row at t % len, if kept
-	Predicted bool                     // its owner's client predicts it
+	Rows      world.List[past.Row] // a ring: tick t's row at t % len, if kept
+	Predicted bool                 // its owner's client predicts it
 }
-
-// Name is the ECS component name.
-func (History) Name() string { return "history" }
 
 // At is the row of tick, if it is kept.
 func (t History) At(tick uint64) (past.Row, bool) { return past.RowAt(t.Rows, tick) }
@@ -35,7 +32,7 @@ func (t History) Record(r past.Row, keep int) History {
 			}
 		}
 
-		t.Rows = cardinal.SliceOf(rows...)
+		t.Rows = world.ListOf(rows...)
 	}
 
 	//nolint:gosec // G115: keep >= 1, KeptRows of a window Validate passed.

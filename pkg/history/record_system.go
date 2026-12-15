@@ -6,88 +6,87 @@ import (
 	"slices"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
 
 	"echo_image/pkg/history/past"
 	"echo_image/pkg/team"
 )
 
-// recordRow is a thing that keeps its history.
-type recordRow struct {
-	History   History
-	Transform physics2d.Transform2D
-	Body      physics2d.PhysicsBody2D
-	Team      team.Team
-	Owner     team.Owner
-}
-
-// endedThing is a thing that ended this tick, and the part of the tick it lived.
-type endedThing struct {
-	id    cardinal.EntityID
-	until float64
-}
-
-// RecordSystem (PostUpdate, first, so after every writer) records this tick's row of every
-// recorded thing, which is what this tick's syncs show of it. Judges meet it by its rows, at the view
-// their client drew, and the game's sync sends them. It keeps those of every view the window allows
-// (KeptRows), each written in place: O(T log D + D log D) for T things and D ended.
-//
-// Run records with nothing ended partway through the tick. A game where things can runs Record from
-// its own system instead, which reads what ended.
-type RecordSystem struct {
-	Window past.Window
-	Game   Game
-	ended  []endedThing // scratch: this tick's ended things, by ID
-}
-
-// Run records this tick's rows, every thing living all of the tick.
-func (s *RecordSystem) Run(w *cardinal.World) { s.Record(w, nil) }
-
-// Record records this tick's rows. ended is the things that ended this tick, each with the part of the
-// tick it lived (0 to 1]; nil for none.
-func (s *RecordSystem) Record(w *cardinal.World, ended iter.Seq2[cardinal.EntityID, float64]) {
-	keep := int(s.Window.KeptRows()) //nolint:gosec // G115: a window is a few seconds of ticks.
-	tick := w.TickHeight()
-
-	s.ended = s.ended[:0]
-	if ended != nil {
-		for id, until := range ended {
-			s.ended = append(s.ended, endedThing{id: id, until: until})
-		}
-	}
-
-	slices.SortFunc(s.ended, func(a, b endedThing) int { return cmp.Compare(a.id, b.id) })
-
-	for e := range w.Contains[recordRow]().Iter() {
-		if e.Get[physics2d.PhysicsBody2D]().Shapes.Len() == 0 {
-			continue
-		}
-
-		row := rowOf(e, tick)
-		row.Tags = s.Game.Tags(e, tick+1)
-
-		if i, ok := slices.BinarySearchFunc(s.ended, e.ID(), func(d endedThing, id cardinal.EntityID) int {
-			return cmp.Compare(d.id, id)
-		}); ok {
-			row.Until = s.ended[i].until
-		}
-
-		e.Set(e.Get[History]().Record(row, keep))
-	}
+// Things reads the recorded things: the tables a row is made of.
+type Things struct {
+	Transforms world.Read[physics2d.Transform2D]
+	Bodies     world.Read[physics2d.PhysicsBody2D]
+	Sides      team.Sides
 }
 
 // rowOf is thing e as it is at tick, living all of it: its first shape's kind and circle at its origin,
-// and its side. Tags are the caller's: the record's are the next tick's, the scene's this tick's.
-func rowOf(e cardinal.Entity, tick uint64) past.Row {
-	shape := e.Get[physics2d.PhysicsBody2D]().Shapes.At(0)
+// and its side. Tags are the caller's: the record's are the next tick's, the scene's this tick's. It is
+// false for an entity that is no recorded thing, or has no shape.
+func (t Things) rowOf(e world.Entity, tick uint64) (past.Row, bool) {
+	body, ok := t.Bodies.Get(e)
+	pose, posed := t.Transforms.Get(e)
+	if !ok || !posed || body.Shapes.Len() == 0 || !t.Sides.Teams.Has(e) || !t.Sides.Owners.Has(e) {
+		return past.Row{}, false
+	}
+
+	shape := body.Shapes.At(0)
 
 	return past.Row{
 		Tick:   tick,
 		Kind:   shape.CategoryBits,
-		Side:   team.SideOf(e),
-		Center: box2d.Vec2(e.Get[physics2d.Transform2D]().Position),
+		Side:   t.Sides.Of(e),
+		Center: box2d.Vec2(pose.Position),
 		Radius: shape.Radius,
 		Until:  1,
+	}, true
+}
+
+// endedThing is a thing that ended this tick, and the part of the tick it lived.
+type endedThing struct {
+	id    world.Entity
+	until float64
+}
+
+// Recorder records this tick's row of every recorded thing, which is what this tick's syncs show of it.
+// Judges meet it by its rows, at the view their client drew, and the game's sync sends them. It keeps those
+// of every view Window allows (KeptRows), each written in place. A game's system holds one, after every
+// writer of a recorded thing, and calls Record once a tick.
+type Recorder struct {
+	Window    past.Window
+	Histories world.Write[History]
+	Things    Things
+}
+
+// Record records tick's rows, each with tags of the next tick. ended is the things that ended this tick,
+// each with the part of the tick it lived (0 to 1]; nil for none. O(T log D + D log D) for T things and D
+// ended.
+func (r Recorder) Record(tick uint64, tags Tags, ended iter.Seq2[world.Entity, float64]) {
+	keep := int(r.Window.KeptRows()) //nolint:gosec // G115: a window is a few seconds of ticks.
+
+	var gone []endedThing
+	if ended != nil {
+		for id, until := range ended {
+			gone = append(gone, endedThing{id: id, until: until})
+		}
+	}
+
+	slices.SortFunc(gone, func(a, b endedThing) int { return cmp.Compare(a.id, b.id) })
+
+	for e, h := range r.Histories.All() {
+		row, ok := r.Things.rowOf(e, tick)
+		if !ok {
+			continue
+		}
+
+		row.Tags = tags(e, tick+1)
+
+		if i, ok := slices.BinarySearchFunc(gone, e, func(d endedThing, id world.Entity) int {
+			return cmp.Compare(d.id, id)
+		}); ok {
+			row.Until = gone[i].until
+		}
+
+		r.Histories.Set(e, h.Record(row, keep))
 	}
 }

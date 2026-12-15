@@ -4,7 +4,7 @@
 package component
 
 import (
-	physics2dcomp "github.com/argus-labs/world-engine/pkg/plugin/physics2d/component"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
 
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 )
@@ -19,12 +19,9 @@ type Projectile struct {
 	Cause     abilitycomp.Cause
 	Launch    uint32
 	Predicted bool
-	Velocity  physics2dcomp.Vec2 // units per second
-	Prev      physics2dcomp.Vec2 // where its flight this tick began: its launch point on its first tick
+	Velocity  physics2d.Vec2 // units per second
+	Prev      physics2d.Vec2 // where its flight this tick began: its launch point on its first tick
 	Radius    float64
 	Damage    float64
 	Remaining float64 // distance left before it expires
 }
-
-// Name is the ECS component name.
-func (Projectile) Name() string { return "projectile" }

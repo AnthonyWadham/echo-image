@@ -4,6 +4,3 @@ package component
 type MoveSpeed struct {
 	Value float64
 }
-
-// Name is the ECS component name.
-func (MoveSpeed) Name() string { return "move_speed" }

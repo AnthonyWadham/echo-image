@@ -2,89 +2,91 @@ package player
 
 import (
 	"cmp"
+	"context"
+	"log/slog"
 	"slices"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/pkg/input"
 	combatcomp "echo_image/shards/game/internal/combat/component"
 	"echo_image/shards/game/internal/player/component"
 )
 
-// inputRow is a player Body that takes input.
-type inputRow struct {
-	Player component.Player
-	Input  component.InputQueue
-}
-
-// InputSystem (PreUpdate, the first system) queues each Input command's frames on the sender's Body, then
+// InputSystem (move, the first system) queues each Input command's frames on the sender's Body, then
 // applies exactly one queued frame per Body per tick, in Seq order, by the input plugin's rules. One
 // frame per tick keeps the Body, and the Echo replaying it, smooth when frames arrive late or bunched.
 // The client paces its frames by the queue's depth, which YouState sends, so the queue's cap only stops
 // abuse. Systems act on the applied frame through InputQueue.Applied. It is the only writer of
-// InputQueue, and emits BodyClaimed the first tick each Body is claimed.
+// InputQueue, and sends BodyClaimed the first tick each Body is claimed.
+//
+// Metrics are counted outside the simulation, so a replay of the journal counts its ticks again.
 type InputSystem struct {
 	Tuning  MovementTuning
 	Metrics InputMetrics
+
+	Inputs    world.Cmds[Input]
+	Players   world.Write[component.Player]
+	Queues    world.Write[component.InputQueue]
+	Champions world.Read[component.Champion]
+	Health    world.Write[combatcomp.Health]
+	Claimed   world.Send[component.BodyClaimed]
+	Log       world.Log
 }
 
-func (s *InputSystem) Run(w *cardinal.World) {
-	bodies := w.Contains[inputRow]()
-	s.receive(w, bodies)
-	s.advance(w, bodies)
+func (s InputSystem) Run(t world.Tick) {
+	s.receive()
+	s.advance(uint64(t.Number))
 }
 
 // receive queues every Input this tick on its sender's Body. O(B + C·L²) for C commands and a queue of L
 // frames: Bodies are indexed once.
-func (s *InputSystem) receive(w *cardinal.World, bodies cardinal.Search) {
+func (s InputSystem) receive() {
 	pacing := s.Tuning.Pacing()
 	limit := pacing.Limit
 	var index *bodyIndex
-	for cmd := range w.Commands[Input]() {
-		player, ok := cmd.Player()
-		if !ok || player == "" {
-			// An empty player ID would claim a fresh Body every tick. Only players drive Bodies.
-			w.Logger().Warn().Str("sender", cmd.Sender()).Msg("input: not from a player, ignoring command")
-			continue
+	s.Inputs.Each(func(cmd world.Cmd[Input]) error {
+		if sub, ok := cmd.Sender.Player(); !ok || sub == "" {
+			// An empty player would claim a fresh Body every tick. Only players drive Bodies.
+			return world.Reject("input: only a player drives a Body")
 		}
 		if index == nil {
-			index = indexBodies(bodies)
+			index = s.indexBodies()
 		}
-		if cmd.Payload.Frames.Len() > limit {
+		player := cmd.Sender
+		if cmd.Body.Frames.Len() > limit {
 			// YouState.InputCap tells clients the limit, so only abuse sends more, and merging it costs O(n²).
 			// Counted, not logged, so a bad client can't flood the logs.
-			s.Metrics.oversized.Add(w.Context(), 1)
+			s.Metrics.oversized.Add(context.Background(), 1)
 			if body, ok := index.owned[player]; ok {
-				q := body.Get[component.InputQueue]()
-				q.Health.OversizedInputs++
-				body.Set(q)
+				s.Queues.Update(body, func(q *component.InputQueue) { q.Health.OversizedInputs++ })
 			}
-			continue
+			return nil
 		}
-		body, ok := index.resolve(w, player, s.Tuning)
+		body, ok := index.resolve(s, player)
 		if !ok {
-			w.Logger().Warn().Str("player", player).Msg("input: no free player Body to control")
-			continue
+			return world.Reject("input: no free player Body to control")
 		}
-		q := body.Get[component.InputQueue]()
-		next := q.Enqueue(cmd.Payload.Session, cmd.Payload.Frames.Values(), pacing)
+		q, _ := s.Queues.Get(body)
+		next := q.Queue().Enqueue(cmd.Body.Session, cmd.Body.Frames.Values(), pacing)
 		if dropped := next.Health.DroppedFrames - q.Health.DroppedFrames; dropped > 0 {
-			s.Metrics.dropped.Add(w.Context(), int64(dropped))
+			s.Metrics.dropped.Add(context.Background(), int64(dropped))
 		}
-		body.Set(next)
-	}
+		s.Queues.Set(body, component.InputQueue(next))
+		return nil
+	})
 }
 
 // advance applies each Body's next queued frame, its view no older than the largest so far. A queue
 // that runs dry while its client sends raises the client's target: a coast is a correction. O(B).
-func (s *InputSystem) advance(w *cardinal.World, bodies cardinal.Search) {
-	tick, ctx, pacing := w.TickHeight(), w.Context(), s.Tuning.Pacing()
-	for body := range bodies.Iter() {
-		q, did := body.Get[component.InputQueue]().Advance(tick, pacing)
+func (s InputSystem) advance(tick uint64) {
+	ctx, pacing := context.Background(), s.Tuning.Pacing()
+	for body, q := range s.Queues.All() {
+		next, did := q.Queue().Advance(tick, pacing)
 		if did == (input.Advanced{}) {
 			continue
 		}
-		body.Set(q)
+		s.Queues.Set(body, component.InputQueue(next))
 		if did.Coasted {
 			s.Metrics.coasts.Add(ctx, 1)
 		}
@@ -92,7 +94,7 @@ func (s *InputSystem) advance(w *cardinal.World, bodies cardinal.Search) {
 			s.Metrics.floored.Add(ctx, 1)
 		}
 		if did.Applied {
-			s.Metrics.queued.Record(ctx, int64(q.Pending.Len()))
+			s.Metrics.queued.Record(ctx, int64(next.Pending.Len()))
 		}
 	}
 }
@@ -101,48 +103,52 @@ func (s *InputSystem) advance(w *cardinal.World, bodies cardinal.Search) {
 // ID, so players claim in the dev roster's order whatever order storage holds them in. Claim on first
 // command is dev-spawn scaffolding; matchmaking will assign owners at spawn.
 type bodyIndex struct {
-	owned map[string]cardinal.Entity
-	free  []cardinal.Entity // by Player ID
+	owned map[world.Identity]world.Entity
+	free  []world.Entity // by Player ID
 }
 
-func indexBodies(bodies cardinal.Search) *bodyIndex {
-	ix := &bodyIndex{owned: map[string]cardinal.Entity{}}
-	for e := range bodies.Iter() {
-		if owner := e.Get[component.Player]().Persona; owner != "" {
-			ix.owned[owner] = e
+func (s InputSystem) indexBodies() *bodyIndex {
+	ix := &bodyIndex{owned: map[world.Identity]world.Entity{}}
+	ids := map[world.Entity]uint32{}
+	for e, p := range s.Players.All() {
+		if !s.Queues.Has(e) {
+			continue
+		}
+		if p.Persona != "" {
+			ix.owned[p.Persona] = e
 		} else {
 			ix.free = append(ix.free, e)
+			ids[e] = p.ID
 		}
 	}
-	slices.SortFunc(ix.free, func(a, b cardinal.Entity) int {
-		return cmp.Compare(a.Get[component.Player]().ID, b.Get[component.Player]().ID)
-	})
+	slices.SortFunc(ix.free, func(a, b world.Entity) int { return cmp.Compare(ids[a], ids[b]) })
 	return ix
 }
 
 // resolve returns player's Body, claiming a free one on their first command.
-func (ix *bodyIndex) resolve(w *cardinal.World, player string, tuning MovementTuning) (cardinal.Entity, bool) {
+func (ix *bodyIndex) resolve(s InputSystem, player world.Identity) (world.Entity, bool) {
 	if e, ok := ix.owned[player]; ok {
 		return e, true
 	}
 	if len(ix.free) == 0 {
-		return cardinal.Entity{}, false
+		return 0, false
 	}
 	e := ix.free[0]
 	ix.free = ix.free[1:]
 	ix.owned[player] = e
-	claim(w, e, player, tuning)
+	s.claim(e, player)
 	return e, true
 }
 
-// claim makes player the Body's owner, gives it its champion's Health, and emits BodyClaimed. A Body is
+// claim makes player the Body's owner, gives it its champion's Health, and sends BodyClaimed. A Body is
 // claimed once (Persona is never cleared), so it is set up once, and an unclaimed Body takes no damage.
-func claim(w *cardinal.World, e cardinal.Entity, player string, tuning MovementTuning) {
-	p := e.Get[component.Player]()
+func (s InputSystem) claim(e world.Entity, player world.Identity) {
+	p, _ := s.Players.Get(e)
 	p.Persona = player
-	e.Set(p)
-	hp := tuning.Champions[e.Get[component.Champion]().ID].MaxHP
-	e.Set(combatcomp.Health{HP: hp, MaxHP: hp})
-	w.EmitSystemEvent(component.BodyClaimed{Body: e.ID()})
-	w.Logger().Info().Str("player", player).Uint32("id", p.ID).Msg("player Body claimed")
+	s.Players.Set(e, p)
+	champion, _ := s.Champions.Get(e)
+	hp := s.Tuning.Champions[champion.ID].MaxHP
+	s.Health.Set(e, combatcomp.Health{HP: hp, MaxHP: hp})
+	s.Claimed.Send(component.BodyClaimed{Body: e})
+	s.Log.Info("player Body claimed", slog.String("player", string(player)), slog.Uint64("id", uint64(p.ID)))
 }

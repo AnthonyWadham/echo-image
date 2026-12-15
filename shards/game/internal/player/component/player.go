@@ -4,12 +4,11 @@
 // (see CLAUDE.md → File layout within a package).
 package component
 
+import "github.com/argus-labs/world-engine/world"
+
 // Player identifies a player-controlled Body.
 type Player struct {
-	ID       uint32 // stable player id
-	Persona  string // authenticated identity; Input commands route to this Body by matching persona
-	Nickname string // display / debug name
+	ID       uint32         // stable player id
+	Persona  world.Identity // authenticated identity; Input commands route to this Body by matching persona
+	Nickname string         // display / debug name
 }
-
-// Name is the ECS component name.
-func (Player) Name() string { return "player" }

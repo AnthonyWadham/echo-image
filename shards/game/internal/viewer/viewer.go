@@ -2,24 +2,26 @@
 package viewer
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/pkg/netsync"
 	"echo_image/pkg/team"
 	playercomp "echo_image/shards/game/internal/player/component"
 )
 
-type viewerRow struct {
-	Player playercomp.Player
-	Team   team.Team
+// Viewers reads who is sent the syncs. A sync system holds one.
+type Viewers struct {
+	Players world.Read[playercomp.Player]
+	Teams   world.Read[team.Team]
 }
 
 // All returns this tick's viewers. O(B).
-func All(w *cardinal.World) []netsync.Viewer {
+func (v Viewers) All() []netsync.Viewer {
 	var viewers []netsync.Viewer
-	for e := range w.Contains[viewerRow]().Iter() {
-		if p := e.Get[playercomp.Player](); p.Persona != "" {
-			viewers = append(viewers, netsync.Viewer{Player: p.Persona, Team: e.Get[team.Team]().ID, Entity: e})
+	for e, p := range v.Players.All() {
+		t, ok := v.Teams.Get(e)
+		if ok && p.Persona != "" {
+			viewers = append(viewers, netsync.Viewer{Player: p.Persona, Team: t.ID, Entity: e})
 		}
 	}
 

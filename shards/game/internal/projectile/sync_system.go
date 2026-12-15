@@ -1,55 +1,64 @@
 package projectile
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
 
 	"echo_image/pkg/netsync"
-	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/projectile/component"
 	"echo_image/shards/game/internal/viewer"
 )
 
-// SyncSystem (PostUpdate) sends each player the shots they may see, with SendTo: those in
-// flight, and each component.ShotEnded of the tick, where and when it ended, so a client draws it to
-// its end. A player's own predicted shots are left out: its predictor draws them. O(P + E) to collect,
-// then O(P + E) per player.
-type SyncSystem struct{}
+// ProjectileSyncSystem (publish) sends each player the shots they may see, as ProjectileSync: those
+// in flight, and each component.ShotEnded of the tick, where and when it ended, so a client draws it
+// to its end. A player's own predicted shots are left out: its predictor draws them. O(P + E) to
+// collect, then O(P + E) per player.
+type ProjectileSyncSystem struct {
+	Viewers     viewer.Viewers
+	Projectiles world.Read[component.Projectile]
+	Transforms  world.Read[physics2d.Transform2D]
+	Ended       world.Recv[component.ShotEnded]
+	Syncs       world.Emit[ProjectileSync]
+}
 
-func (s *SyncSystem) Run(w *cardinal.World) {
-	viewers := viewer.All(w)
+func (s ProjectileSyncSystem) Run(t world.Tick) {
+	viewers := s.Viewers.All()
 	if len(viewers) == 0 {
 		return
 	}
-	var shots netsync.Items[ProjectileState]
-	predictor := map[uint64]cardinal.EntityID{} // by shot: the Body whose client predicts it
-	for e := range w.Contains[projectileRow]().Iter() {
-		pos := e.Get[physics2d.Transform2D]().Position
-		p := e.Get[component.Projectile]()
+	shots := netsync.Items[ProjectileState]{Teams: s.Viewers.Teams}
+	predictor := map[uint64]world.Entity{} // by shot: the Body whose client predicts it
+	for e, p := range s.Projectiles.All() {
+		pose, ok := s.Transforms.Get(e)
+		shotTeam, hasTeam := s.Viewers.Teams.Get(e)
+		if !ok || !hasTeam {
+			continue
+		}
+		pos := pose.Position
 		if p.Predicted {
-			predictor[uint64(e.ID())] = p.Cause.Caster
+			predictor[uint64(e)] = p.Cause.Caster
 		}
 		shots.Add(e, netsync.Everyone, ProjectileState{
-			EntityID: uint64(e.ID()),
+			EntityID: uint64(e),
 			Type:     p.Type,
 			Caster:   uint64(p.Cause.Caster),
-			Team:     e.Get[team.Team]().ID,
+			Team:     shotTeam.ID,
 			PrevX:    p.Prev.X,
 			PrevY:    p.Prev.Y,
 			X:        pos.X,
 			Y:        pos.Y,
 			Radius:   p.Radius,
 			Until:    1,
-		}, w.Entity(p.Cause.Caster)) // its first tick starts at its caster
+		}, p.Cause.Caster) // its first tick starts at its caster
 	}
-	for ev := range w.SystemEvents[component.ShotEnded]() {
+	for ev := range s.Ended.All() {
 		if ev.Predicted {
 			predictor[uint64(ev.Shot)] = ev.Cause.Caster
 		}
 		hit := ev.End.Hit
-		reveals := []cardinal.Entity{w.Entity(ev.Cause.Caster)}
+		reveals := []world.Entity{ev.Cause.Caster}
 		if hit.OnTarget() {
-			reveals = append(reveals, w.Entity(cardinal.EntityID(hit.Target))) // end minus offset is its center
+			reveals = append(reveals, world.Entity(hit.Target)) // end minus offset is its center
 		}
 		last := netsync.Last{Team: ev.Team, X: ev.End.At.X, Y: ev.End.At.Y}
 		shots.AddGone(last, netsync.Everyone, ProjectileState{
@@ -61,19 +70,21 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 	}
 	lists := shots.Lists(viewers)
 	for _, v := range viewers {
-		w.SendTo(v.Player, ProjectileSync{Tick: w.TickHeight(), Projectiles: notPredictedBy(lists.For(v), predictor, v.Entity.ID())})
+		s.Syncs.Send(ProjectileSync{
+			To: v.Player, Tick: uint64(t.Number), Projectiles: notPredictedBy(lists.For(v), predictor, v.Entity),
+		})
 	}
 }
 
 // notPredictedBy is list without the shots body's client predicts.
-func notPredictedBy(list cardinal.Slice[ProjectileState], predictor map[uint64]cardinal.EntityID,
-	body cardinal.EntityID,
-) cardinal.Slice[ProjectileState] {
+func notPredictedBy(list world.List[ProjectileState], predictor map[uint64]world.Entity,
+	body world.Entity,
+) world.List[ProjectileState] {
 	var out []ProjectileState
 	for s := range list.Values() {
 		if by, ok := predictor[s.EntityID]; !ok || by != body {
 			out = append(out, s)
 		}
 	}
-	return cardinal.SliceOf(out...)
+	return world.ListOf(out...)
 }

@@ -1,12 +1,12 @@
 package area
 
 import (
-	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"log/slog"
+
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
 
 	interactplugin "echo_image/pkg/interact"
-	"echo_image/pkg/queue"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/area/component"
 	combatcomp "echo_image/shards/game/internal/combat/component"
@@ -15,34 +15,29 @@ import (
 	"echo_image/shards/game/internal/physics"
 )
 
-// areaRow is an entity with an area: its pose and shape, and the side it acts for. A neutral holder (a
-// map pickup) comes with its first user.
-type areaRow struct {
-	Area      component.Area
-	Team      team.Team
-	Owner     team.Owner
-	Transform physics2d.Transform2D
-	Body      physics2d.PhysicsBody2D
-}
-
-// AreaSystem (Update, after echo.ReplaySystem so each area is where its holder is this tick, and before
-// combat.DamageResolveSystem) runs every area that has started. One Box2D overlap finds the things
-// touching its holder's first shape, and for each the first rule that matches decides what happens. It
-// tests who is inside every tick and never trusts contact events. O(A·(log N + k)) for A areas with k
-// things inside.
+// AreaSystem (act, after echo.ReplaySystem so each area is where its holder is this tick, and before
+// combat.DamageResolveSystem) runs every area that has started. An area's holder has a pose and shape,
+// and the side it acts for; a neutral holder (a map pickup) comes with its first user. One Box2D
+// overlap finds the things touching its holder's first shape, and for each the first rule that matches
+// decides what happens. It tests who is inside every tick and never trusts contact events.
+// O(A·(log N + k)) for A areas with k things inside.
 type AreaSystem struct {
 	Tuning  AreaTuning
-	Physics *physics2d.Plugin
+	Areas   world.Write[component.Area]
+	Physics physics2d.Query
+	Sides   team.Sides
+	Effects world.Read[effectcomp.Effects]
+	Damage  world.Push[combatcomp.DamageIntent]
+	Log     world.Log
 }
 
-func (s *AreaSystem) Run(w *cardinal.World) {
+func (s AreaSystem) Run(t world.Tick) {
 	tuning := s.Tuning
-	tick := w.TickHeight()
-	world := s.Physics.Engine()
-	var unknown []cardinal.Entity
-	for e := range w.Contains[areaRow]().Iter() {
-		a := e.Get[component.Area]()
-		if tick < a.Start {
+	tick := uint64(t.Number)
+	var unknown []world.Entity
+	for e, a := range s.Areas.All() {
+		if tick < a.Start || !s.Sides.Teams.Has(e) || !s.Sides.Owners.Has(e) || !s.Physics.Transforms.Has(e) ||
+			!s.Physics.Bodies.Has(e) {
 			continue
 		}
 		def, ok := tuning.Kinds[a.Kind]
@@ -50,43 +45,56 @@ func (s *AreaSystem) Run(w *cardinal.World) {
 			unknown = append(unknown, e)
 			continue
 		}
-		s.act(w, world, e, def, tick)
+		s.act(e, def, tick)
 	}
-	// Removed after the search, since it changes the entity's archetype.
+	// Removed after the search, since it changes the table being walked.
 	for _, e := range unknown {
-		w.Logger().Error().Str("kind", e.Get[component.Area]().Kind).Msg("removed an area of unknown kind")
-		e.Remove[component.Area]()
+		a, _ := s.Areas.Get(e)
+		s.Log.Error("removed an area of unknown kind", slog.String("kind", a.Kind))
+		s.Areas.Delete(e)
 	}
 }
 
-// act runs area e's rules on each thing that overlaps its first shape, a circle.
-func (s *AreaSystem) act(w *cardinal.World, world *box2d.World, e cardinal.Entity, def KindDef, tick uint64) {
-	shape := e.Get[physics2d.PhysicsBody2D]().Shapes.At(0)
-	center := physics.WorldPoint(e.Get[physics2d.Transform2D](), shape.LocalOffset)
-	side := team.SideOf(e)
-	proxy := box2d.MakeProxy([]box2d.Vec2{box2d.Vec2(center)}, 1, shape.Radius)
-	filter := box2d.QueryFilter{CategoryBits: uint64(interact.Area), MaskBits: uint64(def.meets())}
-	world.OverlapShape(&proxy, filter, func(id box2d.ShapeID, _ any) bool {
-		thing := w.Entity(physics.EntityOf(world, id))
-		if thing.ID() == e.ID() {
-			return true
+// act runs area e's rules on each thing that overlaps its first shape, a circle: the shapes its box
+// finds, each tested exactly as Box2D's overlap does.
+func (s AreaSystem) act(e world.Entity, def KindDef, tick uint64) {
+	body, _ := s.Physics.Bodies.Get(e)
+	pose, _ := s.Physics.Transforms.Get(e)
+	shape := body.Shapes.At(0)
+	center := physics.WorldPoint(pose, shape.LocalOffset)
+	side := s.Sides.Of(e)
+	r := shape.Radius
+	hits := s.Physics.OverlapAABB(physics2d.AABBOverlapRequest{
+		Min:    physics2d.Vec2{X: center.X - r, Y: center.Y - r},
+		Max:    physics2d.Vec2{X: center.X + r, Y: center.Y + r},
+		Filter: &physics2d.QueryFilter{CategoryBits: uint64(interact.Area), MaskBits: uint64(def.meets())},
+	})
+	for _, hit := range hits {
+		if hit.Entity == e {
+			continue
 		}
-		kind := interact.Kind(world.ShapeFilter(id).CategoryBits)
-		if rule, _, ok := interactplugin.First(def.Rules, kind, relation(side, thing), effectcomp.TagsOf(thing, tick)); ok {
+		thingBody, _ := s.Physics.Bodies.Get(hit.Entity)
+		thingPose, _ := s.Physics.Transforms.Get(hit.Entity)
+		thingShape := thingBody.Shapes.At(hit.Shape)
+		if !physics.CircleTouches(center, shape.Radius, thingPose, thingShape) {
+			continue
+		}
+		kind := interact.Kind(thingShape.CategoryBits)
+		tags := effectcomp.TagsOf(s.Effects, hit.Entity, tick)
+		if rule, _, ok := interactplugin.First(def.Rules, kind, s.relation(side, hit.Entity), tags); ok {
 			// Self is the only To so far.
-			queue.Send(w, combatcomp.DamageIntent{
-				Target: e.ID(), Credit: cardinal.EntityID(side.Owner), Amount: rule.DamagePerSecond * physics.SecondsPerTick,
+			s.Damage.Push(combatcomp.DamageIntent{
+				Target: e, Credit: world.Entity(side.Owner), Amount: rule.DamagePerSecond * physics.SecondsPerTick,
 				Until: 1,
 			})
 		}
-		return true
-	}, nil)
+	}
 }
 
 // relation returns how thing relates to side. A thing that acts for no player is neutral.
-func relation(side interactplugin.Side, thing cardinal.Entity) interactplugin.Relation {
-	if !thing.Has[team.Owner]() || !thing.Has[team.Team]() {
+func (s AreaSystem) relation(side interactplugin.Side, thing world.Entity) interactplugin.Relation {
+	if !s.Sides.Owners.Has(thing) || !s.Sides.Teams.Has(thing) {
 		return interactplugin.Neutral
 	}
-	return side.Relation(team.SideOf(thing))
+	return side.Relation(s.Sides.Of(thing))
 }

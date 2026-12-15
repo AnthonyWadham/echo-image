@@ -2,7 +2,7 @@ package component
 
 import (
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	abilitycomp "echo_image/shards/game/internal/ability/component"
 	"echo_image/shards/game/internal/projectile/flight"
@@ -12,7 +12,7 @@ import (
 // last tick's flight began at Prev, and End is where, when in the tick and on what. It lives in this leaf
 // so any feature can react to a shot's end without importing projectile's systems.
 type ShotEnded struct {
-	Shot      cardinal.EntityID
+	Shot      world.Entity
 	Type      string // shot type ID
 	Cause     abilitycomp.Cause
 	Predicted bool
@@ -21,6 +21,3 @@ type ShotEnded struct {
 	Prev      box2d.Vec2
 	End       flight.End
 }
-
-// Name is the system-event name.
-func (ShotEnded) Name() string { return "shot_ended" }

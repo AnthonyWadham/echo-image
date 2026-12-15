@@ -1,57 +1,80 @@
 package history
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"iter"
+
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/pkg/history/past"
-	"echo_image/pkg/team"
 )
 
-// sceneRow is a recorded thing a scene holds.
-type sceneRow struct {
-	History   History
-	Transform physics2d.Transform2D
-	Body      physics2d.PhysicsBody2D
-	Team      team.Team
-	Owner     team.Owner
+// Scene holds the tick's past.Scene, which a Builder makes before every judge. It is a derived resource:
+// between ticks it keeps only memory to reuse, so the world may drop it whenever it likes.
+type Scene struct {
+	window past.Window
+	scene  *past.Scene
 }
 
-// SceneSystem (Update, after every system that adds a recorded thing, before every judge) builds this
-// tick's Scene: each recorded thing as it is now, with its tags now, and its kept rows, and each
-// client's view. A thing moves from its row a tick ago to now, as its owner's client draws it if it
-// predicts it. Nothing between it and the judges moves a recorded thing. O(T·W + T log T + P log P).
-type SceneSystem struct {
-	Scene *past.Scene
-	Game  Game
-	kept  []past.Row
+// Invalidate drops the scene.
+func (s *Scene) Invalidate() { s.scene = nil }
+
+// Built reports whether there is a scene to drop.
+func (s *Scene) Built() bool { return s.scene != nil }
+
+// Past returns the tick's scene for a judge. It panics before a Builder built one this tick: a judge
+// scheduled before the builder.
+func (s *Scene) Past() *past.Scene {
+	if s.scene == nil {
+		panic("history: a judge read the Scene before a Builder built it; schedule the builder first")
+	}
+
+	return s.scene
 }
 
-func (s *SceneSystem) Run(w *cardinal.World) {
-	tick := w.TickHeight()
-	s.Scene.Reset(tick)
+// Builder builds this tick's Scene: each recorded thing as it is now, with its tags now, and its kept
+// rows, and each client's view. A thing moves from its row a tick ago to now, as its owner's client draws
+// it if it predicts it. A game's system holds one, after every system that adds a recorded thing and
+// before every judge, and calls Build once a tick. Nothing between it and the judges may move a recorded
+// thing.
+type Builder struct {
+	Scene     world.Res[*Scene]
+	Histories world.Read[History]
+	Things    Things
+}
 
-	for e := range w.Contains[sceneRow]().Iter() {
-		if e.Get[physics2d.PhysicsBody2D]().Shapes.Len() == 0 {
+// Build builds tick's scene. views is each client's entity, and the view its screen showed as the tick
+// began. O(T·W + T log T + P log P).
+func (b Builder) Build(tick uint64, tags Tags, views iter.Seq2[world.Entity, float64]) {
+	sc := b.Scene.Get()
+	if sc.scene == nil {
+		sc.scene = past.NewScene(sc.window)
+	}
+
+	scene := sc.scene
+	scene.Reset(tick)
+
+	var kept []past.Row
+
+	for e, h := range b.Histories.All() {
+		now, ok := b.Things.rowOf(e, tick)
+		if !ok {
 			continue
 		}
 
-		tr, now := e.Get[History](), rowOf(e, tick)
-		now.Tags = s.Game.Tags(e, tick)
+		now.Tags = tags(e, tick)
 
 		from := now.Center
-		if prev, ok := tr.At(tick - 1); ok {
+		if prev, ok := h.At(tick - 1); ok {
 			from = prev.Center
 		}
 
-		s.kept = tr.AppendRows(s.kept[:0], tick)
-		s.Scene.Add(past.Thing{ID: uint64(e.ID()), Now: now,
-			Predicted: tr.Predicted, From: from, To: now.Center}, s.kept)
+		kept = h.AppendRows(kept[:0], tick)
+		scene.Add(past.Thing{ID: uint64(e), Now: now, Predicted: h.Predicted, From: from, To: now.Center}, kept)
 	}
 
-	for e, view := range s.Game.Views(w, tick) {
-		s.Scene.AddClient(uint64(e.ID()), view)
+	for e, view := range views {
+		scene.AddClient(uint64(e), view)
 	}
 
-	s.Scene.Build()
+	scene.Build()
 }

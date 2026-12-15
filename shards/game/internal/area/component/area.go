@@ -8,6 +8,3 @@ type Area struct {
 	Kind  string // a key of area.AreaTuning.Kinds
 	Start uint64
 }
-
-// Name is the ECS component name.
-func (Area) Name() string { return "area" }

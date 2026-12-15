@@ -13,11 +13,5 @@ type Health struct {
 	MaxHP float64
 }
 
-// Name is the ECS component name.
-func (Health) Name() string { return "health" }
-
 // Downable marks a target that stays at 0 HP: it gets Downed instead of Died, so nothing removes it.
 type Downable struct{}
-
-// Name is the ECS component name.
-func (Downable) Name() string { return "downable" }

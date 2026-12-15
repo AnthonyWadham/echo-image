@@ -1,8 +1,8 @@
 package player
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
 
 	"echo_image/pkg/levelstate"
 	"echo_image/pkg/netsync"
@@ -17,111 +17,105 @@ import (
 	"echo_image/shards/game/internal/viewer"
 )
 
-// syncRow is what players see of a Body.
-type syncRow struct {
-	Player    component.Player
-	Champion  component.Champion
-	Team      team.Team
-	Transform physics2d.Transform2D
-	Body      physics2d.PhysicsBody2D // for its radius
-	Effects   effectcomp.Effects
-}
-
-// shotRow is a shot in flight, for its predictor's YouState.
-type shotRow struct {
-	Projectile projectilecomp.Projectile
-	Transform  physics2d.Transform2D
-}
-
-// mapRow is the live map.
-type mapRow struct {
-	Current levelstate.Current
-}
-
-// echoRow is an Echo's path, for its Body's YouState.
-type echoRow struct {
-	Echo    echocomp.Echo
-	Owner   team.Owner
-	History echocomp.PathHistory
-}
-
-// SyncSystem (PostUpdate) sends each player the Bodies they may see, and their own
-// prediction data, with SendTo. O(B + P + E) to collect for B Bodies, P shots and E Echoes, then one
-// send per player.
-type SyncSystem struct {
+// BodySyncSystem (publish) sends each player the Bodies they may see, and their own prediction data, as
+// BodySync. O(B + P + E) to collect for B Bodies, P shots and E Echoes, then one event per player.
+type BodySyncSystem struct {
 	Tuning     MovementTuning
 	SimVersion string // echoimage.SimVersion: the sim this shard runs
+
+	Viewers     viewer.Viewers
+	Players     world.Read[component.Player]
+	Champions   world.Read[component.Champion]
+	Queues      world.Read[component.InputQueue]
+	Speeds      world.Read[component.MoveSpeed]
+	Transforms  world.Read[physics2d.Transform2D]
+	Bodies      world.Read[physics2d.PhysicsBody2D] // for a Body's radius
+	Effects     world.Read[effectcomp.Effects]
+	Health      world.Read[combatcomp.Health]
+	Abilities   world.Read[abilitycomp.Abilities]
+	Projectiles world.Read[projectilecomp.Projectile]
+	Echoes      world.Read[echocomp.Echo]
+	Paths       world.Read[echocomp.PathHistory]
+	Owners      world.Read[team.Owner]
+	Died        world.Recv[combatcomp.Died]
+	Current     world.ReadSingleton[levelstate.Current]
+	Syncs       world.Emit[BodySync]
 }
 
-func (s *SyncSystem) Run(w *cardinal.World) {
-	viewers := viewer.All(w)
+func (s BodySyncSystem) Run(t world.Tick) {
+	viewers := s.Viewers.All()
 	if len(viewers) == 0 {
 		return
 	}
-	var bodies netsync.Items[BodyState]
-	next := w.TickHeight() + 1
-	for e := range w.Contains[syncRow]().Iter() {
-		p := e.Get[component.Player]()
-		var h combatcomp.Health
-		if e.Has[combatcomp.Health]() {
-			h = e.Get[combatcomp.Health]()
+	tick := uint64(t.Number)
+	bodies := netsync.Items[BodyState]{Teams: s.Viewers.Teams}
+	next := tick + 1
+	for e, p := range s.Players.All() {
+		champion, ok := s.Champions.Get(e)
+		fx, affected := s.Effects.Get(e)
+		if !ok || !affected || !s.Viewers.Teams.Has(e) || !s.Transforms.Has(e) || !s.Bodies.Has(e) {
+			continue
 		}
+		h, _ := s.Health.Get(e)
 		bodies.Add(e, netsync.Everyone, BodyState{
-			EntityID: uint64(e.ID()),
+			EntityID: uint64(e),
 			PlayerID: p.ID,
 			Nickname: p.Nickname,
-			Champion: e.Get[component.Champion]().ID,
-			Effects:  e.Get[effectcomp.Effects]().Shown(next),
+			Champion: champion.ID,
+			Effects:  fx.Shown(next),
 			HP:       h.HP,
 			MaxHP:    h.MaxHP,
 		})
 	}
-	shots := map[cardinal.EntityID][]ShotState{} // by the caster whose client predicts them
-	for e := range w.Contains[shotRow]().Iter() {
-		p := e.Get[projectilecomp.Projectile]()
-		if !p.Predicted {
+
+	shots := map[world.Entity][]ShotState{} // by the caster whose client predicts them
+	for e, p := range s.Projectiles.All() {
+		pose, ok := s.Transforms.Get(e)
+		if !ok || !p.Predicted {
 			continue
 		}
-		pos := e.Get[physics2d.Transform2D]().Position
+		pos := pose.Position
 		shots[p.Cause.Caster] = append(shots[p.Cause.Caster], ShotState{
 			Type: p.Type, Ability: p.Cause.Ability, Seq: p.Cause.Seq, Launch: p.Launch,
 			PrevX: p.Prev.X, PrevY: p.Prev.Y, X: pos.X, Y: pos.Y, VelX: p.Velocity.X, VelY: p.Velocity.Y,
 			Radius: p.Radius, Remaining: p.Remaining,
 		})
 	}
-	died := map[cardinal.EntityID]bool{}
-	for d := range w.SystemEvents[combatcomp.Died]() {
+
+	died := map[world.Entity]bool{}
+	for d := range s.Died.All() {
 		died[d.Target] = true
 	}
-	echoes := map[cardinal.EntityID]cardinal.Entity{} // by owner Body, of Echoes still there next tick
-	for e := range w.Contains[echoRow]().Iter() {
-		if !died[e.ID()] {
-			echoes[e.Get[team.Owner]().Entity] = e
+
+	echoes := map[world.Entity]world.Entity{} // by owner Body, of Echoes still there next tick
+	for e := range s.Echoes.All() {
+		owner, ok := s.Owners.Get(e)
+		if ok && s.Paths.Has(e) && !died[e] {
+			echoes[owner.Entity] = e
 		}
 	}
-	var mapID string
-	for e := range w.Contains[mapRow]().Iter() {
-		mapID = e.Get[levelstate.Current]().ID
-	}
+
 	tuning := s.Tuning
 	ahead := tuning.EchoPathTicks()
 	lists := bodies.Lists(viewers)
 	for _, v := range viewers {
-		y := you(v.Entity, shots[v.Entity.ID()])
+		y := s.you(v.Entity, shots[v.Entity])
+		q, _ := s.Queues.Get(v.Entity)
 		y.InputCap = uint32(tuning.BufferFrames())
-		y.InputTarget = uint32(v.Entity.Get[component.InputQueue]().TargetAt(w.TickHeight(), tuning.Pacing()))
+		y.InputTarget = uint32(q.Queue().TargetAt(tick, tuning.Pacing()))
 		def := tuning.Champions[y.Champion]
 		y.SnapSeconds, y.FadeSeconds = def.SnapSeconds, def.FadeSeconds
-		if e, ok := echoes[v.Entity.ID()]; ok {
-			h := e.Get[echocomp.PathHistory]()
-			y.EchoDelay, y.EchoPath = uint32(h.Delay()), cardinal.SliceOf(h.Path(ahead)...)
-			y.Echo = uint64(e.ID())
+		if e, ok := echoes[v.Entity]; ok {
+			h, _ := s.Paths.Get(e)
+			y.EchoDelay, y.EchoPath = uint32(h.Delay()), world.ListOf(h.Path(ahead)...)
+			y.Echo = uint64(e)
 		}
-		w.SendTo(v.Player, BodySync{
-			Tick:        w.TickHeight(),
+		s.Syncs.Send(BodySync{
+			To:          v.Player,
+			Tick:        tick,
 			TickSeconds: physics.SecondsPerTick,
 			SimVersion:  s.SimVersion,
-			MapID:       mapID,
+			MapID:       s.Current.Get().ID,
 			You:         y,
 			Bodies:      lists.For(v),
 		})
@@ -129,17 +123,23 @@ func (s *SyncSystem) Run(w *cardinal.World) {
 }
 
 // you returns a viewer's own data, with the shots their client predicts.
-func you(e cardinal.Entity, shots []ShotState) YouState {
-	q, pos := e.Get[component.InputQueue](), e.Get[physics2d.Transform2D]().Position
+func (s BodySyncSystem) you(e world.Entity, shots []ShotState) YouState {
+	q, _ := s.Queues.Get(e)
+	pose, _ := s.Transforms.Get(e)
+	body, _ := s.Bodies.Get(e)
+	t, _ := s.Viewers.Teams.Get(e)
+	speed, _ := s.Speeds.Get(e)
+	champion, _ := s.Champions.Get(e)
+	kit, _ := s.Abilities.Get(e)
+	pos := pose.Position
 	y := YouState{
-		Body: uint64(e.ID()), Team: e.Get[team.Team]().ID, X: pos.X, Y: pos.Y, Radius: radius(e),
-		Shots:        cardinal.SliceOf(shots...),
-		InputSession: q.Session, InputAck: q.Ack(), InputQueued: uint32(q.Pending.Len()), InputHealth: q.Health,
-		MoveSpeed: e.Get[component.MoveSpeed]().Value, Champion: e.Get[component.Champion]().ID,
+		Body: uint64(e), Team: t.ID, X: pos.X, Y: pos.Y, Radius: radius(body),
+		Shots:        world.ListOf(shots...),
+		InputSession: q.Session, InputAck: q.Queue().Ack(), InputQueued: uint32(q.Pending.Len()), InputHealth: q.Health,
+		MoveSpeed: speed.Value, Champion: champion.ID,
 	}
-	y.Cooldowns = e.Get[abilitycomp.Abilities]().Cooldowns
-	if e.Has[effectcomp.Effects]() {
-		fx := e.Get[effectcomp.Effects]()
+	y.Cooldowns = kit.Cooldowns
+	if fx, ok := s.Effects.Get(e); ok {
 		y.Effects, y.EffectsNext = fx.List, fx.Next
 	}
 	return y

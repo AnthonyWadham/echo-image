@@ -1,17 +1,15 @@
 package history
 
-import "github.com/argus-labs/world-engine/pkg/cardinal"
+import "github.com/argus-labs/world-engine/world"
 
 // TargetSync is one player's view of the recorded things this tick, each as its row: what screens draw
 // and actions meet. Sent every tick and complete: a target missing from it is gone or hidden. One that
 // ended in the tick is in it once more, with when. The client's predictor places targets from it alone.
 type TargetSync struct {
+	To      world.Identity // the player it is sent to
 	Tick    uint64
-	Targets cardinal.Slice[TargetState]
+	Targets world.List[TargetState]
 }
-
-// Name is the event name.
-func (TargetSync) Name() string { return "target_sync" }
 
 // TargetState is one recorded thing's row this tick (past.Row), with its entity.
 type TargetState struct {

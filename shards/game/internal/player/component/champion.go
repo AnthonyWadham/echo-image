@@ -4,6 +4,3 @@ package component
 type Champion struct {
 	ID string // a key of player.MovementTuning.Champions
 }
-
-// Name is the ECS component name.
-func (Champion) Name() string { return "champion" }

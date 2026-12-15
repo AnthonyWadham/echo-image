@@ -13,7 +13,6 @@ type frame struct {
 	view float64
 }
 
-func (frame) Name() string          { return "test" }
 func (f frame) Sequence() uint32    { return f.seq }
 func (f frame) RenderTick() float64 { return f.view }
 
@@ -197,12 +196,5 @@ func TestValidateRefusesAPacingBelowOne(t *testing.T) {
 		if p.Validate() == nil {
 			t.Errorf("%+v passed", p)
 		}
-	}
-}
-
-// Each frame type's queue is its own component, so one world can hold queues of two frame types.
-func TestAQueueIsNamedForItsFrame(t *testing.T) {
-	if got := (input.Queue[frame]{}).Name(); got != "test_queue" {
-		t.Fatalf("named %q, want test_queue", got)
 	}
 }

@@ -1,34 +1,29 @@
-// Package history is lag compensation's server half: each recorded thing's rows (History), which
-// RecordSystem writes once a tick, and the Scene of them that SceneSystem builds for the tick's judges.
-// Its pure core, history/past, holds the row, the view rule, the window, the Scene and a client
-// predictor's copy of the rows (Seen), so judges and a client predictor import only that.
+// Package history is lag compensation's server half: each recorded thing's rows (History), which a
+// Recorder writes once a tick, and the Scene of them that a Builder makes for the tick's judges. Its pure
+// core, history/past, holds the row, the view rule, the window, the Scene and a client predictor's copy of
+// the rows (Seen), so judges and a client predictor import only that.
 //
 // A recorded thing has a History, a physics2d body whose first shape is its circle, a team.Team and a
-// team.Owner. The game answers three questions through Game. A game whose things can
-// end partway through a tick runs RecordSystem.Record from its own system, with what ended. SyncSystem
-// sends each viewer the rows as target_sync.
+// team.Owner. The plugin has no systems: a game's systems hold its handle bundles and answer what only
+// the game knows. Recorder.Record takes the tags of each thing and what ended partway through the tick,
+// Builder.Build the tags and each client's view, and Targets.Sync the viewers, whom it sends the rows
+// as TargetSync.
 package history
 
 import (
-	"iter"
+	"github.com/argus-labs/world-engine/world"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-
-	"echo_image/pkg/netsync"
+	"echo_image/pkg/history/past"
 )
 
-// Game is what history asks the game each tick. Every func is required.
-type Game struct {
-	// Tags is e's tag bits at tick, as that tick's rules read them.
-	Tags func(e cardinal.Entity, tick uint64) uint64
-	// Views is each client's entity, and the view its screen showed as the tick began.
-	Views func(w *cardinal.World, tick uint64) iter.Seq2[cardinal.Entity, float64]
-	// Viewers is who is sent target_sync this tick.
-	Viewers func(w *cardinal.World) []netsync.Viewer
+// Module declares History, the TargetSync event and the Scene, whose clients' views window holds.
+func Module(window past.Window) world.ModuleDef {
+	return world.Module("history",
+		world.Component[History](),
+		world.Event[TargetSync](world.To(func(s TargetSync) world.Identity { return s.To })),
+		world.Resource(func() *Scene { return &Scene{window: window} }),
+	)
 }
 
-// RegisterTypes registers History and the target_sync event with the world.
-func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[History]()
-	w.RegisterEvent[TargetSync]()
-}
+// Tags is a game's tag bits of e at tick, as that tick's rules read them.
+type Tags func(e world.Entity, tick uint64) uint64

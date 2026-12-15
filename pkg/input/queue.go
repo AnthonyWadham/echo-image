@@ -6,15 +6,14 @@ import (
 	"iter"
 	"slices"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 )
 
-// Frame is one tick of a client's input, of the game's own type. Name names its stream, so each frame
-// type's Queue is its own component. Sequence numbers a session's frames from 1. RenderTick is the
+// Frame is one tick of a client's input, of the game's own type. Sequence numbers a session's frames
+// from 1. RenderTick is the
 // render tick on the client's screen when it made the frame, which lag compensation judges its actions
 // at: 0 in a game without it.
 type Frame interface {
-	Name() string
 	Sequence() uint32
 	RenderTick() float64
 }
@@ -25,9 +24,12 @@ type Frame interface {
 // from 0, kept across sessions: a frame's view below it, or not a number, is taken at it, so a client
 // can lag but never pick an older moment for each action. Target is how many frames its client should
 // keep queued as of Coasted, the last tick the queue ran dry (TargetAt). Health counts what went wrong.
+//
+// A game's component is a type of its own defined over Queue[F] (type InputQueue input.Queue[Frame]),
+// converted to Queue[F] to call these methods: World takes no generic type in a component.
 type Queue[F Frame] struct {
 	Session   uint32
-	Pending   cardinal.Slice[F]
+	Pending   world.List[F]
 	Last      F
 	LastTick  uint64
 	ViewFloor float64
@@ -69,12 +71,6 @@ func (p Pacing) Validate() error {
 	return nil
 }
 
-// Name is the component name: F's Name, then _queue.
-func (Queue[F]) Name() string {
-	var f F
-	return f.Name() + "_queue"
-}
-
 // Ack is the Sequence of the last applied frame.
 func (q Queue[F]) Ack() uint32 { return q.Last.Sequence() }
 
@@ -104,7 +100,7 @@ func (q Queue[F]) Enqueue(session uint32, frames iter.Seq[F], p Pacing) Queue[F]
 	if session != q.Session {
 		var none F
 
-		q.Session, q.Pending, q.Last = session, cardinal.Slice[F]{}, none
+		q.Session, q.Pending, q.Last = session, world.List[F]{}, none
 	}
 
 	pending := slices.Collect(q.Pending.Values())
@@ -127,7 +123,7 @@ func (q Queue[F]) Enqueue(session uint32, frames iter.Seq[F], p Pacing) Queue[F]
 		pending = pending[len(pending)-p.Limit:]
 	}
 
-	q.Pending = cardinal.SliceOf(pending...)
+	q.Pending = world.ListOf(pending...)
 
 	return q
 }

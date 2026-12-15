@@ -1,14 +1,15 @@
 package effect
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
-	"echo_image/pkg/queue"
 	"echo_image/shards/game/internal/effect/component"
 )
 
-// RegisterTypes registers the effect feature's component and the queue it drains with the world.
-func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[component.Effects]()
-	queue.Declare[component.EffectIntent](w)
+// Module declares the effect feature's component and the queue ResolveSystem drains.
+func Module() world.ModuleDef {
+	return world.Module("effect",
+		world.Component[component.Effects](),
+		world.Queue[component.EffectIntent](),
+	)
 }

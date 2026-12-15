@@ -1,12 +1,12 @@
 package area
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/shards/game/internal/area/component"
 )
 
-// RegisterTypes registers the area feature's component with the world.
-func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[component.Area]()
+// Module declares the area feature's component.
+func Module() world.ModuleDef {
+	return world.Module("area", world.Component[component.Area]())
 }

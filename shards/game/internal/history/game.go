@@ -3,31 +3,23 @@ package history
 import (
 	"iter"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	historyplugin "echo_image/pkg/history"
 	effectcomp "echo_image/shards/game/internal/effect/component"
 	playercomp "echo_image/shards/game/internal/player/component"
-	"echo_image/shards/game/internal/viewer"
 )
 
-// Game is Echo's answers to the history plugin: tags from effects, each client's view from its Body's
-// input queue, and Echo's viewers.
-func Game() historyplugin.Game {
-	return historyplugin.Game{Tags: tags, Views: views, Viewers: viewer.All}
+// tagsOf is Echo's tags for the history plugin: a thing's effects' tags at a tick.
+func tagsOf(effects world.Read[effectcomp.Effects]) historyplugin.Tags {
+	return func(e world.Entity, tick uint64) uint64 { return uint64(effectcomp.TagsOf(effects, e, tick)) }
 }
 
-func tags(e cardinal.Entity, tick uint64) uint64 { return uint64(effectcomp.TagsOf(e, tick)) }
-
-// clientRow is a Body a client plays.
-type clientRow struct {
-	Input playercomp.InputQueue
-}
-
-func views(w *cardinal.World, tick uint64) iter.Seq2[cardinal.Entity, float64] {
-	return func(yield func(cardinal.Entity, float64) bool) {
-		for e := range w.Contains[clientRow]().Iter() {
-			if view, ok := e.Get[playercomp.InputQueue]().View(tick); ok {
+// views is each client's view at tick: the view its Body's input queue says its screen showed.
+func views(queues world.Read[playercomp.InputQueue], tick uint64) iter.Seq2[world.Entity, float64] {
+	return func(yield func(world.Entity, float64) bool) {
+		for e, q := range queues.All() {
+			if view, ok := q.Queue().View(tick); ok {
 				if !yield(e, view) {
 					return
 				}

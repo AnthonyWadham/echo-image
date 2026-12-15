@@ -2,51 +2,56 @@ package projectile
 
 import (
 	"cmp"
+	"log/slog"
+	"slices"
 
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
 
-	"echo_image/pkg/queue"
 	"echo_image/pkg/team"
 	"echo_image/shards/game/internal/projectile/component"
 	"echo_image/shards/game/internal/projectile/flight"
 )
 
-// projectileRow is a shot in flight.
-type projectileRow struct {
-	Projectile component.Projectile
-	Team       team.Team
-	Owner      team.Owner
-	Transform  physics2d.Transform2D
+// shotTables are the tables of a shot in flight: the shot, its team and owner, and where it is.
+type shotTables struct {
+	Entities    world.Entities
+	Projectiles world.Write[component.Projectile]
+	Teams       world.Write[team.Team]
+	Owners      world.Write[team.Owner]
+	Transforms  world.Write[physics2d.Transform2D]
 }
 
-// LaunchSystem (Update, after every LaunchIntent sender, before FlightSystem) drains its queue and
-// launches a shot for each LaunchIntent, in sorted order, since the order they were sent in can change
-// after a restore and the order sets the shots' entity IDs. O(L log L) for L launches.
+// LaunchSystem (act, after every LaunchIntent pusher, before FlightSystem) drains its queue and
+// launches a shot for each LaunchIntent, in sorted order, since the order they were pushed in can
+// change after a restore and the order sets the shots' entity IDs. O(L log L) for L launches.
 type LaunchSystem struct {
-	Tuning ProjectileTuning
+	Tuning   ProjectileTuning
+	Launches world.Drain[component.LaunchIntent]
+	Tables   shotTables
+	Log      world.Log
 }
 
-func (s *LaunchSystem) Run(w *cardinal.World) {
+func (s LaunchSystem) Run(world.Tick) {
 	shots := s.Tuning.Shots
-	for _, in := range queue.Drain(w, compareLaunch) {
+	for _, in := range slices.SortedFunc(s.Launches.All(), compareLaunch) {
 		def, ok := shots[in.Shot]
 		if !ok {
-			w.Logger().Error().Str("shot", in.Shot).Msg("launched no shot of unknown type")
+			s.Log.Error("launched no shot of unknown type", slog.String("shot", in.Shot))
 			continue
 		}
-		launch(w, in, def)
+		s.Tables.launch(in, def)
 	}
 }
 
 // launch is the one constructor of a shot: a shot of type in.Shot leaves in.From along in.Dir, for
 // in.Owner on in.Team. Its flight starts as flight.Launch, which the client predictor launches with. A
-// shot an input frame cast is predicted by its caster's client.
-func launch(w *cardinal.World, in component.LaunchIntent, def flight.Shot) {
+// shot an input frame cast is predicted by its caster's client. The host owns it.
+func (t shotTables) launch(in component.LaunchIntent, def flight.Shot) {
 	f := flight.Launch(def, box2d.Vec2(in.From), box2d.Vec2(in.Dir))
-	e := w.Create[projectileRow]()
-	e.Set(component.Projectile{
+	e := t.Entities.Spawn(world.HostIdentity)
+	t.Projectiles.Set(e, component.Projectile{
 		Type:      in.Shot,
 		Cause:     in.Cause,
 		Launch:    in.Launch,
@@ -56,9 +61,9 @@ func launch(w *cardinal.World, in component.LaunchIntent, def flight.Shot) {
 		Damage:    def.Damage,
 		Remaining: f.Remaining,
 	})
-	e.Set(team.Team{ID: in.Team})
-	e.Set(team.Owner{Entity: in.Owner})
-	e.Set(physics2d.Transform2D{Position: physics2d.Vec2(f.Pos)})
+	t.Teams.Set(e, team.Team{ID: in.Team})
+	t.Owners.Set(e, team.Owner{Entity: in.Owner})
+	t.Transforms.Set(e, physics2d.Transform2D{Position: physics2d.Vec2(f.Pos)})
 }
 
 func compareLaunch(a, b component.LaunchIntent) int {

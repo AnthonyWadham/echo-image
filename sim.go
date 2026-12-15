@@ -13,10 +13,10 @@ import (
 // stamp a commit instead.
 //
 //go:embed go.mod go.sum
-//go:embed shards/game/main.go shards/game/shard/shard.go shards/game/shard/catalog.go
+//go:embed shards/game/main.go shards/game/shard
 //go:embed shards/game/content shards/game/internal
 //go:embed shards/game/predictor
-//go:embed pkg/level/*.go pkg/levelstate/*.go pkg/queue/*.go
+//go:embed pkg/level/*.go pkg/levelstate/*.go
 //go:embed pkg/history/*.go pkg/history/past/*.go pkg/interact/*.go pkg/netsync/*.go pkg/team/*.go
 //go:embed pkg/input/*.go pkg/predict/*.go pkg/timestep/*.go
 var source embed.FS

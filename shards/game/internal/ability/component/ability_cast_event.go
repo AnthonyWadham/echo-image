@@ -3,14 +3,14 @@ package component
 import (
 	"cmp"
 
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 )
 
 // Cause is the cast that started something. The shots, damage and effects a cast produces carry it, so
 // what a cast started can be found later, even after credit moves (a reflect). Seq is the input frame
 // that cast it, or 0 for a cast no frame made, like an Echo's.
 type Cause struct {
-	Caster  cardinal.EntityID
+	Caster  world.Entity
 	Ability string
 	Tick    uint64
 	Seq     uint32
@@ -28,6 +28,3 @@ type AbilityCast struct {
 	Cause
 	AimX, AimY float64
 }
-
-// Name is the system-event name.
-func (AbilityCast) Name() string { return "ability_cast" }

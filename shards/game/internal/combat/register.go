@@ -1,18 +1,20 @@
 package combat
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
-	"echo_image/pkg/queue"
 	"echo_image/shards/game/internal/combat/component"
 )
 
-// RegisterTypes registers the combat feature's components, the queues it drains, Died and Downed.
-func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[component.Health]()
-	w.RegisterComponent[component.Downable]()
-	queue.Declare[component.DamageIntent](w)
-	queue.Declare[component.HealIntent](w)
-	w.RegisterSystemEvent[component.Died]()
-	w.RegisterSystemEvent[component.Downed]()
+// Module declares the combat feature's components, the queues DamageResolveSystem drains, Died and
+// Downed.
+func Module() world.ModuleDef {
+	return world.Module("combat",
+		world.Component[component.Health](),
+		world.Component[component.Downable](),
+		world.Queue[component.DamageIntent](),
+		world.Queue[component.HealIntent](),
+		world.Signal[component.Died](),
+		world.Signal[component.Downed](),
+	)
 }

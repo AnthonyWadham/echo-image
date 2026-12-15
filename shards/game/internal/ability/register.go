@@ -1,14 +1,17 @@
 package ability
 
 import (
-	"github.com/argus-labs/world-engine/pkg/cardinal"
+	"github.com/argus-labs/world-engine/world"
 
 	"echo_image/shards/game/internal/ability/component"
 )
 
-// RegisterTypes registers the ability feature's component and events with the world.
-func RegisterTypes(w *cardinal.World) {
-	w.RegisterComponent[component.Abilities]()
-	w.RegisterSystemEvent[component.AbilityCast]()
-	w.RegisterEvent[AbilitySync]()
+// Module declares the ability feature's component, AbilityCast, and its sync event, sent to one
+// player.
+func Module() world.ModuleDef {
+	return world.Module("ability",
+		world.Component[component.Abilities](),
+		world.Signal[component.AbilityCast](),
+		world.Event[AbilitySync](world.To(func(s AbilitySync) world.Identity { return s.To })),
+	)
 }

@@ -1,16 +1,14 @@
 package projectile
 
-import "github.com/argus-labs/world-engine/pkg/cardinal"
+import "github.com/argus-labs/world-engine/world"
 
 // ProjectileSync is one player's view of the shots this tick. Sent every tick and complete: the shots
 // in flight, and once more each shot that ended in the tick, where it ended.
 type ProjectileSync struct {
+	To          world.Identity // the player it is sent to
 	Tick        uint64
-	Projectiles cardinal.Slice[ProjectileState]
+	Projectiles world.List[ProjectileState]
 }
-
-// Name is the event name.
-func (ProjectileSync) Name() string { return "projectile_sync" }
 
 // ProjectileState is one shot. It flew this tick from PrevX, PrevY (its launch point on its first tick)
 // to X, Y, and Until is the part of the tick that took: 1 in flight, and for an Ended shot when it got

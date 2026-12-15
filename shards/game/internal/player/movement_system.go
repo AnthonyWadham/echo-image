@@ -1,9 +1,11 @@
 package player
 
 import (
+	"log/slog"
+
 	"github.com/argus-labs/world-engine/pkg/box2d"
-	"github.com/argus-labs/world-engine/pkg/cardinal"
-	"github.com/argus-labs/world-engine/pkg/plugin/physics2d"
+	"github.com/argus-labs/world-engine/world"
+	physics2d "github.com/argus-labs/world-engine/world/physics"
 
 	"echo_image/pkg/levelstate"
 	effectcomp "echo_image/shards/game/internal/effect/component"
@@ -12,57 +14,58 @@ import (
 	"echo_image/shards/game/internal/player/motion"
 )
 
-// movableRow is a player Body we can drive. Body is read for its collider circle, Effects for what
-// changes its move.
-type movableRow struct {
-	Input     component.InputQueue
-	Speed     component.MoveSpeed
-	Transform physics2d.Transform2D
-	Velocity  physics2d.Velocity2D
-	Body      physics2d.PhysicsBody2D
-	Effects   effectcomp.Effects
-}
-
-// MovementSystem (PreUpdate, after InputSystem and the casts and before the physics plugin, so a frame
-// moves the Body the same tick it is acked) moves each Body one tick with motion.Step, the code the
-// client predictor runs too: Box2D's geometric mover through the live map's world, where the map kinds
-// in its mask stop it and it slides along them, while other Bodies don't block it. Effects feed it and
-// never move a Body. It is the only writer of a Body's Transform2D and Velocity2D. O(B).
+// MovementSystem (move, after InputSystem and the casts and before the physics step, so a frame moves
+// the Body the same tick it is acked) moves each Body one tick with motion.Step, the code the client
+// predictor runs too: Box2D's geometric mover through the live map's world, where the map kinds in its
+// mask stop it and it slides along them, while other Bodies don't block it. Effects feed it and never
+// move a Body. It is the only writer of a Body's Transform2D and Velocity2D. O(B).
 type MovementSystem struct {
 	Tuning MovementTuning
-	Levels *levelstate.Plugin
+	Levels levelstate.Live
+
+	Queues     world.Read[component.InputQueue]
+	Speeds     world.Read[component.MoveSpeed]
+	Bodies     world.Read[physics2d.PhysicsBody2D]
+	Effects    world.Read[effectcomp.Effects]
+	Transforms world.Write[physics2d.Transform2D]
+	Velocities world.Write[physics2d.Velocity2D]
+	Log        world.Log
 }
 
-func (s *MovementSystem) Run(w *cardinal.World) {
+func (s MovementSystem) Run(t world.Tick) {
 	shapes := s.Levels.Shapes()
 	timeout := s.Tuning.TimeoutTicks()
-	tick := w.TickHeight()
-	for body := range w.Contains[movableRow]().Iter() {
-		pose := body.Get[physics2d.Transform2D]()
+	tick := uint64(t.Number)
+	for body, q := range s.Queues.All() {
+		pose, ok := s.Transforms.Get(body)
+		speed, sped := s.Speeds.Get(body)
+		fx, affected := s.Effects.Get(body)
+		shape, shaped := s.Bodies.Get(body)
+		if !ok || !sped || !affected || !shaped || !s.Velocities.Has(body) {
+			continue
+		}
 		center, v, stuck := motion.Step(shapes, motion.Body{
 			Center: box2d.Vec2(pose.Position),
-			Radius: radius(body),
-			Move:   move(body, tick, timeout),
-			Speed:  body.Get[component.MoveSpeed]().Value,
-		}, body.Get[effectcomp.Effects]().Status(tick), physics.SecondsPerTick)
+			Radius: radius(shape),
+			Move:   move(q, tick, timeout),
+			Speed:  speed.Value,
+		}, fx.Status(tick), physics.SecondsPerTick)
 		if stuck {
-			w.Logger().Error().Uint64("body", uint64(body.ID())).Float64("x", pose.Position.X).
-				Float64("y", pose.Position.Y).Msg("a Body inside a wall found nowhere to land")
+			s.Log.Error("a Body inside a wall found nowhere to land", slog.Uint64("body", uint64(body)),
+				slog.Float64("x", pose.Position.X), slog.Float64("y", pose.Position.Y))
 		}
 		pose.Position = physics2d.Vec2(center)
-		body.Set(pose)
-		body.Set(physics2d.Velocity2D{Linear: physics2d.Vec2(v)})
+		s.Transforms.Set(body, pose)
+		s.Velocities.Set(body, physics2d.Velocity2D{Linear: physics2d.Vec2(v)})
 	}
 }
 
 // move is a Body's input direction this tick. With no frame this tick it keeps the last one, until the
 // input timeout.
-func move(body cardinal.Entity, tick, timeout uint64) box2d.Vec2 {
-	q := body.Get[component.InputQueue]()
-	if _, ok := q.Applied(tick); !ok && tick > q.LastTick+timeout {
+func move(q component.InputQueue, tick, timeout uint64) box2d.Vec2 {
+	if _, ok := q.Queue().Applied(tick); !ok && tick > q.LastTick+timeout {
 		return box2d.Vec2{} // the client went silent
 	}
-	// The last frame, never Velocity2D: after a dash, that would coast at dash speed.
 	x, y := q.Last.Move()
 	return box2d.Vec2{X: x, Y: y}
 }
