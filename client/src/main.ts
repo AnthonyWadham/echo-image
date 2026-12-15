@@ -9,6 +9,7 @@ import type { EchoState } from './game/echo/echo_sync_event'
 import { newEchoViews } from './game/echo/echo_view'
 import { bodySync } from './game/player/body_sync_event'
 import { newBodyViews } from './game/player/body_view'
+import type { Input } from './game/player/input_command'
 import { newSession } from './game/player/input_stream'
 import { LocalPlayer } from './game/player/local_player'
 import { loadPredictor } from './game/player/predictor'
@@ -50,10 +51,13 @@ async function play(playerId: string): Promise<void> {
   const controls = new Controls(stage.canvas)
   const hud = new Hud(hudElement, playerId, { player, echoes, abilities })
 
+  const sendJoin = (join: Input | undefined) => {
+    if (join) link.send(({ commands }) => commands.player_Input(join))
+  }
   // As this player, through Vite's proxy to the shard (vite.config.ts). The SDK resumes a session
   // that drops; one that ends, the HUD says to reload.
   const link = new ShardLink({
-    open: (onStatus) => connect({ devPlayer: playerId, reconnect: true, onStatus }),
+    open: (onStatus, onFrame) => connect({ devPlayer: playerId, reconnect: true, onStatus, onFrame }),
     subscribe: ({ events }) => {
       events.player_BodySync((m) => {
         const s = bodySync(m)
@@ -64,11 +68,9 @@ async function play(playerId: string): Promise<void> {
       events.projectile_ProjectileSync((s) => timelines.add(shots, s.Tick, s.Projectiles))
       events.history_TargetSync((s) => player.onTargetSync(s))
     },
+    onRunReset: () => sendJoin(player.onRunReset(controls.move)),
   })
-  link.onStatus((status) => {
-    const join = player.setConnected(status.state === 'connected', controls.move)
-    if (join) link.send(({ commands }) => commands.player_Input(join))
-  })
+  link.onStatus((status) => sendJoin(player.setConnected(status.state === 'connected', controls.move)))
 
   let last: number | undefined
   let drawn: number | undefined // the render tick on screen, which this frame's inputs were made seeing

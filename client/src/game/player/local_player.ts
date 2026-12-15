@@ -126,6 +126,16 @@ export class LocalPlayer {
     return undefined
   }
 
+  /**
+   * The run ended (World's reset) while the stream stays up: entity IDs start again but ticks go on, so
+   * starts over as on leaving the stream. Returns the join frame, which claims a Body in the new run.
+   */
+  onRunReset(move: Vec2): Input | undefined {
+    if (!this.#connected) return undefined
+    this.#timelines.reset()
+    return this.input.join(move)
+  }
+
   onBodySync(s: BodySync): void {
     this.received++
     this.#timelines.tickSeconds = s.TickSeconds
