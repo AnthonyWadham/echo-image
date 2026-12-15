@@ -91,3 +91,24 @@ the fix belongs in the geometry, not the mover.
    imports only box2d, the standard library and level). About 250 lines and 100 test lines, 1-2 days.
    Circles and capsules stay separate.
 2. Only if a map needs it: overlapping shapes and holes (a ring of walls). About a week.
+
+---
+
+## Make the mutation check fast enough to run
+
+- **Status:** idea
+- **Added:** 2026-12-15
+- **Today:** `go run ./scripts/mutate` takes hours, so mutation runs are paused. It has 431 mutants
+  and tries them one at a time in one copy. 181 of them rerun all of `go test ./...`, and 96 rerun
+  the whole client suite. The World port also moved code that 79 mutants anchor on, so `-anchors`
+  is out of `scripts/check.sh` until they're re-anchored.
+
+**Why it's slow:**
+- `runCheck` sets `GOFLAGS=-count=1`, so every check reruns every package, even ones the mutant
+  can't reach. Go's test cache already reruns only the packages whose code changed.
+- One mutant runs at a time on one copy.
+- Most mutants use the widest check (`go`, `ts`) when one package or `-run` filter would catch them.
+
+**Plan:** drop `-count=1`, run N copies in parallel, and point each mutant at the narrowest check
+that catches it. Measure a full run before and after. Then re-anchor the stale mutants, put `-anchors`
+back in `scripts/check.sh`, and turn mutation runs back on.

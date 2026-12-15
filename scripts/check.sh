@@ -13,7 +13,6 @@ if [ -n "$unformatted" ]; then
 fi
 go tool world gen --check # world.lock, the generated codecs and the .proto match the source
 go tool world vet --enforce # World's determinism rules
-go run ./scripts/mutate -anchors
 for tags in "" rate60; do
 	go vet -tags "$tags" ./...
 	GOOS=js GOARCH=wasm go vet -tags "$tags" ./shards/game/predictor

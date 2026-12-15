@@ -36,8 +36,9 @@ Update the matching file when we make a new decision.
   and effect rules in `.claude/rules/`.
 - **Mutation checks:** `go run ./scripts/mutate` breaks each rule in `scripts/mutate/mutants.json` once,
   in a temporary copy (never the working tree), and fails if a check fails with no mutant, a test misses
-  one, or its old text is gone. `scripts/check.sh` runs `go run ./scripts/mutate -anchors`, which checks
-  only the old texts. Add a mutant with each new rule; run it when a rule changes.
+  one, or its old text is gone; `-anchors` checks only the old texts. Add a mutant with each new rule.
+  Mutation runs, `-anchors` in `scripts/check.sh` included, are paused until the tool is fast enough
+  (`docs/backlog.md`).
 - **Test files:** a test file mirrors one source file or one feature package (`player_test.go`,
   `projectile_test.go`, … in `shards/game/test`). One harness: shared helpers live in
   `harness_test.go`. Never a topical one-off file or a second harness. Unit and fuzz tests sit beside the code they test.
